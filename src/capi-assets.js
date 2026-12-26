@@ -32,7 +32,7 @@ export function capiAssets(pack) {
   offline['viewer.html'] = Buffer.from(
     viewer.replace(
       '<script type="module"',
-      '<script src="./mine.js"></script>\n    <script src="./subscriptions.js"></script>\n    <script src="./greeting.js"></script>\n    <script type="module"',
+      '<script src="./mine.js?edit"></script>\n    <script src="./subscriptions.js?edit"></script>\n    <script src="./greeting.js"></script>\n    <script type="module"',
     ),
   )
   files['capi.zip'] = Buffer.from(zipSync(offline, { level: 6, mtime: new Date(2026, 0, 1) }))

@@ -98,8 +98,9 @@ export function readFeed(xml, id) {
   return { animal: validShape(animal) ? animal : null, posts: [...posts.values()], ability }
 }
 
-export function client({ change }) {
-  const localFiles = Boolean(window.zooPet) && location.hostname === '127.0.0.1'
+export function client({ change, notify }) {
+  const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
+  const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
   const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : location.origin
   let state = fresh(),
     directory = [],
@@ -257,6 +258,12 @@ export function client({ change }) {
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
       const { name, species, color } = window.zooPet
       state.pet = { name, species, color }
+    } else if (localFiles) {
+      notify(
+        navigator.language.startsWith('zh')
+          ? 'mine.js 形象无效，已保留原形象'
+          : 'Invalid mine.js. Kept your last animal.',
+      )
     }
     try {
       const response = await fetch('/creators.json', {
@@ -291,15 +298,23 @@ export function client({ change }) {
   }
   async function persist(name, value) {
     if (!localFiles) return
+    const script = localScript(name)
+    const revision = script?.dataset.revision
+    const changed = navigator.language.startsWith('zh')
+      ? '文件已更新，请刷新后再试'
+      : 'File changed. Reload before saving.'
+    if (!revision) throw Error(changed)
     const result = await fetch('/' + name, {
       method: 'PUT',
       credentials: 'omit',
       redirect: 'error',
-      headers: { 'Content-Type': 'application/json', 'X-Zoo-Local': '1' },
+      headers: { 'Content-Type': 'application/json', 'X-Zoo-Local': '1', 'If-Match': revision },
       body: JSON.stringify(value),
     }).catch(() => null)
+    if (result?.status === 412) throw Error(changed)
     if (!result?.ok)
       throw Error(navigator.language.startsWith('zh') ? '无法在本地保存 ' + name : 'Could not save ' + name)
+    script.dataset.revision = result.headers.get('ETag') || ''
   }
   async function api(path, data) {
     if (path.startsWith('ability') && !data) {

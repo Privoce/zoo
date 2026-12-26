@@ -185,3 +185,31 @@ test('viewer can replace mine.js with validated data from a same-origin PUT', as
   assert.equal(read('mine.js'), localAnimal(pet))
   assert.equal(await (await request('/mine.js')).text(), localAnimal(pet))
 })
+
+test('a stale tab cannot overwrite an AI edit or restore a cancelled subscription', async (t) => {
+  const { base, dir, request, read } = await start(t)
+  const change = async (path, value, tag) =>
+    request('/' + path, {
+      method: 'PUT',
+      headers: { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json', 'If-Match': tag },
+      body: JSON.stringify(value),
+    })
+  const initial = (await request('/mine.js')).headers.get('etag')
+  assert.ok(initial)
+  assert.ok((await (await request('/mine.js?edit')).text()).includes(JSON.stringify(initial)))
+  const panda = { name: '云', species: 'panda', color: '#dd6633' }
+  writeFileSync(join(dir, 'mine.js'), localAnimal(panda))
+  const deer = { name: '夜雾', species: 'deer', color: '#52a4d7' }
+  assert.equal((await change('mine.js', deer, initial)).status, 412)
+  assert.equal(read('mine.js'), localAnimal(panda))
+  const current = (await request('/mine.js')).headers.get('etag')
+  const saved = await change('mine.js', deer, current)
+  assert.equal(saved.status, 204)
+  assert.notEqual(saved.headers.get('etag'), current)
+  assert.equal((await change('mine.js', panda, saved.headers.get('etag'))).status, 204)
+  const old = (await request('/subscriptions.js')).headers.get('etag')
+  const result = await Promise.all([change('subscriptions.js', {}, old), change('subscriptions.js', {}, old)])
+  assert.deepEqual(result.map((r) => r.status).sort(), [204, 412])
+  assert.equal((await change('subscriptions.js', { creator_suhan1996: 'follow' }, old)).status, 412)
+  assert.equal(read('subscriptions.js'), 'window.zooSubscriptions = {}\n')
+})

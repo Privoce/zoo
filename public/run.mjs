@@ -1,8 +1,8 @@
 // Run from a downloaded Zoo folder with Node.js 24. No package install.
 import { createServer } from 'node:http'
-import { constants } from 'node:fs'
-import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { constants, readFileSync, renameSync } from 'node:fs'
+import { readFile, unlink, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isCreatorName } from './author.js'
 import { localAnimal, localSubscriptions } from './starter.js'
@@ -47,7 +47,10 @@ const types = {
   xml: 'application/rss+xml',
 }
 const file = (name) => join(import.meta.dirname, name)
-const read = (name) => readFile(file(name), { flag: constants.O_RDONLY | constants.O_NOFOLLOW })
+const readOptions = { flag: constants.O_RDONLY | constants.O_NOFOLLOW }
+const read = (name) => readFile(file(name), readOptions)
+const revision = (data) => '"' + createHash('sha256').update(data).digest('hex') + '"'
+const editable = new Set(['mine.js', 'subscriptions.js'])
 const species = new Set(JSON.parse(await read('templates.json')).map((t) => t.species))
 const feeds = new Map([['/feed/library.xml', { marker: '<zoo:directory' }]])
 function register(handle) {
@@ -90,7 +93,7 @@ async function pull(path, feed) {
   }
 }
 
-async function saveLocal(req, name) {
+async function saveLocal(req, res, name) {
   const limit = name === 'mine.js' ? 1024 : 65536
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) return 415
   if (Number(req.headers['content-length']) > limit) return 413
@@ -111,7 +114,12 @@ async function saveLocal(req, name) {
   const temp = file('.zoo-' + randomUUID())
   await writeFile(temp, text, { flag: 'wx', mode: 0o600 })
   try {
-    await rename(temp, file(name))
+    // Check the exact file the tab loaded, including any edits by the local AI.
+    // No await between comparison and rename, so two saves cannot interleave.
+    const expected = req.headers['if-match']
+    if (expected && expected !== revision(readFileSync(file(name), readOptions))) return 412
+    renameSync(temp, file(name))
+    res.setHeader('ETag', revision(text))
   } finally {
     await unlink(temp).catch(() => {})
   }
@@ -162,9 +170,9 @@ const server = createServer(async (req, res) => {
   if (req.headers.host !== host || (req.headers.origin !== undefined && req.headers.origin !== origin))
     return send(403)
   try {
-    if (req.method === 'PUT' && ['/mine.js', '/subscriptions.js'].includes(req.url)) {
+    if (req.method === 'PUT' && editable.has(req.url.slice(1))) {
       if (req.headers.origin !== origin || req.headers['x-zoo-local'] !== '1') return send(403)
-      return send(await saveLocal(req, req.url.slice(1)))
+      return send(await saveLocal(req, res, req.url.slice(1)))
     }
     if (req.method !== 'GET') return send(405)
     const feed = feeds.get(path)
@@ -176,7 +184,19 @@ const server = createServer(async (req, res) => {
     const name =
       path === '/' ? 'viewer.html' : /^\/@[a-z0-9-]{1,39}\/?$/i.test(path) ? 'profile.html' : path.slice(1)
     if (!path.startsWith('/') || !assets.has(name)) return send(404)
-    send(200, await read(name), types[name.split('.').pop()])
+    const body = await read(name)
+    if (editable.has(name)) {
+      const tag = revision(body)
+      // Only the editor needs the revision. Offline files stay portable.
+      if (req.url === '/' + name + '?edit')
+        return send(
+          200,
+          'document.currentScript.dataset.revision = ' + JSON.stringify(tag) + ';\n' + body,
+          types.js,
+        )
+      res.setHeader('ETag', tag)
+    }
+    send(200, body, types[name.split('.').pop()])
   } catch (error) {
     send(error.code === 'ENOENT' || error.code === 'ELOOP' ? 404 : 500)
   }

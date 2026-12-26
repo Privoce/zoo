@@ -494,6 +494,27 @@ async function narrowKeyboard() {
   assert.equal(await page.locator('input:focus').getAttribute('aria-label'), 'GitHub username')
 }
 
+async function staleAppearance() {
+  const first = await canvas(390, 844)
+  const second = await first.context().newPage()
+  await first.goto(base + '/viewer.html')
+  await home(first)
+  await click(first, 'Milo')
+  await click(first, 'Appearance')
+  await second.goto(base + '/viewer.html')
+  await click(second, 'Milo')
+  await click(second, 'Appearance')
+  await click(second, 'Name')
+  await second.getByLabel('Name', { exact: true }).fill('Echo')
+  await click(second, 'Save')
+  await label(second, 'Echo')
+  await first.bringToFront()
+  await click(first, 'Save')
+  await label(first, /Animal changed/)
+  await first.reload()
+  await home(first, ['Capybara', 'Echo'])
+}
+
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
@@ -507,6 +528,7 @@ try {
   await emptyFeeds()
   await readNewsletter()
   await narrowKeyboard()
+  await staleAppearance()
   await pollingAcrossResubscription()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])

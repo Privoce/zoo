@@ -225,9 +225,13 @@ export function panels({
     if (page === 'menu' && me.hasAnimal) {
       const pet = me.pet
       title = pet.name
-      button(L('Appearance', '形象'), () => open('appearance', { name: pet.name, species: pet.species }), {
-        detail: titleFor(pet),
-      })
+      button(
+        L('Appearance', '形象'),
+        () => open('appearance', { name: pet.name, species: pet.species, original: pet }),
+        {
+          detail: titleFor(pet),
+        },
+      )
       button(L('Ability', '能力'), () => ability(pet))
       button(L('Publish', '发布'), () => open('submit'), { icon: 'out' })
       button(L('Library', '动物库'), () => open('library'))
@@ -238,10 +242,12 @@ export function panels({
     }
     if (page === 'appearance' && me.hasAnimal) {
       title = L('Appearance', '形象')
-      const colorFor = (key) => (key === me.pet.species ? me.pet.color : species[key][1])
+      const colorFor = (key) => (key === d.original.species ? d.original.color : species[key][1])
       const draft = { name: d.name.trim() || ' ', species: d.species, color: colorFor(d.species) }
       const save = async () => {
         if (d.busy) return
+        if (['name', 'species', 'color'].some((key) => d.original[key] !== me.pet[key]))
+          throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
         const name = d.name.trim()
         if (!name) throw Error(L('Enter a name.', '请填写名字。'))
         if (isCreatorName(name)) throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))

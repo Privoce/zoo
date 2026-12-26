@@ -1,21 +1,28 @@
 import { portrait, species as speciesMap } from '../public/animals.js'
 import { isCreatorName } from '../public/author.js'
+import { starterAnimal } from '../public/starter.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint, kinds, reserved) {
+function install(p, animal, paint, kinds, reserved, starter) {
   Object.freeze(animal)
   const subscribed = !p.zooSubscriptions || p.zooSubscriptions.creator_suhan1996 === 'follow'
   const other = p.zooPet
-  const mine =
+  const valid =
     typeof other?.name === 'string' &&
     other.name.trim() &&
     /^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(other.name) &&
     !reserved(other.name) &&
     kinds.includes(other.species) &&
     /^#[0-9a-f]{6}$/i.test(other.color)
-      ? { name: other.name, species: other.species, color: other.color }
-      : null
+  // A standalone capi.js sketch has no personal file. The downloaded viewer does.
+  const invalid = !valid && (!subscribed || p.document?.querySelector('script[src="./mine.js"]'))
+  const mine = valid ? { name: other.name, species: other.species, color: other.color } : invalid ? starter : null
+  const warning = invalid
+    ? p.navigator?.language?.startsWith('zh')
+      ? '请检查 mine.js，名字限 1–12 字，不含表情'
+      : 'Check mine.js · 1–12 characters, no emoji'
+    : ''
   let greetedAt = -Infinity
   p.greetCapi = () => {
     if (subscribed) greetedAt = p.performance.now()
@@ -28,7 +35,7 @@ function install(p, animal, paint, kinds, reserved) {
     p.pixelDensity(Math.min(p.devicePixelRatio || 1, 2))
     p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute(
       'aria-label',
-      [mine?.name, subscribed && animal.name].filter(Boolean).join(' / ') || 'Zoo',
+      [mine?.name, subscribed && animal.name, warning].filter(Boolean).join(' / ') || 'Zoo',
     )
     p.frameRate(48)
     checkHash()
@@ -81,6 +88,10 @@ function install(p, animal, paint, kinds, reserved) {
     c.font = '500 13px Menlo, Consolas, monospace'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
+    if (warning) {
+      c.fillStyle = '#171715'
+      c.fillText(warning, p.width / 2, p.height - 32, p.width - 24)
+    }
     if (!subscribed) {
       if (mine) {
         paint(p, mine, p.width * 0.5, p.height * 0.47, size, t)
@@ -111,7 +122,7 @@ function install(p, animal, paint, kinds, reserved) {
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capybara / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)})
 `
 }
 
@@ -122,7 +133,7 @@ export function capiPage() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-  <title>Capybara</title>
+  <title>Zoo</title>
   <link rel="icon" href="data:,">
   <style>
     html,body,main { margin:0; height:100%; overflow:hidden; background:#f6f5ef }

@@ -12,7 +12,7 @@
 
 ## 形象
 
-用户想改自己的动物时，只修改本地 mine.js 中 window.zooPet 的 name、species 和 color。按 templates.json 选择物种，颜色为 #RRGGBB。不得使用 Han Su、Capybara 或旧名 Capi 作为自己的署名或动物名。在本地 p5 画布预览。改动默认私有，绝不自动发布。
+用户想改自己的动物时，先重新读取本地 mine.js，只修改 window.zooPet 中用户要求的字段。name 去掉首尾空格后限 1–12 个字符，只接受文字、数字、空格和 _ · -，不含表情。species 按 templates.json 选择，color 为 #RRGGBB。不得使用 Han Su、Capybara 或旧名 Capi 作为自己的署名或动物名。保留用户原有的自定义色和其他未要求变更的字段。保存后刷新已经打开的本地 p5 画布，核对名字和形象。改动默认私有，绝不自动发布。
 
 ## Capybara 的本地能力
 

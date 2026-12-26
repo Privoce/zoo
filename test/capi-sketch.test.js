@@ -200,3 +200,13 @@ test('a local personal animal renders next to Capybara and never replaces the au
   for (const name of ['Capybara', 'Capi', 'Han Su'])
     assert.deepEqual(sketch('', undefined, { ...mine, name }).draw(200).labels, ['Capybara'])
 })
+
+test('an unfinished personal edit cannot leave the offline canvas empty or undo an opt-out', () => {
+  const broken = { name: '晨雾🦌', species: 'deer', color: '#52a4d7' }
+  for (const pet of [broken, undefined]) {
+    const frame = sketch('#greet', undefined, pet, {}).draw(500)
+    assert.ok(frame.labels.includes('Milo'))
+    assert.ok(frame.labels.some((label) => label.includes('mine.js')))
+    assert.ok(!frame.labels.includes('Capybara'))
+  }
+})
