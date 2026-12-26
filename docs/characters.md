@@ -22,7 +22,7 @@ function drawAnimal(p, z) {
 }
 ```
 
-- **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Open **Library → p5.js gallery** to see all three examples alongside your animal. Leaving the gallery removes the examples.
+- **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Open **Library → p5.js gallery** to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
 - **Use your own drawing.** Select your animal and open **Appearance → Use .js**. Review the preview. **Save** changes your local animal. Back cancels. A rename preserves the drawing. Choosing a template and saving replaces it.
 - **Work in the p5 editor.** Use **Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor and edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
@@ -34,7 +34,7 @@ Once you approve, the AI sends the same details with `confirmPublic: true`. Zoo 
 
 Guest submissions create new cards only. To maintain a card and share links yourself, use **Publish** with your own GitHub account. Review the draft and open a pull request with the single creator JSON. If GitHub cannot prefill a large draft, paste the copied JSON into the indicated file.
 
-An artist's next approved drawing reaches subscribers on their next RSS refresh. **Adopt** places the animal in the shared scene. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
+An artist's next approved drawing reaches subscribers on their next RSS refresh. In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds that animal to your canvas and subscribes to its RSS feed. **Stop adopting** keeps the feed. **Unsubscribe** removes both. Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 
 ## The drawing space
 
@@ -70,3 +70,9 @@ The function may contain up to 8,192 UTF-8 bytes. Zoo checks up to 400 drawing c
 The `animal.sketch` field in `animals/<handle>.json` contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Your subscribers get this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
 
 To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `millis()/1000` with `z.t`, and scale its coordinates around the origin. Leave out setup, canvas creation, background clearing and event handlers. A regular unrestricted p5.js program cannot be dropped directly into Zoo.
+
+## What appears in Library
+
+Every reviewed profile in `animals/` enters Library when the change reaches production. The same directory also lists the project's p5 sketches from `examples/characters/`. The latter use a `zoo-` handle followed by the filename stem and are credited to Zoo. Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
+
+To keep your own attribution and links, submit a single creator profile using the steps above. A profile already contains the drawing. There is no need to add a duplicate sketch or edit the gallery list.

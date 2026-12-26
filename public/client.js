@@ -60,13 +60,14 @@ export async function readAnimals(file) {
   return pets
 }
 
-import { galleryIds, starterAnimal } from './starter.js'
+import { galleryHandle, galleryIds, starterAnimal } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
 
 const key = 'zoo:local:v1'
 const founder = 'creator_suhan1996'
+const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'follow' }, imports: [] })
 const sameAppearance = (a, b) =>
   a.name === b.name &&
@@ -165,11 +166,12 @@ export function client({ change, notify }) {
   const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : location.origin
   let state = fresh(),
     directory = [],
-    examples = [],
+    showingGallery = new URLSearchParams(location.search).has('gallery'),
     cards = [],
     timer,
     polling = false,
     nextPull = 0
+  const hiddenPreviews = new Set()
   const feeds = new Map()
   const failed = new Set()
   const save = () => localStorage.setItem(key, JSON.stringify(state))
@@ -200,6 +202,7 @@ export function client({ change, notify }) {
         mode,
         feedState: failed.has(id) ? 'stale' : cached ? 'ready' : 'pending',
         listed: true,
+        galleryFile: galleryFiles.get(id),
         feed: origin + '/feed/' + id + '.xml',
         mcp: origin + '/mcp/' + (id === founder ? 'capi' : id),
       }
@@ -216,10 +219,15 @@ export function client({ change, notify }) {
       }
       return item
     })
-    for (const a of state.imports) animals.push({ ...a, kind: 'imported', mine: false, slot: animals.length })
-    for (const a of examples) {
-      if (!animals.some((b) => sameAppearance(a, b)))
-        animals.push({ ...a, kind: 'imported', mine: false, slot: animals.length })
+    const visitor = (a, kind) => {
+      if (!animals.some((b) => b.id === a.id || sameAppearance(a, b)))
+        animals.push({ ...a, kind, mine: false, slot: animals.length })
+    }
+    for (const a of state.imports) visitor(a, 'imported')
+    // Gallery previews share the catalog ID. Following or adopting a drawing
+    // can never add a second copy, and closing the gallery keeps adoptions.
+    if (showingGallery) {
+      for (const card of cards) if (card.galleryFile && !hiddenPreviews.has(card.id)) visitor(card, 'gallery')
     }
     change({
       code: 'me',
@@ -228,7 +236,7 @@ export function client({ change, notify }) {
       library: {
         animals: [{ ...pet, listed: false }, ...cards],
         posts: posts.sort((a, b) => b.at - a.at),
-        gallery: examples.length > 0,
+        gallery: showingGallery,
       },
     })
   }
@@ -257,7 +265,10 @@ export function client({ change, notify }) {
     })
     if (!next.some((c) => c.author.handle === 'suhan1996')) return
     directory = next
-    localStorage.setItem('zoo:directory', JSON.stringify(next))
+    render()
+    try {
+      localStorage.setItem('zoo:directory', JSON.stringify(next))
+    } catch {}
   }
   // The launcher learns newly reviewed handles from the directory feed.
   // Wait for that registration before requesting a newly discovered feed.
@@ -315,26 +326,14 @@ export function client({ change, notify }) {
       schedule()
     })
   }
-  async function refresh() {
+  async function refresh(discover = false) {
     render()
+    if (discover && !polling && nextPull > Date.now()) await updateDirectory().catch(() => {})
     schedule()
   }
-  // Examples live only in this view. No subscription, personal file or import slot is touched.
-  async function loadExamples() {
-    return Promise.all(
-      galleryIds.map(async (id) => {
-        const response = await fetch((localFiles ? '/' : '/capi/') + id + '.js', {
-          credentials: 'omit',
-          redirect: 'error',
-        })
-        if (!response.ok) throw Error(message('Gallery unavailable.', '暂时无法读取作品。'))
-        const [item] = await readAnimals(await response.blob())
-        return { ...item, id: 'sample_' + id }
-      }),
-    )
-  }
-  async function gallery(enabled) {
-    examples = enabled ? await loadExamples() : []
+  function gallery(enabled) {
+    showingGallery = enabled
+    hiddenPreviews.clear()
     const url = new URL(location.href)
     if (enabled) url.searchParams.set('gallery', '')
     else url.searchParams.delete('gallery')
@@ -343,13 +342,6 @@ export function client({ change, notify }) {
   }
   async function start() {
     load()
-    if (new URLSearchParams(location.search).has('gallery')) {
-      try {
-        examples = await loadExamples()
-      } catch (e) {
-        notify(e.message)
-      }
-    }
     if (localFiles && window.zooSubscriptions) {
       const stored = window.zooSubscriptions
       if (legacyOptOut(state, stored, window.zooPet)) {
@@ -375,9 +367,13 @@ export function client({ change, notify }) {
       })
       if (!response.ok) throw Error()
       directory = await response.json()
-      const remembered = localFiles && JSON.parse(localStorage.getItem('zoo:directory') || 'null')
-      if (remembered?.length) directory = remembered
-      localStorage.setItem('zoo:directory', JSON.stringify(directory))
+      try {
+        if (localFiles && response.headers.get('X-Zoo-Directory') !== 'current') {
+          const remembered = JSON.parse(localStorage.getItem('zoo:directory') || 'null')
+          if (remembered?.length) directory = remembered
+        }
+        localStorage.setItem('zoo:directory', JSON.stringify(directory))
+      } catch {}
     } catch {
       directory = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
       if (!directory.length)
@@ -445,6 +441,8 @@ export function client({ change, notify }) {
       if (mode === 'off') delete next[target]
       else next[target] = mode
       await persist('subscriptions.js', next)
+      if (showingGallery && state.subscriptions[target] === 'adopt' && mode !== 'adopt')
+        hiddenPreviews.add(target)
       state.subscriptions = next
       if (mode === 'off') {
         feeds.delete(target)
@@ -456,7 +454,7 @@ export function client({ change, notify }) {
     } else if (path === 'ability') {
       state.ability = { trigger: data.trigger, prompt: data.prompt, line: data.line }
     } else if (path === 'remove') {
-      examples = examples.filter((p) => p.id !== data.target)
+      if (galleryFiles.has(data.target)) hiddenPreviews.add(data.target)
       state.imports = state.imports.filter((p) => p.id !== data.target)
     } else throw Error('未知的本地操作。')
     save()
@@ -465,7 +463,7 @@ export function client({ change, notify }) {
     const url = URL.createObjectURL(new Blob([edition([pet])], { type: 'text/javascript' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = pet.id?.startsWith('sample_') ? pet.id.slice(7) + '.js' : 'sketch.js'
+    link.download = galleryFiles.get(pet.id) || 'sketch.js'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
@@ -490,7 +488,6 @@ export function client({ change, notify }) {
   })
   document.addEventListener('visibilitychange', schedule)
   window.addEventListener('online', () => {
-    if (!failed.size) return
     nextPull = 0
     schedule()
   })

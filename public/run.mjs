@@ -4,9 +4,9 @@ import { constants, readFileSync, renameSync } from 'node:fs'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { isCreatorName } from './author.js'
+import { isCreatorName, publicEmail, publicLink } from './author.js'
 import { compileCharacter } from './character.js'
-import { galleryIds, localAnimal, localSubscriptions } from './starter.js'
+import { galleryIds, localAnimal, localDirectory, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
   console.log('node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。')
@@ -16,6 +16,7 @@ if (process.argv.includes('--help')) {
 const assets = new Set([
   'acorn.js',
   'artist.js',
+  'directory.js',
   'character.js',
   ...galleryIds.map((id) => id + '.js'),
   'abilities.js',
@@ -64,7 +65,88 @@ function register(handle) {
   const path = '/feed/' + id + '.xml'
   if (!feeds.has(path)) feeds.set(path, { id, marker: '<zoo:animal id="' + id + '"' })
 }
-for (const { author } of JSON.parse(await read('creators.json'))) register(author.handle)
+// This cache travels with the folder. A new bundled directory invalidates
+// older snapshots. Never evaluate a cached JS file.
+const bundled = await read('creators.json')
+const cacheHeader = '// Zoo directory for ' + revision(bundled) + '\n'
+let directory = JSON.parse(bundled)
+let snapshot = ''
+try {
+  const cached = (await read('directory.js')).toString()
+  if (cached === localDirectory(directory)) {
+    snapshot = cacheHeader + cached
+  } else if (cached.startsWith(cacheHeader)) {
+    const rows = JSON.parse(cached.trimEnd().split('\n').at(-1))
+    if (cached === cacheHeader + localDirectory(rows) && validDirectory(rows)) {
+      directory = rows
+      snapshot = cached
+    }
+  }
+} catch {
+  // An old, missing or incomplete cache falls back to the shipped catalog.
+}
+for (const { author } of directory) register(author.handle)
+
+function validDirectory(rows) {
+  if (!Array.isArray(rows)) return false
+  const seen = new Set()
+  const text = (s, max) => typeof s === 'string' && s.length <= max && !/[\p{Cc}\p{Bidi_Control}]/u.test(s)
+  for (const { author, animal } of rows) {
+    const { handle, name, bio, email, links } = author
+    if (
+      typeof handle !== 'string' ||
+      !/^[a-z0-9-]{1,39}$/i.test(handle) ||
+      seen.has(handle.toLowerCase()) ||
+      !name ||
+      !text(name, 36) ||
+      !text(bio, 140) ||
+      (email !== undefined && (!text(email, 254) || !publicEmail.test(email))) ||
+      !Array.isArray(links) ||
+      links.length > 5 ||
+      !links.every(
+        (l) => l.title && text(l.title, 36) && text(l.url, 2048) && publicLink(l.url)?.protocol === 'https:',
+      ) ||
+      !petFile(animal, handle === 'suhan1996')
+    )
+      return false
+    seen.add(handle.toLowerCase())
+  }
+  return rows.some(({ author }) => author.handle === 'suhan1996')
+}
+
+async function updateDirectory(xml) {
+  // Only decode Zoo's fixed profile records. Reconstruct JSON from parsed
+  // fields rather than copying any source XML to the file:// preview.
+  const entities = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", '#13': '\r' }
+  const rows = []
+  for (const [, id, source] of xml.matchAll(/<zoo:profile handle="([a-z0-9-]{1,39})">([^<]+)<\/zoo:profile>/gi)) {
+    const value = JSON.parse(source.replace(/&(lt|gt|amp|quot|apos|#13);/g, (_, k) => entities[k]))
+    const { handle, name, bio, email, links } = value.author
+    if (handle !== id) throw Error('Mismatched handle')
+    rows.push({
+      author: { handle, name, bio, email, links: links.map(({ title, url }) => ({ title, url })) },
+      animal: value.animal,
+    })
+  }
+  if (rows.length !== xml.split('<zoo:profile').length - 1 || !validDirectory(rows))
+    throw Error('Invalid Zoo directory')
+  const next = cacheHeader + localDirectory(rows)
+  if (snapshot === next) return
+  directory = rows
+  const paths = new Set(rows.map(({ author }) => '/feed/creator_' + author.handle + '.xml'))
+  for (const [path, feed] of feeds) if (feed.id && !paths.has(path)) feeds.delete(path)
+  for (const { author } of rows) register(author.handle)
+  const temp = file('.zoo-' + randomUUID())
+  try {
+    await writeFile(temp, next, { flag: 'wx', mode: 0o600 })
+    renameSync(temp, file('directory.js'))
+    snapshot = next
+  } catch {
+    // Keep live discovery available when running from a read-only folder.
+    snapshot = ''
+    await unlink(temp).catch(() => {})
+  }
+}
 
 async function pull(path, feed) {
   try {
@@ -84,16 +166,14 @@ async function pull(path, feed) {
     }
     const xml = Buffer.concat(chunks).toString()
     if (/<!DOCTYPE/i.test(xml) || !xml.includes(feed.marker) || !xml.includes('</rss>')) throw Error()
-    if (path === '/feed/library.xml') {
-      for (const match of xml.matchAll(/<zoo:profile\s+handle="([a-z0-9-]{1,39})"/gi)) register(match[1])
-    }
+    if (path === '/feed/library.xml') await updateDirectory(xml)
     feed.xml = xml
     feed.stale = false
   } catch {
     feed.stale = true
     if (!feed.xml && feed.id === 'creator_suhan1996') feed.xml = await read('feed.xml')
   } finally {
-    feed.next = Date.now() + 300000
+    feed.next = feed.stale && !feed.id ? 0 : Date.now() + 300000
     feed.pending = null
   }
 }
@@ -140,7 +220,7 @@ function subscriptionFile(entries) {
   return localSubscriptions(entries)
 }
 
-function petFile(pet) {
+function petFile(pet, founder = false) {
   if (Object.keys(pet).some((k) => !['name', 'color', 'species', 'sketch'].includes(k))) return
   if (pet.sketch !== undefined) {
     try {
@@ -154,7 +234,7 @@ function petFile(pet) {
     typeof name !== 'string' ||
     !/^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(name) ||
     !name.trim() ||
-    isCreatorName(name) ||
+    (founder ? name !== 'Capybara' || pet.sketch !== undefined : isCreatorName(name)) ||
     typeof kind !== 'string' ||
     !species.has(kind) ||
     typeof color !== 'string' ||
@@ -197,6 +277,10 @@ const server = createServer(async (req, res) => {
     const name =
       path === '/' ? 'viewer.html' : /^\/@[a-z0-9-]{1,39}\/?$/i.test(path) ? 'profile.html' : path.slice(1)
     if (!path.startsWith('/') || !assets.has(name)) return send(404)
+    if (name === 'creators.json') {
+      res.setHeader('X-Zoo-Directory', 'current')
+      return send(200, JSON.stringify(directory), types.json)
+    }
     const body = await read(name)
     if (editable.has(name)) {
       const tag = revision(body)

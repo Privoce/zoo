@@ -63,26 +63,33 @@ new window.p5((p) => {
     local.conversation()
   }
   window.addEventListener('hashchange', newConversation)
+  let pendingCreator
   function change(data) {
     Object.assign(state, data)
     garden.update(data.park)
+    if (pendingCreator) showCreator()
     local
       .update({ ...data, language: state.language }, (id) => net.api('ability?target=' + encodeURIComponent(id)))
       .then(newConversation)
       .catch(error)
   }
   function deepLink() {
-    if (!state.library) return
-    const handle = new URLSearchParams(location.hash.slice(1)).get('creator')
-    if (!handle) return
-    const pet = state.library.animals.find((a) => a.author?.handle === handle)
-    if (pet) select({ ...pet, kind: 'library' })
+    pendingCreator = new URLSearchParams(location.hash.slice(1)).get('creator')
+    if (pendingCreator) showCreator()
+  }
+  function showCreator() {
+    // A downloaded Zoo may first discover this animal via the directory RSS.
+    const pet = state.library?.animals.find((a) => a.author?.handle === pendingCreator)
+    if (!pet) return
+    pendingCreator = null
+    select({ ...pet, kind: 'library' })
   }
   window.addEventListener('hashchange', deepLink)
   async function start() {
     try {
       state.loading = true
       await net.start()
+      if (new URLSearchParams(location.search).has('library')) open('library')
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -99,6 +106,7 @@ new window.p5((p) => {
     open(previous.page, previous.data, previous)
   }
   function open(page = '', data = {}, restore = null) {
+    pendingCreator = null
     if (!page) state.trail.length = 0
     else if (state.page && !restore) {
       const previous = state.trail.at(-1)
@@ -109,8 +117,10 @@ new window.p5((p) => {
         state.trail.push({ page, data, scroll, limit, focus })
       }
     }
-    if (state.page === 'other' && location.hash.startsWith('#creator='))
-      history.replaceState(null, '', location.pathname + location.search)
+    const url = new URL(location.href)
+    if (!page) url.searchParams.delete('library')
+    if (state.page === 'other' && url.hash.startsWith('#creator=')) url.hash = ''
+    if (url.href !== location.href) history.replaceState(null, '', url)
     textEntry.end()
     state.page = page
     state.data = data
@@ -120,7 +130,7 @@ new window.p5((p) => {
     state.focus = restore?.focus ?? null
     state.error = ''
     toast = null
-    if (page === 'journal' || page === 'library') use(() => net.refresh())
+    if (page === 'journal' || page === 'library') use(() => net.refresh(page === 'library'))
   }
   function error(e) {
     if (state.page) state.error = e.message
@@ -211,6 +221,13 @@ new window.p5((p) => {
       if (state.page) drawPanel(panel)
       else {
         labels(arr)
+        ui.word(L('Library', '动物库'), w - margin, logoY + logoSize / 2, () => open('library'), {
+          key: 'library',
+          align: 'right',
+          size: w < 600 ? 15 : 17,
+          weight: 550,
+          arrow: true,
+        })
         ui.hit(
           'directory',
           L('Library', '动物库'),

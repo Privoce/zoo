@@ -25,13 +25,16 @@ new window.p5((p) => {
   let c,
     ui,
     copyRect,
+    libraryRect,
     guest,
     pet,
     pointer,
     petting = 0,
     feedback = 0,
     joy = -5,
-    focus = false
+    focus = ''
+  const browse = () => location.assign('/viewer.html?library')
+  const title = localize('Library', '动物库')
   const inside = (rect, x, y) =>
     rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
@@ -50,14 +53,18 @@ new window.p5((p) => {
     c = p.drawingContext
     ui = press(p, { theme: paper })
     canvas.tabIndex = 0
-    canvas.setAttribute('role', 'button')
-    canvas.setAttribute('aria-label', localize('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint)
-    canvas.addEventListener('focus', () => (focus = canvas.matches(':focus-visible')))
-    canvas.addEventListener('blur', () => (focus = false))
+    canvas.setAttribute('role', 'application')
+    canvas.addEventListener('focus', () => (focus = canvas.matches(':focus-visible') ? 'copy' : ''))
+    canvas.addEventListener('blur', () => (focus = ''))
     canvas.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' && (e.shiftKey ? focus === 'library' : focus !== 'library')) {
+        e.preventDefault()
+        focus = e.shiftKey ? 'copy' : 'library'
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        void copy()
+        if (focus === 'library') browse()
+        else void copy()
       }
     })
     canvas.addEventListener('pointermove', (e) => {
@@ -69,7 +76,8 @@ new window.p5((p) => {
     })
     canvas.addEventListener('pointerleave', () => (pointer = null))
     canvas.addEventListener('click', (e) => {
-      if (inside(copyRect, e.clientX, e.clientY)) void copy()
+      if (inside(libraryRect, e.clientX, e.clientY)) browse()
+      else if (inside(copyRect, e.clientX, e.clientY)) void copy()
       else if (over(guest, e.clientX, e.clientY)) location.assign('/@' + author)
       else if (over(pet, e.clientX, e.clientY)) joy = performance.now() / 1000
     })
@@ -87,6 +95,19 @@ new window.p5((p) => {
     c.fillStyle = paper.paper
     c.fillRect(0, 0, w, h)
     ui.logo(margin, margin, logo, t)
+    const size = w < 600 ? 15 : 17
+    const cy = margin + logo / 2
+    const textWidth = ui.width(title, size, 550)
+    const start = w - margin - textWidth - size - 7
+    libraryRect = { x: start - 10, y: cy - 22, w: w - start - margin + 20, h: 44 }
+    const hoverLibrary = inside(libraryRect, mx, my)
+    const color = hoverLibrary || focus === 'library' ? paper.spot : paper.ink
+    ui.label(title, start, cy, size, { weight: 550, color })
+    ui.glyph('out', w - margin - size / 2, cy - 1, size, color)
+    p.canvas.setAttribute(
+      'aria-label',
+      focus === 'library' ? title : localize('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint,
+    )
     const targetW = Math.min(w - 2 * margin, 580)
     const bottom = h - Math.min(75, Math.max(23, h * 0.078))
     const left = (w - targetW) / 2
@@ -123,8 +144,9 @@ new window.p5((p) => {
     }
     const hot = inside(copyRect, mx, my)
     const copied = feedback > now
-    const ink = hot || copied || focus ? paper.spot : paper.ink
-    p.canvas.style.cursor = hot || over(guest, mx, my) || over(pet, mx, my) ? 'pointer' : 'default'
+    const ink = hot || copied || focus === 'copy' ? paper.spot : paper.ink
+    p.canvas.style.cursor =
+      hot || hoverLibrary || over(guest, mx, my) || over(pet, mx, my) ? 'pointer' : 'default'
     ui.label(
       copied ? localize('Copied', '已复制') : localize('Paste into Codex', '粘贴到 Codex'),
       left,

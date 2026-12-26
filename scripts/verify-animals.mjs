@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { checkIdentity, loadCreators, validateCreator } from '../src/creators.js'
+import { checkIdentity, isGalleryHandle, loadCreators, validateCreator } from '../src/creators.js'
 import { isGuestHandle, verifyGuestCard } from '../src/guest.js'
 
 // The working tree stays on the trusted base. Read only the proposed JSON blob
@@ -35,7 +35,8 @@ export function verifyProfilePR({ base, merge, login, headRef, headRepo }, cwd =
     typeof login !== 'string' ||
     login.length > 39 ||
     !/^[a-z\d]+(?:-[a-z\d]+)*$/i.test(login) ||
-    isGuestHandle(login)
+    isGuestHandle(login) ||
+    isGalleryHandle(login)
   )
     throw new Error('需要有效的 GitHub 用户名。')
   const file = 'animals/' + handle + '.json'

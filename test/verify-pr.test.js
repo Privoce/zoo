@@ -45,6 +45,13 @@ test('the PR author can add, edit and remove their own card including reviewed p
   assert.equal(verify(edit, empty), true)
 })
 
+test('a GitHub account cannot take over a built-in gallery animal', (t) => {
+  const { tree, verify, empty } = fixture(t)
+  const login = 'Zoo-Yuzu'
+  const entry = { ...record, author: { ...record.author, handle: login } }
+  assert.throws(() => verify(empty, tree({ ['animals/' + login + '.json']: entry }), login))
+})
+
 test('a drawing can be reviewed in the same profile with no executable sidecar', (t) => {
   const { tree, verify, empty } = fixture(t)
   const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'

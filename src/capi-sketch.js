@@ -22,6 +22,13 @@ function install(p, animal, paint, kinds, reserved, starter) {
     : invalid
       ? starter
       : null
+  const adopted = (p.zooDirectory || [])
+    .filter(
+      ({ author }) =>
+        author.handle !== 'suhan1996' && p.zooSubscriptions?.['creator_' + author.handle] === 'adopt',
+    )
+    .map((card) => card.animal)
+  const animals = [subscribed && animal, mine, ...adopted].filter(Boolean)
   const warning = invalid
     ? p.navigator?.language?.startsWith('zh')
       ? '请检查 mine.js，名字限 1–12 字，不含表情'
@@ -39,7 +46,9 @@ function install(p, animal, paint, kinds, reserved, starter) {
     p.pixelDensity(Math.min(p.devicePixelRatio || 1, 2))
     p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute(
       'aria-label',
-      [mine?.name, subscribed && animal.name, warning].filter(Boolean).join(' / ') || 'Zoo',
+      [mine?.name, subscribed && animal.name, ...adopted.map((a) => a.name), warning]
+        .filter(Boolean)
+        .join(' / ') || 'Zoo',
     )
     p.frameRate(48)
     checkHash()
@@ -84,8 +93,7 @@ function install(p, animal, paint, kinds, reserved, starter) {
       mine && subscribed
         ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
         : Math.min(p.width * 0.44, p.height * 0.32, 350)
-    const x = p.width * (!mine ? 0.5 : vertical ? 0.64 : 0.665) + size * 0.036 * Math.sin(t * 0.62)
-    const y = p.height * (!mine ? 0.47 : vertical ? 0.67 : 0.52) + size * 0.022 * Math.cos(t * 0.92)
+    const tracking = p.mouseX > 0 && p.mouseX < p.width && p.mouseY > 0 && p.mouseY < p.height
     const c = p.drawingContext
     c.fillStyle = '#f6f5ef'
     c.fillRect(0, 0, p.width, p.height)
@@ -96,29 +104,48 @@ function install(p, animal, paint, kinds, reserved, starter) {
       c.fillStyle = '#171715'
       c.fillText(warning, p.width / 2, p.height - 32, p.width - 24)
     }
-    if (!subscribed) {
-      if (mine) {
-        paint(p, mine, p.width * 0.5, p.height * 0.47, size, t)
-        c.fillStyle = '#171715'
-        c.fillText(mine.name, p.width * 0.5, p.height * 0.47 + size * 0.61 + 14)
+    function drawPet(pet, x, y, diameter, maxWidth = p.width) {
+      const owner = pet === animal
+      const gx = tracking ? (p.mouseX - x) / diameter : 0
+      const gy = tracking ? (p.mouseY - y) / diameter : 0
+      if (owner) {
+        c.save()
+        c.translate(x, y - lift * diameter)
+        c.rotate(tilt)
+        paint(p, pet, 0, 0, diameter, t, gazeX ?? gx, gazeY ?? gy, joy)
+        c.restore()
+      } else {
+        paint(p, pet, x, y, diameter, t, gx, gy)
       }
+      c.fillStyle = '#171715'
+      c.fillText(pet.name, x, y + diameter * 0.61 + 14, maxWidth)
+    }
+    if (adopted.length) {
+      const count = animals.length
+      const columns = Math.min(count, Math.max(1, Math.round(Math.sqrt((count * p.width) / p.height))))
+      const dx = p.width / columns
+      const dy = (p.height - (warning ? 44 : 0)) / Math.ceil(count / columns)
+      const diameter = Math.max(1, Math.min(dx * 0.63, (dy - 28) * 0.6, 260))
+      animals.forEach((pet, i) => {
+        const row = Math.floor(i / columns)
+        const length = Math.min(columns, count - row * columns)
+        const x = p.width / 2 + dx * ((i % columns) - (length - 1) / 2)
+        const y = dy * (row + 0.5) - 10 + diameter * 0.03 * Math.sin(t + i * 2)
+        drawPet(pet, x, y, diameter, dx * 0.9)
+      })
       return
     }
-    c.save()
-    c.translate(x, y - lift * size)
-    c.rotate(tilt)
-    const tracking = p.mouseX > 0 && p.mouseX < p.width && p.mouseY > 0 && p.mouseY < p.height
-    const gx = gazeX ?? (tracking ? (p.mouseX - x) / size : 0)
-    const gy = gazeY ?? (tracking ? (p.mouseY - y) / size : 0)
-    paint(p, animal, 0, 0, size, t, gx, gy, joy)
-    c.restore()
-    c.fillStyle = '#171715'
-    c.fillText(animal.name, x, y + size * 0.61 + 14)
+    if (!subscribed) {
+      if (mine) drawPet(mine, p.width * 0.5, p.height * 0.47, size)
+      return
+    }
+    const x = p.width * (!mine ? 0.5 : vertical ? 0.64 : 0.665) + size * 0.036 * Math.sin(t * 0.62)
+    const y = p.height * (!mine ? 0.47 : vertical ? 0.67 : 0.52) + size * 0.022 * Math.cos(t * 0.92)
+    drawPet(animal, x, y, size)
     if (mine) {
       const px = p.width * (vertical ? 0.375 : 0.33) + size * 0.055 * Math.sin(t * 0.52)
       const py = p.height * (vertical ? 0.33 : 0.43) + size * 0.05 * Math.cos(t * 0.6)
-      paint(p, mine, px, py, size * 0.97, t, 0.36, 0.1)
-      c.fillText(mine.name, px, py + size * 0.61 + 14)
+      drawPet(mine, px, py, size * 0.97)
     }
   }
 }
@@ -146,6 +173,7 @@ export function capiPage() {
   <script defer src="./p5.min.js"></script>
   <script defer src="./mine.js"></script>
   <script defer src="./subscriptions.js"></script>
+  <script defer src="./directory.js"></script>
   <script defer src="./greeting.js"></script>
   <script defer src="./artist.js"></script>
   <script defer src="./capi.js"></script>

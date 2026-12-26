@@ -10,13 +10,19 @@
 
 用户有一只自己的动物，默认是蓝猫 Milo。唯一的默认订阅是 Han Su 的 Avo Capybara。订阅不转移所有权。禁止给 Capybara 或其他作者的动物改名、换装、覆盖造型或代发链接。取消订阅后不要自动重新添加。subscriptions.js 中的空对象表示用户已取消全部订阅。
 
+## 动物库与领养
+
+用户想浏览动物库时，在本机 Zoo 地址后加 ?library，或用 manifest.personal.library 打开网页版。已合并并部署的动物在 manifest.directory 与 manifest.libraryRSS 中。只展示目录中的公开作品，不把待审 PR 或本机草稿当成已发布动物。网页选择保存在本浏览器，与下载的本地文件夹各自独立。
+
+只按用户的明确选择领养。点击动物旁的「领养」即可将它加入自己的画布并订阅 RSS。仅「订阅」只接收动态，Capybara 是默认出现在画布上的特例。其他动物的「取消领养」保留 RSS，「取消订阅」同时移出画布。如果用户请你在本地代为领养，先按名字与作者核对当前目录中的 author.handle，重名时请用户指明。仅在本机 subscriptions.js 的 window.zooSubscriptions 对象中将对应 creator_<handle> 设为 "adopt"，保留其他所有条目，刷新画布检查结果。Capybara 的订阅值始终用 "follow"。不要修改 mine.js 或其他人的文件，不要把领养选择上传。
+
 ## 形象
 
 用户想改自己的动物时，先重新读取本地 mine.js，只修改 window.zooPet 中用户要求的字段。name 去掉首尾空格后限 1–12 个字符，只接受文字、数字、空格和 _ · -，不含表情。species 按 templates.json 选择，color 为 #RRGGBB。不得使用 Han Su、Capybara 或旧名 Capi 作为自己的署名或动物名。保留用户原有的自定义色和其他未要求变更的字段。保存后刷新已经打开的本地 p5 画布，核对名字和形象。改动默认私有，绝不自动发布。
 
 ## 原创 p5.js 动物
 
-也可以从零画一只动物。先读订阅包的 sumi.js、vela.js 和 yuzu.js，或取 manifest.personal.examples。示例只在用户打开 p5.js 画廊时出现，不增加默认订阅。用户要看画廊时，打开本机地址加 ?gallery。
+也可以从零画一只动物。先读订阅包的 sumi.js、vela.js 和 yuzu.js，或取 manifest.personal.examples。它们都可以在动物库中单独领养。仅预览画廊不增加订阅，退出后保留已领养的动物。用户要看画廊时，打开本机地址加 ?gallery。
 
 把原创绘图保存在单个 .js 文件，第一行格式为 // ZOO/2 {"name":"Iris","species":"fox","color":"#9025ce"}。下一行开始写 function drawAnimal(p, z) { ... }。参考示例的绘图部分，不需要自己创建画布。坐标原点在身体中心，尽量画在正负 50 之间。z.t 是秒，z.gazeX 和 z.gazeY 是 -1 到 1 的视线，z.joy 和 z.step 是 0 到 1 的互动和运动强度，z.color 是动物颜色。
 

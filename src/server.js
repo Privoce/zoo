@@ -1,6 +1,6 @@
 import express from 'express'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadCreators } from './creators.js'
+import { loadCatalog } from './catalog.js'
 import { creatorFeed, directoryRss, rss } from './library.js'
 import { handleCapiMcp, handlePublishedMcp } from './mcp.js'
 import { capiPack } from './capi.js'
@@ -13,7 +13,7 @@ export const publicOrigin = new URL(process.env.ZOO_ORIGIN || 'https://zoo-mcp-l
 // Read only reviewed files. The directory never contains posts, and the same
 // feed snapshot backs MCP resource reads and downloadable files.
 export function library(base, creatorsDir) {
-  const creators = loadCreators(creatorsDir)
+  const creators = loadCatalog(creatorsDir)
   const feeds = new Map()
   for (const { author, animal, posts, ability } of creators) {
     const id = 'creator_' + author.handle

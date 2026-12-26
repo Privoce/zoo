@@ -159,22 +159,54 @@ export function socialPages({
     }
     return data
   }
+  async function subscribe(a, mode) {
+    if (d.busy) return
+    d.busy = true
+    try {
+      await set('subscribe', { target: a.id, mode })
+      if (mode === 'off') local.set(a, null, false)
+    } finally {
+      d.busy = false
+    }
+  }
   if (page === 'library') {
     for (const a of library.animals) {
-      if (a.id === me.pet.id || (!a.listed && a.mode === 'off')) continue
+      if (!a.listed) continue
       const y = getY()
-      const hot = hit('who' + a.id, a.name, x, y, l, 72, () => select({ ...a, kind: 'library' }))
-      if (y + 72 > top && y < h) {
-        const status =
-          a.mode === 'adopt' ? L('Adopted', '已领养') : a.mode === 'follow' ? L('Following', '已订阅') : ''
-        portrait(p, a, x + 25, y + 36, 42, s.t, 0, 0, 0, 0, 0)
-        label(a.name, x + 63, y + (a.author ? 26 : 36), 17, { max: l - 164, color: hot ? spot : ink })
-        if (a.author) label(a.author.name, x + 63, y + 49, 13, { max: l - 108, color: muted })
-        if (status) label(status, r - 28, y + 36, 12, { align: 'right', color: muted })
-        glyph('right', r - 10, y + 36, 18, hot ? spot : ink)
-        rule(x, y + 72, r, y + 72, line, 0.75)
+      const cy = y + 41
+      const founder = a.id === 'creator_suhan1996'
+      const present = founder ? a.mode === 'follow' : a.mode === 'adopt'
+      const action = founder ? L('Subscribe', '订阅') : L('Adopt', '领养')
+      const hot = hit('who' + a.id, a.name, x, y, l - (present ? 0 : 94), 82, () =>
+        select({ ...a, kind: 'library' }),
+      )
+      const ready =
+        !present &&
+        hit('adopt' + a.id, action + ' ' + a.name, r - 94, y, 94, 82, () =>
+          subscribe(a, founder ? 'follow' : 'adopt'),
+        )
+      if (y + 82 > top && y < h) {
+        const size = slim ? 47 : 53
+        const textX = x + (slim ? 60 : 70)
+        const max = r - textX - 98
+        portrait(p, a, x + size * 0.54, cy, size, s.t, 0, 0, hot ? 0.5 : 0)
+        label(a.name, textX, cy - 10, 17, { max, color: hot ? spot : ink, weight: 550 })
+        const owner =
+          !founder && a.mode === 'follow' ? a.author.name + L(' · Following', ' · 已订阅') : a.author.name
+        label(owner, textX, cy + 12, 13, { max, color: muted })
+        if (present) {
+          const status = founder ? L('Following', '已订阅') : L('Adopted', '已领养')
+          label(status, r - 19, cy, 13, { align: 'right', color: hot ? spot : muted })
+          glyph('right', r - 6, cy, 13, hot ? spot : muted)
+        } else {
+          const col = ready ? spot : ink
+          const offset = ui.width(action, 14, 550)
+          glyph('plus', r - offset - 15, cy, 14, col)
+          label(action, r, cy, 14, { weight: 550, align: 'right', color: col })
+        }
+        rule(x, y + 82, r, y + 82, line, 0.75)
       }
-      gap(72)
+      gap(82)
     }
     gap(18)
     button(L('Import .js', '导入 .js'), () => chooseFile())
@@ -196,23 +228,21 @@ export function socialPages({
       return a.name
     }
     if (a.author) button(a.author.name, () => safeOpen(origin() + '/@' + a.author.handle), { icon: 'out' })
-    const subscribe = async (mode) => {
-      if (d.busy) return
-      d.busy = true
-      try {
-        await set('subscribe', { target: a.id, mode })
-        if (mode === 'off') local.set(a, null, false)
-      } finally {
-        d.busy = false
-      }
-    }
     if (a.mode) {
       const followed = a.mode !== 'off'
       const founder = a.id === 'creator_suhan1996'
+      if (!founder && a.mode !== 'adopt')
+        button(L('Adopt', '领养'), () => subscribe(a, 'adopt'), { primary: true, icon: 'plus' })
+      if (!followed)
+        button(L('Subscribe', '订阅'), () => subscribe(a, 'follow'), { primary: founder, icon: 'plus' })
+      if (!founder && a.mode === 'adopt') button(L('Stop adopting', '取消领养'), () => subscribe(a, 'follow'))
+      if (a.galleryFile) button(L('Export .js', '导出 .js'), () => net.download(a), { icon: 'save' })
+      if (d.pet.kind === 'gallery' && a.mode !== 'adopt')
+        button(L('Remove', '移除'), async () => {
+          await set('remove', { target: a.id })
+          close()
+        })
       if (followed) button('RSS', () => open('journal', { author: a.id }))
-      if (!followed) button(L('Subscribe', '订阅'), () => subscribe('follow'), { primary: true, icon: 'plus' })
-      if (!founder && a.mode === 'adopt') button(L('Stop adopting', '取消领养'), () => subscribe('follow'))
-      else if (!founder) button(L('Adopt', '领养'), () => subscribe('adopt'))
       if (followed) {
         if (founder) {
           button('MCP', () => open('connect', { capi: true }))
@@ -224,7 +254,7 @@ export function socialPages({
           })
         }
         button(L('Unsubscribe', '取消订阅'), async () => {
-          await subscribe('off')
+          await subscribe(a, 'off')
           close()
         })
       }

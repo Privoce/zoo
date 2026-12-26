@@ -123,10 +123,11 @@ async function canvas(width, height) {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
+      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:sumi|vela|yuzu)|library)\.xml)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
+      (url.pathname.startsWith('/feed/') && (url.search || request.headers().cookie)) ||
       request.headers().authorization ||
       !asset.test(url.pathname)
     ) {
@@ -142,7 +143,10 @@ async function canvas(width, height) {
 async function home(page, names = ['Capybara', 'Milo']) {
   for (const name of names) await label(page, name)
   await surface(page)
-  assert.deepEqual(await page.evaluate(() => window.paintedText.map((item) => item.text).sort()), names)
+  assert.deepEqual(
+    await page.evaluate(() => window.paintedText.map((item) => item.text).sort()),
+    [...names, 'Library'].sort(),
+  )
 }
 
 async function start(width, height, screenshot) {
@@ -272,6 +276,12 @@ async function landing(width, height, name) {
   await click(page, url)
   await label(page, 'Copied')
   assert.equal(await page.evaluate(() => window.copied), url)
+  const library = await label(page, 'Library')
+  await page.mouse.click(library.x, library.y)
+  await page.waitForURL(base + '/viewer.html?library')
+  for (const name of ['Capybara', 'Sumi', 'Vela', 'Yuzu']) await label(page, name)
+  await surface(page)
+  await photo(page, 'library-' + width)
 }
 
 async function creatorPage() {
@@ -577,6 +587,88 @@ async function exchangeSketch() {
   await label(reader, 'Choose a sketch.js exported by Zoo.')
 }
 
+async function adoption() {
+  const a = await canvas(1260, 840)
+  const b = await canvas(375, 812)
+  await a.goto(base + '/viewer.html?library')
+  await b.goto(base + '/viewer.html')
+  await home(b)
+  await click(b, 'Library')
+  for (const page of [a, b]) {
+    for (const name of ['Capybara', 'Yuzu', 'Sumi', 'Vela']) await label(page, name)
+    await surface(page)
+    await label(page, 'Following')
+  }
+  // The action at the end of a library row adopts without opening a profile.
+  const yuzu = await label(a, 'Yuzu')
+  const adopt = await a.evaluate(
+    (y) => window.paintedText.find((t) => t.text === 'Adopt' && Math.abs(t.y - y) < 25),
+    yuzu.y,
+  )
+  await a.mouse.click(adopt.x, adopt.y)
+  await label(a, 'Adopted')
+  await photo(a, 'library-adopted')
+  await a.keyboard.press('Escape')
+  await home(a, ['Capybara', 'Milo', 'Yuzu'])
+  await a.reload()
+  await home(a, ['Capybara', 'Milo', 'Yuzu'])
+  await click(b, 'Vela')
+  await click(b, 'Adopt')
+  await label(b, 'Stop adopting')
+  for (let i = 0; i < 2; i++) {
+    await b.keyboard.press('Escape')
+    await nextPaint(b)
+  }
+  await home(b, ['Capybara', 'Milo', 'Vela'])
+  await b.reload()
+  await home(b, ['Capybara', 'Milo', 'Vela'])
+  // Previews cannot duplicate an adopted resident. A second adoption survives leaving the gallery.
+  await a.goto(base + '/viewer.html?gallery')
+  await home(a, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
+  await click(a, 'Sumi')
+  await click(a, 'Adopt')
+  await label(a, 'Stop adopting')
+  await a.keyboard.press('Escape')
+  await home(a, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
+  await click(a, 'Library')
+  await click(a, 'Leave gallery')
+  await home(a, ['Capybara', 'Milo', 'Sumi', 'Yuzu'])
+  await click(a, 'Yuzu')
+  await click(a, 'Stop adopting')
+  await label(a, 'Adopt')
+  await a.keyboard.press('Escape')
+  await home(a, ['Capybara', 'Milo', 'Sumi'])
+  await a.reload()
+  await home(a, ['Capybara', 'Milo', 'Sumi'])
+  await home(b, ['Capybara', 'Milo', 'Vela'])
+}
+
+async function lateArrival() {
+  const page = await canvas(375, 812)
+  const guest = {
+    author: { handle: 'zoo-1234567890abcdee', name: 'River', links: [], bio: '' },
+    animal: { name: 'Juniper', species: 'cat', color: '#71a2e0' },
+  }
+  let publish
+  const gate = new Promise((resolve) => {
+    publish = resolve
+  })
+  await page.route('**/feed/library.xml', async (r) => {
+    await gate
+    await r.fulfill({ contentType: 'application/rss+xml', body: directoryRss([founder, guest], base) })
+  })
+  await page.goto(base + '/viewer.html#creator=' + guest.author.handle)
+  await home(page)
+  publish()
+  await label(page, 'Juniper')
+  await label(page, 'Adopt')
+  await page.keyboard.press('Escape')
+  await home(page)
+  await click(page, 'Library')
+  await label(page, 'Juniper')
+  await label(page, 'Library')
+}
+
 async function artists() {
   const page = await canvas(1280, 800)
   await page.goto(base + '/viewer.html?gallery')
@@ -651,6 +743,7 @@ async function artists() {
   )
   await reader.goto(base + '/viewer.html')
   await home(reader)
+  await reader.waitForFunction(() => localStorage.getItem('zoo:directory')?.includes('"handle":"artist"'))
   await click(reader, 'Milo')
   await click(reader, 'Library')
   await click(reader, 'Sumi')
@@ -677,6 +770,8 @@ try {
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
   await resubscribe(desktop, mobile)
+  await adoption()
+  await lateArrival()
   await publication(desktop, mobile)
   await landing(1440, 900, 'homepage')
   await landing(390, 844, 'homepage-mobile')
@@ -694,7 +789,9 @@ try {
   assert.ok(reads.has('/creators.json'))
   assert.ok(reads.has('/feed/creator_suhan1996.xml'))
   for (const page of pages) assert.deepEqual(await page.context().cookies(), [])
-  console.log('Passed Milo, read-only Capybara, desktop and touch, appearance, GitHub draft and creator profile.')
+  console.log(
+    'Passed personal and guest animals, independent adoption, directory updates, gallery, desktop, touch and publication.',
+  )
 } catch (err) {
   for (const [i, page] of pages.entries()) {
     await photo(page, 'failed-' + i).catch(() => {})

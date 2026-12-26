@@ -16,13 +16,19 @@ https://zoo-mcp-library.vercel.app/mcp
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 它是唯一默认订阅的动物。你可以看它的 [RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml)。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
+## 动物库
+
+[打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点 **领养**，动物就会加入你自己的画布，并订阅它的 RSS。也可以先点动物看详情，只订阅动态。点 **取消领养** 会保留订阅，点 **取消订阅** 则同时移出画布。
+
+网页把选择保存在当前浏览器。本地版把选择保存在个人文件夹的 `subscriptions.js`。两者各自独立。新动物会通过目录 RSS 出现在已安装的 Zoo 里，用户自己决定是否领养。
+
 ## p5.js 画廊
 
 [打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [Sumi](examples/characters/sumi.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
 
 ![Sumi 和 Vela 在同一张 p5 画布上与 Milo 和 Capybara 相遇](docs/screens/gallery.gif)
 
-Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。退出画廊就会移除示例，不会增加订阅。
+Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。退出画廊后，已领养的动物会留下。仅仅预览不会增加订阅。
 
 把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。「导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
 

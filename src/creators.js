@@ -6,8 +6,36 @@ import { z } from 'zod'
 import { species } from '../public/animals.js'
 import { publicEmail, isCreatorName, publicLink } from '../public/author.js'
 import { compileCharacter } from '../public/character.js'
+import { galleryHandle } from '../public/starter.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
+export const galleryDirectory = fileURLToPath(new URL('../examples/characters/', import.meta.url))
+
+// The complete library follows the files in main. galleryIds only selects
+// which examples are shown together in the optional gallery preview.
+export function gallerySources(dir = galleryDirectory) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.name.endsWith('.js'))
+    .map((entry) => {
+      const id = entry.name.slice(0, -3)
+      if (
+        !entry.isFile() ||
+        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+        id.length > 35 ||
+        /^[a-f0-9]{16}$/.test(id)
+      )
+        throw Error('Invalid gallery filename: ' + entry.name)
+      return id
+    })
+    .sort()
+}
+
+export function isGalleryHandle(value) {
+  return (
+    value.toLowerCase().startsWith('zoo-') &&
+    gallerySources().some((id) => galleryHandle(id) === value.toLowerCase())
+  )
+}
 const handle = z
   .string()
   .min(1)
@@ -130,7 +158,8 @@ export function checkIdentity(card, existing) {
 }
 
 // Read reviewed JSON as data only. Never load a contributor module or fetch links.
-export function loadCreators(dir = directory) {
+export function loadCreators(dir = directory, sketches = gallerySources()) {
+  const reserved = new Set(sketches.map(galleryHandle))
   const entries = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.name.endsWith('.json'))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))
@@ -139,6 +168,7 @@ export function loadCreators(dir = directory) {
     const id = entry.name.slice(0, -5)
     if (!entry.isFile() || !handle.safeParse(id).success)
       throw new Error('animals 目录下的 JSON 必须是以作者标识命名的普通文件')
+    if (reserved.has(id.toLowerCase())) throw new Error('动物库保留标识 ' + id)
     if (known.has(id.toLowerCase())) throw new Error('用户名重复 ' + id)
     known.add(id.toLowerCase())
     let data

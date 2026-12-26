@@ -8,7 +8,7 @@ const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', 
 
 // Exercise the distributed script itself, with a controllable clock and a
 // canvas that records Capybara's transforms, pigment and visible text.
-function sketch(hash = '', behavior, zooPet, zooSubscriptions) {
+function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
   let now = 0,
     frame,
     hashchange
@@ -65,6 +65,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions) {
     capiGreeting: behavior,
     zooPet,
     zooSubscriptions,
+    zooDirectory,
   }
   runInNewContext(capiSketch(animal), { window: p, Path2D: class {} })
   p.setup()
@@ -111,11 +112,44 @@ test('The offline viewer loads local dependencies in order and exports only disp
   const html = capiPage()
   assert.deepEqual(
     [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
-    ['./p5.min.js', './mine.js', './subscriptions.js', './greeting.js', './artist.js', './capi.js'],
+    [
+      './p5.min.js',
+      './mine.js',
+      './subscriptions.js',
+      './directory.js',
+      './greeting.js',
+      './artist.js',
+      './capi.js',
+    ],
   )
   const js = capiSketch({ ...animal, secret: 'not-for-export', author: { email: 'private@example.org' } })
   assert.equal(js, capiSketch(animal))
   assert.doesNotMatch(html + js, /https?:|fetch\(|postMessage|localStorage|sessionStorage|WebSocket/)
+})
+
+test('file preview draws adopted animals with the personal pet on the same canvas, independent of following', () => {
+  const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
+  const directory = ['Sumi', 'Vela', 'Yuzu'].map((name) => ({
+    author: { handle: 'zoo-' + name.toLowerCase() },
+    animal: { ...mine, name },
+  }))
+  const selected = { 'creator_zoo-sumi': 'follow', 'creator_zoo-vela': 'adopt', 'creator_zoo-yuzu': 'adopt' }
+  const alone = sketch('', undefined, mine, selected, directory)
+  assert.deepEqual(alone.draw(500).labels, ['Milo', 'Vela', 'Yuzu'])
+  const viewer = sketch(
+    '#greet',
+    () => ({ tilt: 0.25 }),
+    mine,
+    { ...selected, creator_suhan1996: 'follow' },
+    directory,
+  )
+  const first = viewer.draw(700)
+  assert.deepEqual(first.labels, ['Capybara', 'Milo', 'Vela', 'Yuzu'])
+  assert.equal(first.angles[0], 0.25)
+  viewer.p.windowWidth = 320
+  viewer.p.windowResized()
+  assert.deepEqual(viewer.draw(1000).labels, first.labels)
+  assert.deepEqual(sketch('', undefined, mine, {}, directory).draw(500).labels, ['Milo'])
 })
 
 test('Ordinary loads stay quiet and every explicit trigger starts its own three-second interval', () => {

@@ -1,8 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { capiPage, capiSketch } from './capi-sketch.js'
 import { creatorFeed, rss, template } from './library.js'
-import { loadCreators } from './creators.js'
-import { galleryIds, starterAnimal, templates, localAnimal, localSubscriptions } from '../public/starter.js'
+import { loadCatalog } from './catalog.js'
+import { edition } from '../public/edition.js'
+import {
+  galleryHandle,
+  galleryIds,
+  starterAnimal,
+  templates,
+  localAnimal,
+  localSubscriptions,
+} from '../public/starter.js'
 
 const zooPrompt = readFileSync(new URL('../public/zoo-prompt.md', import.meta.url), 'utf8')
 const session = readFileSync(new URL('./capi-session.mjs', import.meta.url), 'utf8')
@@ -16,7 +24,7 @@ window.capiGreeting = function (p, seconds) {
 `
 const json = (data) => JSON.stringify(data, null, 2) + '\n'
 
-export function capiPack(base, creators = loadCreators()) {
+export function capiPack(base, creators = loadCatalog()) {
   const { author, animal, posts } = creators.find((card) => card.author.handle === 'suhan1996')
   const id = 'creator_suhan1996'
   const feed = creatorFeed({ ...animal, id, author, posts }, base)
@@ -25,6 +33,7 @@ export function capiPack(base, creators = loadCreators()) {
     starter: starterAnimal,
     templates,
     zoo: base + '/',
+    library: base + '/viewer.html?library',
     gallery: base + '/viewer.html?gallery',
     examples: galleryIds.map((id) => base + '/capi/' + id + '.js'),
   }
@@ -46,8 +55,8 @@ export function capiPack(base, creators = loadCreators()) {
   add('animal.json', 'application/json', json(profile))
   add('templates.json', 'application/json', json(templates))
   for (const id of galleryIds) {
-    const name = id + '.js'
-    add(name, 'text/javascript', readFileSync(new URL('../examples/characters/' + name, import.meta.url), 'utf8'))
+    const card = creators.find(({ author }) => author.handle === galleryHandle(id))
+    add(id + '.js', 'text/javascript', edition([card.animal]))
   }
   add('mine.js', 'text/javascript', localAnimal(starterAnimal))
   add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'follow' }))
@@ -85,6 +94,7 @@ export function capiPack(base, creators = loadCreators()) {
       ...Object.fromEntries(files.map((f) => [f.name, f.uri])),
       'p5.min.js': base + '/capi/p5.min.js',
       'artist.js': base + '/capi/artist.js',
+      'directory.js': base + '/capi/directory.js',
     },
   }
   add('manifest.json', 'application/json', json(manifest))

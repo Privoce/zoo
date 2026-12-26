@@ -6,14 +6,16 @@ import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { unzipSync } from 'fflate'
 import { localAnimal } from '../public/starter.js'
 import { capiPack } from '../src/capi.js'
 import { capiAssets } from '../src/capi-assets.js'
+import { directoryRss } from '../src/library.js'
 
 const bundle = unzipSync(capiAssets(capiPack('https://example.test'))['capi.zip'])
 
-async function start(t, port = 0) {
+async function start(t, port = 0, savedDirectory) {
   const dir = mkdtempSync(join(tmpdir(), 'Zoo runner-'))
   const file = (name) => join(dir, name)
   const read = (name) => readFileSync(file(name), 'utf8')
@@ -21,14 +23,16 @@ async function start(t, port = 0) {
   const creators = JSON.parse(read('creators.json'))
   creators.push({ author: { handle: 'sample' } })
   writeFileSync(file('creators.json'), JSON.stringify(creators))
+  if (savedDirectory) writeFileSync(file('directory.js'), savedDirectory)
   // Replace fetch before the extracted runner starts. No live network calls.
   writeFileSync(
     file('stub.mjs'),
     `
-    import { appendFileSync } from 'node:fs'
+    import { appendFileSync,readFileSync } from 'node:fs'
     globalThis.fetch=async(url,{redirect,credentials})=>{
       appendFileSync('requests',JSON.stringify({url,redirect,credentials})+'\\n')
       if(url.endsWith('/creator_sample.xml'))return new Response('<rss><zoo:animal id="creator_sample" /></rss>')
+      if(url.endsWith('/library.xml'))return new Response(readFileSync('library.xml'))
       throw Error('offline')
     }`,
   )
@@ -99,6 +103,59 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
     }).on('error', reject)
   })
   assert.equal(wrongHost, 403)
+})
+
+test('approved RSS profiles survive a restart without executing XML text or restoring removed entries', async (t) => {
+  const kit = await start(t)
+  const file = join(kit.dir, 'library.xml')
+  const path = '/feed/library.xml'
+  const api = async (next) => {
+    const response = await next.request('/creators.json')
+    assert.equal(response.headers.get('x-zoo-directory'), 'current')
+    return response.json()
+  }
+  const preview = (next) => {
+    const context = { window: {} }
+    runInNewContext(next.read('directory.js'), context)
+    assert.equal(context.window.evil, undefined)
+    return JSON.parse(JSON.stringify(context.window.zooDirectory))
+  }
+  const initial = preview(kit)
+  assert.deepEqual(initial, JSON.parse(Buffer.from(bundle['creators.json'])))
+  const founder = initial.find((c) => c.author.handle === 'suhan1996')
+  const artist = {
+    author: { handle: 'ink', name: 'Artist', bio: '</script>"; window.evil = true; // & <p>', links: [] },
+    animal: {
+      name: 'Kite',
+      species: 'fox',
+      color: '#ffffff',
+      sketch: 'function drawAnimal(p, z) {\r\n if (z.t < 10 && z.gazeX > 0) p.circle(0, 0, 75)\r\n}',
+    },
+  }
+  // Failed attempts must not delay discovery after the connection returns.
+  for (const invalid of [
+    [artist],
+    [founder, founder],
+    [founder, { ...artist, animal: { ...artist.animal, sketch: 'window.evil = true' } }],
+  ]) {
+    writeFileSync(file, directoryRss(invalid))
+    assert.equal((await kit.request(path)).status, 503)
+    assert.deepEqual(preview(kit), initial)
+  }
+  const current = [founder, artist]
+  writeFileSync(file, directoryRss(current))
+  assert.equal((await kit.request(path)).status, 200)
+  assert.deepEqual(await api(kit), current)
+  assert.deepEqual(preview(kit), current)
+  assert.doesNotMatch(kit.read('directory.js'), /<\/script>/)
+  assert.equal((await kit.request('/feed/creator_sample.xml')).status, 404)
+  // A clean port, browser and process can read this folder when offline.
+  const offline = await start(t, 0, kit.read('directory.js'))
+  assert.deepEqual(await api(offline), current)
+  assert.equal((await offline.request('/feed/creator_ink.xml')).status, 503)
+  assert.equal((await offline.request('/feed/creator_sample.xml')).status, 404)
+  const incomplete = await start(t, 0, kit.read('directory.js').slice(0, -6))
+  assert.deepEqual(await api(incomplete), JSON.parse(incomplete.read('creators.json')))
 })
 
 test('only subscribed directory feeds use the fixed host, bundled Capybara works offline and requests are cached', async (t) => {

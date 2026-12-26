@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { zipSync } from 'fflate'
 import { createCharacterRuntime } from '../public/character.js'
+import { localDirectory } from '../public/starter.js'
 
 const parserFile = (name) => readFileSync(new URL('../node_modules/acorn/' + name, import.meta.url))
 const license = '/* Acorn\n' + parserFile('LICENSE') + '*/\n'
@@ -10,6 +11,7 @@ export const browserParser = () => Buffer.from(license + parserFile('dist/acorn.
 // the actual canvas client, the p5 runtime and a dependency-free local launcher.
 export function capiAssets(pack) {
   const files = Object.fromEntries(pack.files.map((f) => [f.name, Buffer.from(f.text)]))
+  files['directory.js'] = Buffer.from(localDirectory(JSON.parse(files['creators.json'])))
   files['p5.min.js'] = readFileSync(new URL('../node_modules/p5/lib/p5.min.js', import.meta.url))
   // file:// cannot import ES modules. Load the exact same interpreter as a
   // classic script there, without requesting a CDN or enabling unsafe-eval.

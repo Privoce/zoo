@@ -9,6 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { createZoo } from '../src/server.js'
 import { loadCreators } from '../src/creators.js'
+import { loadCatalog } from '../src/catalog.js'
 import { edition } from '../public/edition.js'
 
 async function serve(t, hosted = false, creatorsDir, inbox) {
@@ -63,7 +64,7 @@ test('each reviewed creator has the same public data in the UI, static files and
   const directory = await (await request('/creators.json')).json()
   assert.deepEqual(
     directory,
-    loadCreators().map(({ author, animal }) => ({ author, animal })),
+    loadCatalog().map(({ author, animal }) => ({ author, animal })),
   )
   const profile = await (await request('/profile.html')).text()
   assert.match(profile, /profile\.js/)
@@ -72,6 +73,7 @@ test('each reviewed creator has the same public data in the UI, static files and
     assert.equal(await (await request('/@' + author.handle)).text(), profile)
     const path = '/mcp/' + id
     const manifest = await (await request(path)).json()
+    assert.equal(manifest.subscribe, base + '/viewer.html#creator=' + author.handle)
     assert.deepEqual(manifest.animal, { id, ...animal })
     const client = await connect(path)
     assert.deepEqual(

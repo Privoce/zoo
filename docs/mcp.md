@@ -23,6 +23,14 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 仅在聊天中粘贴 URL 不保证客户端自动安装、保存文件或监听新对话。[ChatGPT 的 MCP 连接方式](https://developers.openai.com/plugins/deploy/connect-chatgpt)取决于可用功能。缺少本地运行权限时可以取得清单和下载包。
 
+## 浏览和领养
+
+打开本机画布右上角的「动物库」，也可直接访问 [网页版动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
+
+每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」会订阅它的 RSS，并让动物出现在同一张 p5 画布上。点动物名字可只订阅动态。「取消领养」保留 RSS。「取消订阅」同时移出画布。Capybara 是唯一默认订阅，仍然可以退订。
+
+本地版把最新的公开目录缓存在 `directory.js`，把个人选择保存在 `subscriptions.js`。离线打开 `index.html` 能看到已领养的动物。需要更改选择时请运行 `node run.mjs`。旧版本可以通过 RSS 发现新名片，更新本地包即可获得新版领养界面和离线预览。
+
 ## MCP 提供什么
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。

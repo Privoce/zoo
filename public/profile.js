@@ -21,10 +21,10 @@ let record,
 let message = L('Loading…', '正在读取…')
 
 fetch('/creators.json', { credentials: 'omit' })
-  .then((r) => r.json())
-  .then((creators) => {
+  .then(async (r) => {
+    const creators = await r.json()
     record = creators.find(({ author }) => author.handle.toLowerCase() === handle)
-    if (location.hostname === '127.0.0.1') {
+    if (location.hostname === '127.0.0.1' && r.headers.get('X-Zoo-Directory') !== 'current') {
       const saved = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
       record = saved.find(({ author }) => author.handle.toLowerCase() === handle) || record
     }
