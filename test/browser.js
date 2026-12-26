@@ -319,6 +319,7 @@ async function emptyFeeds() {
 
 async function readNewsletter() {
   const page = await canvas(360, 720)
+  await page.clock.install()
   const posts = Array.from({ length: 12 }, (_, index) => ({
     id: index + 1,
     title: 'Studio ' + (index + 1),
@@ -326,9 +327,10 @@ async function readNewsletter() {
     category: 'news',
     publishedAt: new Date(Date.UTC(2026, 0, 1, index)).toISOString(),
   }))
-  const feed = creatorFeed({ ...founder.animal, id: 'creator_suhan1996', author: founder.author, posts }, base)
+  const feed = () =>
+    rss(creatorFeed({ ...founder.animal, id: 'creator_suhan1996', author: founder.author, posts }, base))
   await page.route('**/feed/creator_suhan1996.xml', (r) =>
-    r.fulfill({ body: rss(feed), contentType: 'application/rss+xml' }),
+    r.fulfill({ body: feed(), contentType: 'application/rss+xml' }),
   )
   let attempts = 0
   await page.route('https://example.org/reading-1', (r) => {
@@ -361,6 +363,33 @@ async function readNewsletter() {
   await label(page, 'Studio 2')
   const restored = await label(page, 'Local preview')
   assert.ok(Math.abs(restored.y - row.y) < 4, 'Expected reading position ' + row.y + ', got ' + restored.y)
+
+  // Keep the same RSS GUID but change the destination while its detail is open.
+  // No preview of the replacement is allowed without a new click.
+  await page.route('https://example.org/reading-2', (route) =>
+    route.fulfill({
+      contentType: 'text/plain',
+      headers: { 'access-control-allow-origin': base },
+      body: 'A short note about drawing with a clock.',
+    }),
+  )
+  await click(page, 'Studio 2')
+  await click(page, 'Load preview')
+  await label(page, /A short note/)
+  posts[1].url = 'https://example.org/changed'
+  await page.clock.fastForward(301000)
+  await label(page, 'Load preview')
+  await click(page, 'Summarize pasted text')
+  posts[1].url = 'https://example.org/revised'
+  await page.clock.fastForward(301000)
+  await label(page, /The link changed/)
+  await page.keyboard.press('Escape')
+  await label(page, 'Load preview')
+  posts.splice(1, 1)
+  await page.clock.fastForward(301000)
+  await label(page, 'This link is no longer in the feed.')
+  await page.keyboard.press('Escape')
+  await label(page, 'Local preview')
 }
 
 async function pollingAcrossResubscription() {

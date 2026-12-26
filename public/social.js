@@ -134,7 +134,9 @@ export function socialPages({
 
   function story(post, detail = false) {
     const y = getY()
-    const data = card(post, s.language, detail && d.load === post.id)
+    // Painting an RSS update must never fetch a newly substituted destination.
+    // Only a click on the displayed URL's preview action starts a request.
+    const data = card(post, s.language)
     portrait(p, post.author, x + 17, y + 16, 29, s.t, 0, 0, 0, 0, 0)
     label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
     gap(44)
@@ -251,8 +253,15 @@ export function socialPages({
   }
   if (page === 'post' || page === 'excerpt') {
     const post = library.posts.find((p) => p.id === d.id)
-    if (!post) return 'RSS'
+    if (!post) {
+      block(L('This link is no longer in the feed.', '这条链接已从 RSS 移除。'))
+      return 'RSS'
+    }
     if (page === 'excerpt') {
+      if (d.url !== post.url) {
+        block(L('The link changed. Go back to review it.', '链接已更新，请返回查看。'))
+        return 'RSS'
+      }
       input('text', L('Excerpt', '正文'), d.text || '', (v) => (d.text = v), { max: 6000 })
       button(
         L('Summarize locally', '本机摘要'),
@@ -277,18 +286,18 @@ export function socialPages({
     if (!data.loaded && !data.loading) {
       gap()
       block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
-      button(L('Load preview', '加载预览'), () => (d.load = post.id), { icon: 'out' })
+      button(L('Load preview', '加载预览'), () => card(post, s.language, true), { icon: 'out' })
     } else if (data.loading) caption(L('Loading…', '正在读取…'))
     else if (data.source === 'link') {
       gap()
       block(L('Preview unavailable.', '暂时无法加载预览。'))
       button(L('Retry preview', '重试预览'), () => {
         data.loaded = false
-        d.load = post.id
+        card(post, s.language, true)
       })
     }
     if (!data.loading && data.source !== 'page' && data.source !== 'ai')
-      button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id }))
+      button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
     return 'RSS'
   }
   if (page === 'ability') {
