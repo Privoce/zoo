@@ -1,7 +1,8 @@
 import { gazeFor, portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
 import { press, paper } from './press.js'
-import { language, L, toggleLanguage } from './i18n.js'
+import { language, L } from './i18n.js'
+import { settings } from './settings.js'
 
 const library = 'https://zoo-mcp-library.vercel.app/mcp'
 document.documentElement.lang = language()
@@ -23,22 +24,18 @@ fetch('/creators.json', { credentials: 'omit' })
   .catch(() => {})
 
 new window.p5((p) => {
+  const state = { theme: paper }
   let c,
     ui,
     copyRect,
-    libraryRect,
-    languageRect,
+    menu,
     guest,
     pet,
     pointer,
     petting = 0,
     feedback = 0,
-    joy = -5,
-    focus = ''
-  const browse = () => location.assign('/viewer.html?library')
-  const title = L('Library', '动物库')
-  const languageName = L('Switch to Chinese', '切换为英文')
-  const order = ['copy', 'library', 'language', 'guest', 'pet']
+    joy = -5
+  const order = ['copy', 'settings', 'guest', 'pet']
   const inside = (rect, x, y) =>
     rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
@@ -55,30 +52,30 @@ new window.p5((p) => {
     const canvas = p.createCanvas(innerWidth, innerHeight).elt
     p.frameRate(still ? 12 : 40)
     c = p.drawingContext
-    ui = press(p, { theme: paper })
+    ui = press(p, state)
+    menu = settings(p, ui, state)
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'application')
-    canvas.addEventListener('focus', () => (focus = canvas.matches(':focus-visible') ? 'copy' : ''))
-    canvas.addEventListener('blur', () => (focus = ''))
+    canvas.addEventListener('focus', () => (state.focus = canvas.matches(':focus-visible') ? 'copy' : ''))
+    canvas.addEventListener('blur', menu.close)
     canvas.addEventListener('keydown', (e) => {
+      if (menu.keydown(e)) return
       if (e.key === 'Tab') {
-        const next = order[order.indexOf(focus) + (e.shiftKey ? -1 : 1)]
+        const next = order[order.indexOf(state.focus) + (e.shiftKey ? -1 : 1)]
         if (!next) return
         e.preventDefault()
-        focus = next
+        state.focus = next
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        if (focus === 'language') toggleLanguage()
-        else if (focus === 'library') browse()
-        else if (focus === 'guest') location.assign('/@' + author)
-        else if (focus === 'pet') joy = performance.now() / 1000
+        if (state.focus === 'guest') location.assign('/@' + author)
+        else if (state.focus === 'pet') joy = performance.now() / 1000
         else void copy()
       }
     })
     const track = (e) => {
-      focus = ''
-      if (e.type === 'pointermove' && pointer && !still && over(guest, e.clientX, e.clientY)) {
+      state.focus = null
+      if (!state.settings && e.type === 'pointermove' && pointer && !still && over(guest, e.clientX, e.clientY)) {
         const travel = Math.hypot(e.clientX - pointer[0], e.clientY - pointer[1])
         petting = Math.min(1, petting + Math.min(travel, 40) * 0.005)
       }
@@ -94,8 +91,8 @@ new window.p5((p) => {
     canvas.addEventListener('pointerleave', release)
     window.addEventListener('blur', release)
     canvas.addEventListener('click', (e) => {
-      if (inside(languageRect, e.clientX, e.clientY)) toggleLanguage()
-      else if (inside(libraryRect, e.clientX, e.clientY)) browse()
+      const hit = ui.find(e.clientX, e.clientY)
+      if (hit) hit.fn()
       else if (inside(copyRect, e.clientX, e.clientY)) void copy()
       else if (over(guest, e.clientX, e.clientY)) location.assign('/@' + author)
       else if (over(pet, e.clientX, e.clientY)) joy = performance.now() / 1000
@@ -114,27 +111,8 @@ new window.p5((p) => {
     c.fillStyle = paper.paper
     c.fillRect(0, 0, w, h)
     ui.logo(margin, margin, logo, t)
-    const size = w < 600 ? 15 : 17
-    const cy = margin + logo / 2
-    const textWidth = ui.width(title, size, 550)
-    const right = w - margin - 56
-    const start = right - textWidth - size - 7
-    libraryRect = { x: start - 10, y: cy - 22, w: right - start + 20, h: 44 }
-    const hoverLibrary = inside(libraryRect, mx, my)
-    const color = hoverLibrary || focus === 'library' ? paper.spot : paper.ink
-    ui.label(title, start, cy, size, { weight: 550, color })
-    ui.glyph('out', right - size / 2, cy - 1, size, color)
-    const languageX = w - margin - 14
-    languageRect = { x: languageX - 22, y: cy - 22, w: 44, h: 44 }
-    const hoverLanguage = inside(languageRect, mx, my)
-    ui.label(L('中文', 'EN'), languageX, cy, w < 600 ? 14 : 15, {
-      align: 'center',
-      color: hoverLanguage || focus === 'language' ? paper.spot : paper.muted,
-    })
+    const focus = state.focus
     const copyName = L('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint
-    const description =
-      { language: languageName, library: title, guest: visitor.name, pet: starterAnimal.name }[focus] || copyName
-    if (p.canvas.getAttribute('aria-label') !== description) p.canvas.setAttribute('aria-label', description)
     const targetW = Math.min(w - 2 * margin, 580)
     const bottom = h - Math.min(75, Math.max(23, h * 0.078))
     const left = (w - targetW) / 2
@@ -164,22 +142,21 @@ new window.p5((p) => {
       [pet, starterAnimal],
       [guest, visitor],
     ]) {
-      const gaze = gazeFor(who, pointer ? mx - a.x : null, pointer ? my - a.y : null, a.d, t)
+      const track = pointer && !state.settings
+      const gaze = gazeFor(who, track ? mx - a.x : null, track ? my - a.y : null, a.d, t)
       const reaction = a === guest ? petting : Math.max(0, 1 - (now / 1000 - joy))
       portrait(p, who, a.x, a.y, a.d, t, gaze, reaction)
       const active = focus ? focus === (a === guest ? 'guest' : 'pet') : over(a, mx, my)
-      if (active)
+      if (!state.settings && active)
         ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, {
           mono: true,
           align: 'center',
           color: paper.spot,
         })
     }
-    const hot = inside(copyRect, mx, my)
+    const hot = !state.settings && inside(copyRect, mx, my)
     const copied = feedback > now
     const ink = hot || copied || focus === 'copy' ? paper.spot : paper.ink
-    p.canvas.style.cursor =
-      hot || hoverLibrary || hoverLanguage || over(guest, mx, my) || over(pet, mx, my) ? 'pointer' : 'default'
     ui.label(copied ? L('Copied', '已复制') : L('Paste into Codex', '粘贴到 Codex'), left, baseline - 36, 14, {
       weight: 540,
       color: copied ? ink : paper.muted,
@@ -199,5 +176,14 @@ new window.p5((p) => {
       c.stroke(new Path2D('M-7 5H-9V-10H3V-8'))
     }
     c.restore()
+
+    ui.reset()
+    menu.draw(w - margin, margin + logo / 2)
+    const hit = ui.find(mx, my)
+    state.hover = hit?.key
+    const link = hit ? hit.key !== 'outside' : hot || over(guest, mx, my) || over(pet, mx, my)
+    p.canvas.style.cursor = link ? 'pointer' : 'default'
+    const description = { guest: visitor.name, pet: starterAnimal.name }[focus] || copyName
+    ui.finish(state.settings ? menu.title : description)
   }
 })

@@ -167,7 +167,7 @@ export function field(p) {
           }
         }
     }
-    const tracking = !env.page && mx != null && my != null
+    const tracking = !env.page && !env.settings && mx != null && my != null
     for (const o of ordered) {
       const gaze = gazeFor(o.pet, tracking ? mx - o.x : null, tracking ? my - o.y : null, o.size, t)
       // Notice nearby movement quickly, then ease back to wandering at a slower rate.

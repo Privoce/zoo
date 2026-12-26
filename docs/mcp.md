@@ -25,7 +25,7 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 ## 浏览和领养
 
-打开本机画布右上角的「动物库」，也可直接访问 [网页版动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
+点本机画布右上角的「设置 → 动物库」，也可直接访问 [网页版动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
 
 每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「取消领养」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
 

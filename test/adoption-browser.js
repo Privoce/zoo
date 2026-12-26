@@ -116,8 +116,15 @@ async function choose(page, target) {
   }
   assert.fail('Not reachable with Tab: ' + target)
 }
-async function adopt(base, name) {
-  const page = await open(base + '?library')
+async function adopt(base, name, viaSettings = false) {
+  const page = await open(viaSettings ? base : base + '?library')
+  if (viaSettings) {
+    await page.waitForFunction(() => window.painted.has('Settings'))
+    assert.equal(await page.evaluate(() => window.painted.has('Library')), false)
+    await choose(page, 'Settings')
+    await page.waitForFunction(() => window.painted.has('My character'))
+    await choose(page, 'Library')
+  }
   await page.locator('canvas[aria-label="Library"]').waitFor()
   await page.waitForFunction((name) => window.painted.has(name), name)
   await choose(page, name)
@@ -160,7 +167,7 @@ try {
   writeFileSync(join(second, 'subscriptions.js'), 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n')
   const a = await start(first, feeds),
     b = await start(second)
-  await adopt(a, 'Yuzu')
+  await adopt(a, 'Yuzu', true)
   await roster(b, ['Milo', 'Capybara'])
   await adopt(b, 'Vela')
   await adopt(a, 'Tern')

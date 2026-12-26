@@ -239,7 +239,6 @@ export function socialPages({
       { title: L('Share link', '分享链接'), icon: 'right', run: () => open('publish') },
     ]
     const more = [
-      { title: L('Library', '动物库'), run: () => open('library') },
       { title: feedTitle(), run: () => open('journal') },
       { title: L('Ability', '能力'), run: () => ability(pet) },
       {

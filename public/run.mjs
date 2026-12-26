@@ -38,6 +38,7 @@ const assets = new Set([
   'press.js',
   'preview.js',
   'profile.js',
+  'settings.js',
   'social.js',
   'starter.js',
   'typing.js',

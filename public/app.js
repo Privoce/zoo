@@ -1,4 +1,5 @@
-import { L, language, toggleLanguage } from './i18n.js'
+import { L, language } from './i18n.js'
+import { settings } from './settings.js'
 import { companions, callAnimal } from './companion.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
@@ -28,6 +29,7 @@ new window.p5((p) => {
   }
   let c,
     ui,
+    menu,
     garden,
     drawPanel,
     audio,
@@ -89,7 +91,9 @@ new window.p5((p) => {
     try {
       state.loading = true
       await net.start()
-      if (new URLSearchParams(location.search).has('library')) open('library')
+      const query = new URLSearchParams(location.search)
+      if (query.has('library')) open('library')
+      else if (query.has('mine')) open('menu')
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -111,6 +115,7 @@ new window.p5((p) => {
     open(previous.page, previous.data, previous)
   }
   function open(page = '', data = {}, restore = null) {
+    if (state.settings) menu.close()
     pendingCreator = null
     if (!page) state.trail.length = 0
     else if (state.page && !restore) {
@@ -123,7 +128,10 @@ new window.p5((p) => {
       }
     }
     const url = new URL(location.href)
-    if (!page) url.searchParams.delete('library')
+    if (!page) {
+      url.searchParams.delete('library')
+      url.searchParams.delete('mine')
+    }
     if (state.page === 'other' && page !== 'other' && url.hash.startsWith('#creator=')) url.hash = ''
     if (url.href !== location.href) history.replaceState(null, '', url)
     textEntry.end()
@@ -229,38 +237,8 @@ new window.p5((p) => {
       ui.logo(margin, logoY, logoSize, state.t)
       if (state.page) drawPanel(panel)
       else {
-        animalTargets(arr)
-        const headerY = logoY + logoSize / 2
-        ui.word(L('Library', '动物库'), w - margin - 56, headerY, () => open('library'), {
-          key: 'library',
-          align: 'right',
-          size: w < 600 ? 15 : 17,
-          weight: 550,
-          arrow: true,
-        })
-        const tx = w - margin - 14
-        const hot = ui.hit(
-          'language',
-          L('Switch to Chinese', '切换为英文'),
-          tx - 22,
-          headerY - 22,
-          44,
-          44,
-          toggleLanguage,
-        )
-        ui.label(L('中文', 'EN'), tx, headerY, w < 600 ? 14 : 15, {
-          align: 'center',
-          color: hot ? theme.spot : theme.muted,
-        })
-        ui.hit(
-          'directory',
-          L('Library', '动物库'),
-          margin - 6,
-          logoY - 8,
-          logoSize * 3.25 + 12,
-          logoSize + 16,
-          () => open('library'),
-        )
+        if (!state.settings) animalTargets(arr)
+        menu.draw(w - margin, logoY + logoSize / 2)
       }
     }
     if (toast && now < toast.until) {
@@ -273,13 +251,13 @@ new window.p5((p) => {
     const description = state.page
       ? state.panelTitle
       : state.park?.animals.map((a) => (a.mine ? a.name + L(' (yours)', '（你的动物）') : a.name)).join(', ')
-    ui.finish(description || 'Zoo')
+    ui.finish(state.settings ? menu.title : description || 'Zoo')
     c.restore()
     const hover = ui.find(state.mx, state.my)
     state.hover = hover?.key
     p.canvas.style.cursor = pressing?.hit?.actor?.pet.mine
       ? 'grabbing'
-      : hover
+      : hover && hover.key !== 'outside'
         ? hover.input
           ? 'text'
           : hover.actor?.pet.mine
@@ -376,6 +354,7 @@ new window.p5((p) => {
     })
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || textEntry.read()) return
+      if (!state.page && menu.keydown(e)) return
       const list = ui.regions
       const selected = list.findIndex((item) => item.key === state.focus)
       if (e.key === 'Escape') {
@@ -398,6 +377,7 @@ new window.p5((p) => {
     p.frameRate(45)
     c = p.drawingContext
     ui = press(p, state)
+    menu = settings(p, ui, state, (key) => open(key === 'mine' ? 'menu' : 'library'))
     garden = field(p)
     drawPanel = panels({
       p,

@@ -4,7 +4,8 @@ import { gazeFor, portrait, species } from './animals.js'
 import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
-import { language, L, toggleLanguage } from './i18n.js'
+import { language, L } from './i18n.js'
+import { settings } from './settings.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
 document.documentElement.lang = language()
@@ -82,7 +83,7 @@ function wrap(text, max, size, weight = 500) {
 }
 
 new window.p5((p) => {
-  let cursor, layout, current
+  let cursor, layout, current, menu
   const where = (event) => {
     const rect = p.canvas.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
@@ -92,6 +93,7 @@ new window.p5((p) => {
     p.createCanvas(innerWidth, innerHeight)
     p.frameRate(still ? 12 : 30)
     ui = press(p, state)
+    menu = settings(p, ui, state)
     const canvas = p.canvas
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'application')
@@ -112,10 +114,9 @@ new window.p5((p) => {
       const { x, y } = where(e)
       ui.find(x, y)?.fn()
     })
-    canvas.addEventListener('blur', () => {
-      state.focus = ''
-    })
+    canvas.addEventListener('blur', menu.close)
     canvas.addEventListener('keydown', (e) => {
+      if (menu.keydown(e)) return
       const i = ui.regions.findIndex((r) => r.key === state.focus)
       if (e.key === 'Tab') {
         const target = ui.regions[i + (e.shiftKey ? -1 : 1)]
@@ -209,24 +210,14 @@ new window.p5((p) => {
     ui.logo(pad, bar - logo / 2, logo, t)
     hit('home', L('Zoo home', 'Zoo 首页'), pad, bar - 24, logo * 3.2, 48, () => location.assign('/'))
     if (record) {
-      const copyLabel = p.width < 320 ? L('Copy link', '复制链接') : L('Copy profile link', '复制主页链接')
-      word(copyMessage || copyLabel, p.width - pad - 56, bar, copy, {
+      const copyLabel = p.width < 390 ? L('Copy link', '复制链接') : L('Copy profile link', '复制主页链接')
+      const inset = ui.width(menu.title, p.width < 600 ? 15 : 17, 550) + 49
+      word(copyMessage || copyLabel, p.width - pad - inset, bar, copy, {
         key: 'copy',
         align: 'right',
         size: slim ? 14 : 16,
       })
     }
-    const languageX = p.width - pad - 14
-    const active = hit(
-      'language',
-      L('Switch to Chinese', '切换为英文'),
-      languageX - 22,
-      bar - 22,
-      44,
-      44,
-      toggleLanguage,
-    )
-    label(L('中文', 'EN'), languageX, bar, slim ? 14 : 15, { align: 'center', color: active ? spot : muted })
     if (!record) {
       label(message, innerWidth / 2, innerHeight / 2, 20, { align: 'center' })
       word(L('Open Zoo', '进入 Zoo'), innerWidth / 2, innerHeight / 2 + 55, () => location.assign('/'), {
@@ -248,9 +239,10 @@ new window.p5((p) => {
         call,
       )
       const joy = Math.max(0, 1 - (performance.now() - lastCall) / 750)
-      const gaze = still
-        ? { x: 0, y: 0 }
-        : gazeFor(animal, pointer ? pointer.x - cx : null, pointer ? pointer.y - cy : null, size, t)
+      const gaze =
+        still || state.settings
+          ? { x: 0, y: 0 }
+          : gazeFor(animal, pointer ? pointer.x - cx : null, pointer ? pointer.y - cy : null, size, t)
       portrait(p, animal, cx, cy, size, t, gaze, still ? 0 : joy)
       const caption =
         author.handle === 'suhan1996' || animal.sketch
@@ -293,9 +285,10 @@ new window.p5((p) => {
       label(meet, x + 18, y + spacing / 2, type - 1, { max: width - 68, color: paper.paper })
       glyph('right', x + width - 28, y + spacing / 2, 24, paper.paper)
     }
+    menu.draw(p.width - pad, bar)
     current = pointer && ui.find(pointer.x, pointer.y)
     state.hover = current?.key
-    p.canvas.style.cursor = current ? 'pointer' : 'default'
-    ui.finish(layout?.description || message)
+    p.canvas.style.cursor = current && current.key !== 'outside' ? 'pointer' : 'default'
+    ui.finish(state.settings ? menu.title : layout?.description || message)
   }
 })

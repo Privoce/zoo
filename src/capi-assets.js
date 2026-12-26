@@ -40,6 +40,7 @@ export function capiAssets(pack) {
     'preview.js',
     'profile.html',
     'profile.js',
+    'settings.js',
     'social.js',
     'starter.js',
     'typing.js',

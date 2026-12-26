@@ -103,6 +103,8 @@ export function press(p, state) {
       edit: 'M3 21L4 16L17 3L21 7L8 20Z M14 6L18 10',
       right: 'M2 12H22 M14 4L22 12L14 20',
       left: 'M22 12H2 M10 4L2 12L10 20',
+      down: 'M4 8L12 16L20 8',
+      up: 'M4 16L12 8L20 16',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',
     }
     c.save()
