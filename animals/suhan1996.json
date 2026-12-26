@@ -1,0 +1,9 @@
+{
+  "author": {
+    "handle": "suhan1996",
+    "name": "suhan1996",
+    "bio": "Zoo · ITP",
+    "links": [{ "title": "GitHub", "url": "https://github.com/suhan1996" }]
+  },
+  "animal": { "name": "Avo", "species": "axolotl", "color": "#ef7bb3" }
+}

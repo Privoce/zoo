@@ -1,0 +1,22 @@
+name: Validate Zoo profiles
+on:
+  pull_request:
+    paths: ['animals/**']
+  push:
+    branches: [main]
+    paths: ['animals/**']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/verify-animals.mjs
+      - run: node --test test/creators.test.js

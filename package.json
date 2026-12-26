@@ -1,0 +1,28 @@
+{
+  "name": "zoo-garden",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/browser.js",
+    "examples": "node scripts/examples.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@vercel/blob": "^3.0.1",
+    "express": "^5.2.1",
+    "p5": "^1.11.10",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0",
+    "prettier": "^3.10.3"
+  }
+}

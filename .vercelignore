@@ -1,0 +1,15 @@
+.git/
+data/
+references/
+test-results/
+test/
+docs/
+node_modules/
+examples/
+*.zip
+.env*
+*.sqlite*
+.npmrc
+启动 Zoo.command
+
+dist/

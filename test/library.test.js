@@ -1,0 +1,246 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame } from '../src/game.js'
+import { rss } from '../src/library.js'
+
+const base = 'https://zoo.example.org'
+const day = 86_400_000
+
+function fixture(t) {
+  let now = Date.UTC(2026, 0, 1)
+  const game = createGame(
+    ':memory:',
+    base,
+    () => {},
+    () => now,
+  )
+  t.after(() => game.close())
+  function player() {
+    const { id } = game.register()
+    return { id, ...game.forUser(id) }
+  }
+  return {
+    game,
+    player,
+    advance: (ms) => {
+      now += ms
+    },
+  }
+}
+
+const record = (reader, target) => reader.library().animals.find((animal) => animal.id === target.id)
+const subscription = (reader, target, mode) => reader.subscribe({ target: target.id, mode })
+const link = { url: 'https://example.org/one.jpg?x=1&y=2', title: '〈图〉 <b> & "1" \'2\'' }
+
+test('Public catalogue, JSON and RSS contain only public data and escaped content', (t) => {
+  const { game, player } = fixture(t)
+  const author = player()
+  const recipient = player()
+  const ability = { trigger: 'arrival', prompt: 'private prompt', line: 'private line' }
+  author.setAbility(ability)
+  author.credential({ scope: 'mcp' })
+  for (const p of [author, recipient]) p.move({ code: 'plaza', x: 0.5, y: 0.5 })
+  author.talk({ code: 'plaza', action: 'agree', target: recipient.id })
+  recipient.talk({ code: 'plaza', action: 'agree', target: author.id })
+  author.talk({ code: 'plaza', action: 'send', target: recipient.id, text: 'private message' })
+  author.push({ type: 'share', target: recipient.id, url: 'https://private.invalid/' })
+  assert.deepEqual(game.catalog(), [])
+  assert.throws(() => game.feed(author.id), { status: 404 })
+
+  const post = author.publish(link)
+  const feed = game.feed(author.id)
+  assert.deepEqual(game.catalog(), [feed.author])
+  assert.equal(feed.author.mcp, base + '/mcp/' + author.id)
+  assert.equal(feed.author.feed, base + '/feed/' + author.id + '.xml')
+  assert.equal(feed.author.json, base + '/feed/' + author.id + '.json')
+  assert.equal(feed.posts.length, 1)
+  assert.equal(feed.posts[0].category, 'image')
+  assert.equal(feed.posts[0].title, link.title)
+  assert.equal(feed.posts[0].url, link.url)
+  const xml = rss(feed)
+  assert.ok(xml.includes('zoo:' + author.id + ':' + post.id))
+  assert.ok(xml.includes('<title>〈图〉 &lt;b&gt; &amp; &quot;1&quot; &apos;2&apos;</title>'))
+  assert.ok(xml.includes('<link>https://example.org/one.jpg?x=1&amp;y=2</link>'))
+  assert.ok(xml.includes('<pubDate>Thu, 01 Jan 2026 00:00:00 GMT</pubDate>'))
+  assert.doesNotMatch(JSON.stringify(feed) + xml, /private|prompt|inviteCode|grantId|zoo_mcp_|zoo_web_/)
+  assert.equal(JSON.stringify(feed).includes(author.me().inviteCode), false)
+  assert.throws(() => recipient.unpublish({ post: post.id }), { status: 404 })
+  author.unpublish({ post: post.id })
+  assert.deepEqual(game.feed(author.id).posts, [])
+})
+
+test('Publication is scoped per author and retries do not republish removed or hidden posts', (t) => {
+  const { game, player, advance } = fixture(t)
+  const author = player()
+  const other = player()
+  const args = { ...link, eventId: 'release-1' }
+  const result = author.publish(args)
+  assert.deepEqual(author.publish(args), { ...result, duplicate: true })
+  assert.equal(game.feed(author.id).posts.length, 1)
+  assert.throws(() => author.publish({ ...args, category: 'web' }), { status: 409 })
+  assert.throws(() => author.push({ type: 'feed', eventId: args.eventId }), { status: 409 })
+  assert.notEqual(other.publish(args).id, result.id)
+  author.unpublish({ post: result.id })
+  assert.equal(author.publish(args).duplicate, true)
+  assert.equal(game.feed(author.id).posts.length, 0)
+  author.listing({ listed: false })
+  assert.equal(author.publish(args).duplicate, true)
+  assert.throws(() => game.feed(author.id), { status: 404 })
+  advance(7 * day + 1)
+  assert.notEqual(author.publish(args).id, result.id)
+})
+
+test('Invalid posts fail closed. The feed shows the latest 60 and preserves explicit categories', (t) => {
+  const { game, player } = fixture(t)
+  const author = player()
+  for (const args of [
+    { url: 'file:///tmp' },
+    { url: 'https://user:pass@example.org/' },
+    { ...link, owner: 'other' },
+    { ...link, title: 'x'.repeat(69) },
+    { ...link, category: 'audio' },
+    { ...link, eventId: 'not valid' },
+  ])
+    assert.throws(() => author.publish(args), { status: 400 })
+  assert.throws(() => game.feed(author.id), { status: 404 })
+  for (let i = 0; i < 60; i++) author.publish({ url: 'https://example.org/' + i + '.mp4' })
+  author.publish({ ...link, category: 'news' })
+  const posts = game.feed(author.id).posts
+  assert.equal(posts.length, 60)
+  assert.equal(posts[0].category, 'news')
+  assert.equal(posts[1].category, 'video')
+  assert.equal(posts.at(-1).url, 'https://example.org/1.mp4')
+})
+
+test('Subscriptions grant only the selected ability and content, with revision changes for fresh consent', (t) => {
+  const { player } = fixture(t)
+  const author = player()
+  const reader = player()
+  const ability = { trigger: 'post', prompt: 'new prompt', line: 'new line' }
+  author.push({ type: 'recall' })
+  assert.equal(record(reader, author), undefined)
+  assert.throws(() => subscription(reader, author, 'follow'), { status: 403 })
+  assert.throws(() => subscription(reader, reader, 'adopt'), { status: 403 })
+  assert.throws(() => reader.setAbility({ ...ability, owner: author.id }), { status: 400 })
+  author.publish(link)
+  assert.equal(record(reader, author).mode, 'off')
+  assert.deepEqual(reader.library().posts, [])
+  assert.throws(() => reader.ability(author.id), { status: 403 })
+  subscription(reader, author, 'follow')
+  const first = record(reader, author).revision
+  assert.equal(reader.library().posts[0].url, link.url)
+  assert.equal(reader.ability(author.id).custom, false)
+  author.setAbility(ability)
+  assert.deepEqual(reader.ability(author.id), { custom: true, ...ability })
+  const changed = record(reader, author).revision
+  assert.notEqual(changed, first)
+  assert.doesNotMatch(JSON.stringify(reader.library()), /new prompt|new line/)
+  subscription(reader, author, 'off')
+  assert.deepEqual(reader.library().posts, [])
+  assert.throws(() => reader.ability(author.id), { status: 403 })
+  subscription(reader, author, 'follow')
+  assert.notEqual(record(reader, author).revision, changed)
+  author.setAbility({ reset: true })
+  assert.equal(reader.ability(author.id).custom, false)
+})
+
+test('Adoption is private to the reader and follows the current appearance without duplicating a visit', (t) => {
+  const { player } = fixture(t)
+  const reader = player()
+  const author = player()
+  const outsider = player()
+  author.publish(link)
+  const code = reader.me().inviteCode
+  const inHome = () => reader.park().animals.filter((pet) => pet.id === author.id)
+  subscription(reader, author, 'follow')
+  assert.deepEqual(inHome(), [])
+  subscription(reader, author, 'adopt')
+  assert.equal(inHome()[0].kind, 'adopted')
+  assert.equal(
+    outsider.park({ code }).animals.some((p) => p.id === author.id),
+    false,
+  )
+  author.updatePet({ name: '小云' })
+  assert.equal(inHome()[0].name, '小云')
+  author.push({ type: 'visit', code })
+  assert.equal(inHome().length, 1)
+  assert.equal(inHome()[0].kind, 'visitor')
+  author.push({ type: 'recall' })
+  assert.equal(inHome()[0].kind, 'adopted')
+  subscription(reader, author, 'follow')
+  assert.deepEqual(inHome(), [])
+  assert.equal(reader.library().posts.length, 1)
+})
+
+test('Unlisting retracts feeds, reader entries, adopted copies and access to abilities', (t) => {
+  const { game, player } = fixture(t)
+  const author = player()
+  const reader = player()
+  author.push({ type: 'recall' })
+  author.publish(link)
+  subscription(reader, author, 'adopt')
+  author.listing({ listed: false })
+  assert.deepEqual(game.catalog(), [])
+  assert.throws(() => game.feed(author.id), { status: 404 })
+  assert.equal(record(reader, author), undefined)
+  assert.deepEqual(reader.library().posts, [])
+  assert.equal(
+    reader.park().animals.some((p) => p.id === author.id),
+    false,
+  )
+  assert.throws(() => reader.ability(author.id), { status: 403 })
+  assert.throws(() => subscription(reader, author, 'adopt'), { status: 403 })
+  assert.equal(author.library().posts.length, 1)
+  author.listing({ listed: true })
+  assert.equal(record(reader, author).mode, 'off')
+  assert.deepEqual(reader.library().posts, [])
+})
+
+test('Blocking removes grants in both directions and unblocking does not restore them', (t) => {
+  const { player } = fixture(t)
+  const a = player()
+  const b = player()
+  a.publish(link)
+  b.publish(link)
+  subscription(a, b, 'adopt')
+  subscription(b, a, 'adopt')
+  a.block({ target: b.id, blocked: true })
+  for (const [me, other] of [
+    [a, b],
+    [b, a],
+  ]) {
+    assert.equal(record(me, other), undefined)
+    assert.equal(
+      me.park().animals.some((p) => p.id === other.id),
+      false,
+    )
+    assert.throws(() => subscription(me, other, 'follow'), { status: 403 })
+    assert.throws(() => me.ability(other.id), { status: 403 })
+    assert.deepEqual(
+      me.library().posts.map((p) => p.author.id),
+      [me.id],
+    )
+  }
+  a.block({ target: b.id, blocked: false })
+  assert.equal(record(a, b).mode, 'off')
+  assert.equal(record(b, a).mode, 'off')
+})
+
+test('The six adoption and 100 subscription limits also allow downgrades and replacement', (t) => {
+  const { player } = fixture(t)
+  const reader = player()
+  const authors = Array.from({ length: 101 }, () => {
+    const author = player()
+    author.listing({ listed: true })
+    return author
+  })
+  authors.slice(0, 100).forEach((a, i) => subscription(reader, a, i < 6 ? 'adopt' : 'follow'))
+  assert.equal(reader.park().animals.filter((p) => p.kind === 'adopted').length, 6)
+  assert.throws(() => subscription(reader, authors[6], 'adopt'), { status: 409 })
+  assert.throws(() => subscription(reader, authors[100], 'follow'), { status: 409 })
+  subscription(reader, authors[0], 'follow')
+  subscription(reader, authors[1], 'off')
+  subscription(reader, authors[100], 'adopt')
+  subscription(reader, authors[6], 'adopt')
+  assert.equal(reader.park().animals.filter((p) => p.kind === 'adopted').length, 6)
+})

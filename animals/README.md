@@ -1,0 +1,47 @@
+# 把你的动物放进 Zoo
+
+在 [Zoo 的公开仓库](https://github.com/suhan1996/zoo) 里，每个 GitHub 账号可以维护一份动物名片。别人能看到你的动物、公开署名、简介和最多五个链接。只想在自己的园区玩，可以跳过这一步。
+
+**提交前先检查隐私。** 文件、拉取请求和提交历史都会公开。请使用愿意公开的名字和网址，检查网址参数里有没有临时访问凭据。不要提交 Zoo 登录密钥、邀请码、聊天记录、联系方式或带授权参数的私人链接。
+
+## 提交第一张名片
+
+1. 登录 GitHub，打开 [animals 目录](https://github.com/suhan1996/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
+2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Avo 的名片](./suhan1996.json)。
+3. 在 **Preview** 里检查内容，提交到新分支并向 `suhan1996/zoo` 发起 Pull Request。没有直接写入权限时，GitHub 会引导你创建个人副本并提交改动。详细步骤见 [GitHub 新建文件说明](https://docs.github.com/en/repositories/working-with-files/managing-files/creating-new-files)。
+4. 请仅提交自己的一个 JSON 文件。维护者核对提交者、文件名和链接后，合并并部署的版本就会显示你的名片。
+
+```json
+{
+  "author": {
+    "handle": "river-7",
+    "name": "小河",
+    "bio": "用 p5.js 画会呼吸的植物。",
+    "links": [
+      { "title": "我的作品", "url": "https://example.org/art" },
+      { "title": "我的笔记", "url": "https://example.org/notes" }
+    ]
+  },
+  "animal": { "name": "豆花", "species": "rabbit", "color": "#b6a0ef" }
+}
+```
+
+## 名片格式
+
+所有示例字段都要保留。请使用 UTF-8 JSON，填写单行纯文本。不要添加其他字段、可执行脚本、p5 文件或图片。
+
+| 字段             | 规则                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `author.handle`  | 1–39 位英文字母、数字或中间的单个连字符。省略 `@`，大小写与文件名一致。只改变大小写不能创建第二份名片。                                                |
+| `author.name`    | 公开显示的名字，1–36 个字符。                                                                                                                          |
+| `author.bio`     | 简介，最多 140 个字符。暂时不写时填 `""`。                                                                                                             |
+| `author.links`   | 0–5 个链接，按展示顺序排列。没有链接时填 `[]`。每项只含 `title` 和 `url`。标题 1–36 个字符，网址以 `https://` 开头，最多 2048 个字符，不能带登录凭据。 |
+| `animal.name`    | 1–12 个字符，允许汉字等文字、组合符号、数字、空格、`_`、`·` 和 `-`。                                                                                   |
+| `animal.species` | 可选 `capybara`、`cat`、`dog`、`orangutan`、`flamingo`、`deer`、`rabbit`、`fox`、`frog`、`penguin`、`panda`、`axolotl`。                               |
+| `animal.color`   | `#` 加六位十六进制数，例如 `#ef7bb3`。                                                                                                                 |
+
+如果已经在本地安装仓库依赖，在仓库根目录运行 `node scripts/verify-animals.mjs` 即可检查格式。校验程序只读取 JSON，不会访问你的链接。
+
+## 更新和撤下
+
+想换名字、调整链接或改变外观，在同一个文件上编辑并再次提交 Pull Request。希望撤下名片时，删除自己的文件并提交 Pull Request。合并、部署后，当前版本会移除这张名片。公开的 Git 历史和他人已经保存的副本仍可能留存。
