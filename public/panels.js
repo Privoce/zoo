@@ -54,9 +54,12 @@ export function panels({
   }
   const ask = (message, fn) => open('confirm', { message, fn })
   const ability = async (pet) => {
-    const owner = pet.id === s.me.pet.id
+    const reader = s.me.pet.id
+    const view = s.data
+    const owner = pet.id === reader
     const definition = await net.api('ability' + (owner ? '' : '?target=' + encodeURIComponent(pet.id)))
-    open('ability', { pet, definition, revision: s.library.animals.find((a) => a.id === pet.id)?.revision })
+    if (reader !== s.me?.pet.id || view !== s.data) return
+    open('ability', { pet, definition, revision: definition.revision })
   }
   const edit = () => select({ ...s.me.pet, mine: true })
   const set = async (path, payload = {}) => {
@@ -70,6 +73,7 @@ export function panels({
   function status(a) {
     if (a.mine) return L('You', '我')
     if (a.kind === 'adopted') return L('Adopted', '领养')
+    if (a.author) return L('Creator', '创作者')
     if (a.kind === 'demo' || a.sample) return L('Demo', '示例')
     if (a.kind === 'souvenir') return L('Edition', '纪念版')
     if (a.kind === 'resident') return L('Host', '园主')

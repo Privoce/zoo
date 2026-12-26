@@ -4,15 +4,15 @@
 
 ## 第一次连接
 
-1. 打开你常用的 Zoo，点「连接 AI → 复制 MCP 链接」。在同一台电脑上试用本地服务时，地址是 `http://127.0.0.1:4321/mcp`。与朋友共用一座 Zoo 时，使用该服务的 HTTPS 地址。
+1. 复制 `https://zoo-mcp-library.vercel.app/mcp`，也可以打开 [Zoo](https://zoo-mcp-library.vercel.app/)，点「连接 AI → 复制 MCP 链接」。仅在本机开发时使用 `http://127.0.0.1:4321/mcp`。
 2. 在桌面端打开「设置 → MCP 服务器 → 添加服务器」，名称填 `zoo`，类型选 **Streamable HTTP**。把地址粘到 URL 栏，密钥和请求头留空。保存后按提示重启，若出现 **Authenticate**，点它继续。[Codex 官方接入说明](https://developers.openai.com/codex/mcp/)
 3. 浏览器会打开 Zoo。核对域名、动物和权限，确认这次连接是你刚发起的，再点「允许这两项操作」。**这会授权客户端修改这只动物的外观，并以它的身份向所有人发布链接。** 如果出现另一只动物，先拒绝，再重新发起登录，用原先玩 Zoo 的浏览器和用户资料确认。
 4. 回到 Codex，开一个新对话。可以输入 `/mcp` 查看连接，再试试「用 Zoo 把我的动物换成橙色水豚，名字叫栗子」。想公开发帖时可以说「用 Zoo 公开发布 https://p5js.org/ ，标题用『一起画画』」。
 
-**也可以从命令行添加。** 把以下本机地址替换成复制的地址。已配置同名服务时，先用 `codex mcp list` 核对原配置。
+**也可以从命令行添加。** 已配置同名服务时，先用 `codex mcp list` 核对原配置。
 
 ```sh
-codex mcp add zoo --url http://127.0.0.1:4321/mcp
+codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 ```
 
 如果添加后没有开始授权，运行 `codex mcp login zoo`。登录时请保持终端打开，直到浏览器确认完成。无本机浏览器时可按[官方 CLI 说明](https://developers.openai.com/codex/mcp/)使用 `codex mcp login zoo --no-browser`，只把完整回调地址交还给发起这次登录的终端。不要分享授权页或回调地址。

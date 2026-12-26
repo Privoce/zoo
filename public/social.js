@@ -1,11 +1,11 @@
 import { portrait } from './animals.js'
+import { mailHref, profileURL, publicEmail } from './author.js'
 import { initialPosition } from './positions.js'
 import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
 let inFlight = 0
 const repo = 'https://github.com/Privoce/zoo'
-const urlFor = (author) => location.origin + '/#creator=' + author.handle
 function card(post, language, remote = false) {
   const key = JSON.stringify([post.id, post.url, language])
   let data = cache.get(key)
@@ -115,13 +115,16 @@ export function socialPages({
     if (!author) return
     caption('@' + author.handle + '   /   ' + author.name)
     if (author.bio) block(author.bio, { color: ink, size: 16 })
+    if (author.email)
+      button(author.email, () => location.assign(mailHref(author.email)), { icon: 'out', compact: true })
     for (const link of author.links)
       button(link.title, () => safeOpen(link.url), {
         icon: 'out',
         compact: true,
         detail: new URL(link.url).hostname.slice(0, 21),
       })
-    button(L('Copy profile link', '复制作者主页'), () => clipboard(urlFor(author)), { compact: true })
+    button(L('Open profile', '打开作者主页'), () => safeOpen(profileURL(author)), { icon: 'out', compact: true })
+    button(L('Copy profile link', '复制作者主页'), () => clipboard(profileURL(author)), { compact: true })
     gap(16)
   }
   function remoteLabel(data) {
@@ -750,6 +753,10 @@ export function socialPages({
       placeholder: L('Use GitHub name', '默认使用 GitHub 名'),
     })
     input('bio', L('Bio', '简介'), d.bio || '', (v) => (d.bio = v), { max: 140 })
+    input('email', L('Public email · optional', '公开邮箱 · 选填'), d.email || '', (v) => (d.email = v), {
+      type: 'email',
+      max: 254,
+    })
     for (const [i, a] of d.links.entries()) {
       input('linkTitle' + i, L('Link label ', '链接名称 ') + (i + 1), a.title, (v) => (a.title = v), { max: 36 })
       input('linkHref' + i, 'URL ' + (i + 1), a.url, (v) => (a.url = v), {
@@ -781,6 +788,11 @@ export function socialPages({
             throw Error(L('Use labelled HTTPS links.', '请给每个 HTTPS 链接填写名称。'))
         }
         const author = { handle, name: d.name?.trim() || handle, bio: d.bio?.trim() || '', links }
+        const email = d.email?.trim()
+        if (email) {
+          if (!publicEmail.test(email)) throw Error(L('Check your public email address.', '请检查公开邮箱地址。'))
+          author.email = email
+        }
         const { name, species, color } = me.pet
         open('review', { form: d, record: { author, animal: { name, species, color } } })
       },
@@ -793,6 +805,7 @@ export function socialPages({
     preview([{ ...animal, level: 1 }], 135)
     caption('@' + author.handle + '   /   ' + author.name)
     if (author.bio) block(author.bio, { color: ink })
+    if (author.email) block(author.email, { color: ink })
     for (const link of author.links)
       button(link.title, () => safeOpen(link.url), {
         icon: 'out',

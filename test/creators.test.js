@@ -56,7 +56,15 @@ test('strict HTTPS and public field boundaries', () => {
     return validateCreator(record, 'zoo-1')
   }
   const link = profile().author.links[0]
-  check({ bio: '', links: [] })
+  check({ bio: '', links: [], email: 'creator+zoo@example.org' })
+  for (const email of [
+    'bad',
+    'mailto:hello@example.org',
+    'a@example.org?bcc=extra@example.org',
+    'hey\n@example.org',
+    'a@example.org\r\ncc:other@example.org',
+  ])
+    assert.throws(() => check({ email }), /author.email/)
   check({ name: 'A'.repeat(36), bio: '字'.repeat(140), links: Array(5).fill(link) }, { name: '狐'.repeat(12) })
   for (const value of [
     { name: ' ' },

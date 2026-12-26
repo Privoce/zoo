@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createGame } from '../src/game.js'
 import { rss } from '../src/library.js'
 
@@ -130,9 +133,11 @@ test('Subscriptions grant only the selected ability and content, with revision c
   const first = record(reader, author).revision
   assert.equal(reader.library().posts[0].url, link.url)
   assert.equal(reader.ability(author.id).custom, false)
+  assert.equal(reader.ability(author.id).revision, first)
   author.setAbility(ability)
-  assert.deepEqual(reader.ability(author.id), { custom: true, ...ability })
   const changed = record(reader, author).revision
+  assert.deepEqual(reader.ability(author.id), { custom: true, ...ability, revision: changed })
+  assert.deepEqual(author.ability(), { custom: true, ...ability })
   assert.notEqual(changed, first)
   assert.doesNotMatch(JSON.stringify(reader.library()), /new prompt|new line/)
   subscription(reader, author, 'off')
@@ -140,8 +145,49 @@ test('Subscriptions grant only the selected ability and content, with revision c
   assert.throws(() => reader.ability(author.id), { status: 403 })
   subscription(reader, author, 'follow')
   assert.notEqual(record(reader, author).revision, changed)
+  assert.equal(reader.ability(author.id).revision, record(reader, author).revision)
   author.setAbility({ reset: true })
   assert.equal(reader.ability(author.id).custom, false)
+})
+
+test('A retired creator leaves readers and adopted parks clean, without reviving old consent', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'zoo-retired-'))
+  const path = join(dir, 'state.sqlite')
+  const creator = {
+    author: { handle: 'maker', name: 'Maker', bio: '', links: [] },
+    animal: { name: 'Avo', species: 'axolotl', color: '#ef7bb3' },
+  }
+  const target = { id: 'creator_maker' }
+  const start = (creators) => createGame(path, base, undefined, undefined, { creators })
+  let game = start([creator])
+  t.after(() => {
+    game.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const { id } = game.register()
+  const author = game.register()
+  const reader = () => game.forUser(id)
+  const inPark = () =>
+    reader()
+      .park()
+      .animals.some((a) => a.id === target.id)
+  subscription(reader(), target, 'adopt')
+  subscription(reader(), author, 'follow')
+  const grant = reader().ability(target.id).revision
+  const keep = reader().ability(author.id).revision
+  assert.equal(inPark(), true)
+  game.close()
+  game = start([])
+  assert.equal(record(reader(), target), undefined)
+  assert.equal(inPark(), false)
+  assert.throws(() => reader().ability(target.id), { status: 403 })
+  assert.throws(() => game.feed(target.id), { status: 404 })
+  assert.equal(reader().ability(author.id).revision, keep)
+  game.close()
+  game = start([creator])
+  assert.equal(record(reader(), target).mode, 'off')
+  subscription(reader(), target, 'follow')
+  assert.notEqual(reader().ability(target.id).revision, grant)
 })
 
 test('Adoption is private to the reader and follows the current appearance without duplicating a visit', (t) => {

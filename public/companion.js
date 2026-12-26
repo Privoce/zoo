@@ -22,83 +22,115 @@ export async function speakLine(skill, language, model = globalThis.LanguageMode
       { signal },
     )
     const text = line.trim()
-    if (!text || text.length > 100 || /[<>\p{Cc}\p{Cf}]|https?:|www\./iu.test(text)) return fallback
+    if (!text || text.length > 100 || /[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|https?:|www\./iu.test(text)) return fallback
     return { text, generated: true }
   } catch {
     return fallback
   } finally {
-    session?.destroy?.()
+    try {
+      session?.destroy?.()
+    } catch {
+      // An aborted model may have already destroyed the session.
+    }
   }
 }
 export function companions({ storage, show, clock = Date.now, generate = speakLine }) {
+  const active = new Map()
+  const arrivals = new Set()
+  const posts = new Map()
   let me,
     language,
-    active = new Map(),
-    started = false
+    cards = new Map()
   const key = (id) => 'zoo:local:' + me + ':' + id
+  const current = (a) => !!a?.revision && cards.get(a.id)?.revision === a.revision
   function enabled(a) {
-    return !!a?.revision && storage.getItem(key(a.id)) === a.revision
+    return current(a) && storage.getItem(key(a.id)) === a.revision
   }
   function set(a, skill, on) {
     if (!on) {
-      active.delete(a.id)
-      storage.removeItem(key(a.id))
-    } else if (a.revision) {
+      if (active.get(a.id)?.a.revision === a.revision) active.delete(a.id)
+      if (storage.getItem(key(a.id)) === a.revision) storage.removeItem(key(a.id))
+    } else if (current(a) && skill?.revision === a.revision) {
+      arrivals.delete(a.id)
+      // Only future posts should cause a notification after opt-in.
+      const latest = posts.get(a.id)
+      if (latest) storage.setItem(key('post:' + a.id), String(latest))
       storage.setItem(key(a.id), a.revision)
       active.set(a.id, { a, skill })
     }
   }
   async function play(entry) {
     const { a, skill } = entry
-    if (!enabled(a)) return
+    if (active.get(a.id) !== entry || !enabled(a)) return
     const result = await generate(skill, language)
     if (active.get(a.id) === entry && enabled(a)) show(a, result)
   }
   async function trigger(event, target) {
-    for (const item of active.values()) {
+    for (const item of [...active.values()]) {
       if (item.skill.trigger === event && (!target || item.a.id === target)) await play(item)
     }
   }
   function conversation() {
     const now = clock(),
-      last = Number(storage.getItem(key('last-chat')))
+      last = storage.getItem(key('last-chat'))
     storage.setItem(key('last-chat'), String(now))
-    if (!last || now - last >= 3600000) return trigger('idle')
+    if (last === null || now - Number(last) >= 3600000) return trigger('idle')
   }
   async function update(data, load) {
-    if (me !== data.me.pet.id) {
+    const first = me !== data.me.pet.id
+    const { animals } = data.library
+    const snapshot = new Map(animals.map((a) => [a.id, a]))
+    if (first) {
       active.clear()
+      arrivals.clear()
       me = data.me.pet.id
-      started = false
+    } else {
+      for (const card of cards.values()) {
+        if (card.revision && snapshot.get(card.id)?.revision !== card.revision) {
+          arrivals.delete(card.id)
+          set(card, null, false)
+        }
+      }
     }
+    cards = snapshot
     language = data.language
-    const { animals, posts } = data.library
-    const first = !started
-    started = true
+    posts.clear()
+    for (const p of data.library.posts) {
+      if (p.id > (posts.get(p.author.id) || 0)) posts.set(p.author.id, p.id)
+    }
+    if (first) for (const card of animals) if (enabled(card)) arrivals.add(card.id)
     for (const [id, entry] of active) {
-      const card = animals.find((a) => a.id === id)
-      if (!enabled(card) || entry.a.revision !== card.revision) set(entry.a, null, false)
+      const card = cards.get(id)
+      if (!enabled(card)) active.delete(id)
       else entry.a = card
     }
     for (const card of animals) {
       if (!enabled(card)) continue
       if (!active.has(card.id)) {
+        let skill
         try {
-          const skill = await load(card.id)
-          if (me !== data.me.pet.id || !enabled(card)) continue
-          active.set(card.id, { a: card, skill })
+          skill = await load(card.id)
         } catch {
+          if (cards !== snapshot) return
           continue
         }
+        // A newer poll may have removed the subscription during the fetch.
+        if (cards !== snapshot) return
+        if (!enabled(card)) continue
+        if (skill?.revision !== card.revision) {
+          set(card, null, false)
+          continue
+        }
+        active.set(card.id, { a: card, skill })
       }
-      const latest = posts.find((p) => p.author.id === card.id)?.id
+      const latest = posts.get(card.id)
       const marker = key('post:' + card.id),
         previous = Number(storage.getItem(marker))
-      if (latest > 0) {
+      if (latest > previous) {
         storage.setItem(marker, String(latest))
-        if (latest > previous) void trigger('post', card.id)
+        void trigger('post', card.id)
       }
-      if (first) void trigger('arrival', card.id)
+      if (arrivals.delete(card.id)) void trigger('arrival', card.id)
     }
   }
   return {
@@ -108,7 +140,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     conversation,
     tryNow: (a) => {
       const record = active.get(a.id)
-      if (record) return play(record)
+      if (record && current(a)) return play(record)
     },
   }
 }

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { species } from '../public/animals.js'
+import { publicEmail } from '../public/author.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
 const handle = z
@@ -28,6 +29,7 @@ const creator = z.strictObject({
     handle,
     name: title,
     bio: singleLine.max(140),
+    email: z.string().max(254).regex(publicEmail).optional(),
     links: z.array(z.strictObject({ title, url })).max(5),
   }),
   animal: z.strictObject({

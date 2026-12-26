@@ -50,6 +50,8 @@ export function createZoo({
     next()
   })
   app.get('/p5.min.js', (req, res) => res.sendFile(file('../node_modules/p5/lib/p5.min.js')))
+  app.get('/@:handle', (req, res) => res.sendFile(file('../public/profile.html')))
+  app.get('/creators.json', (req, res) => res.json(creators))
   app.use(express.static(file('../public'), { index: 'index.html' }))
   const oauth = installOAuth(app, { db: game.db, origin, webAuth: auth('web'), limit })
   app.use(express.json({ limit: '24kb' }))

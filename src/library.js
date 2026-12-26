@@ -92,8 +92,17 @@ export function createLibrary({
  CREATE TABLE IF NOT EXISTS follows(reader TEXT REFERENCES users(id),author TEXT,adopt INTEGER,grantId TEXT,PRIMARY KEY(reader,author));
  `)
   const demo = (id) => demos.find((a) => a.id === id)
+  // Creator cards come from the deployed files, outside the users table. A
+  // retired handle must not break readers' parks or inherit an earlier grant.
+  for (const { author } of all("SELECT DISTINCT author FROM follows WHERE author GLOB 'creator_*'")) {
+    if (!demo(author)) run('DELETE FROM follows WHERE author=?', author)
+  }
   const profile = (id) => one('SELECT * FROM profiles WHERE owner=?', id)
   const follows = (id, target) => one('SELECT * FROM follows WHERE reader=? AND author=?', id, target)
+  // Bind consent to both the subscription and the exact ability, even across
+  // deployments that change a species template without editing a profile.
+  const revision = (sub, p, pet) =>
+    digest(JSON.stringify([sub.grantId, p?.version || 0, pet.species, p?.ability || template(pet)]))
   const avatar = (id) => {
     const pet = demo(id) || animal(user(id))
     return {
@@ -196,10 +205,7 @@ export function createLibrary({
           mode: sub ? (sub.adopt ? 'adopt' : 'follow') : 'off',
           listed: !!(demo(author) || p?.listed),
         }
-        if (sub) {
-          // The random follow identifier changes after unsubscribe, invalidating local approvals.
-          item.revision = sub.grantId + '.' + (p?.version || 0) + '.' + item.species
-        }
+        if (sub) item.revision = revision(sub, p, item)
         animals.push(item)
         if (author === id || (sub && item.listed)) posts.push(...feed(author, true).posts)
       }
@@ -208,10 +214,16 @@ export function createLibrary({
     }
     function ability(target = id) {
       target = parse(person, target)
-      check(target === id || (follows(id, target) && !blocked(id, target)), '请先订阅这只动物。', 403)
+      const sub = target === id ? null : follows(id, target)
+      check(target === id || (sub && !blocked(id, target)), '请先订阅这只动物。', 403)
       const p = profile(target)
+      const pet = avatar(target)
       const custom = !!p?.ability
-      return { custom, ...(custom ? JSON.parse(p.ability) : template(avatar(target))) }
+      return {
+        custom,
+        ...(custom ? JSON.parse(p.ability) : template(pet)),
+        ...(sub ? { revision: revision(sub, p, pet) } : {}),
+      }
     }
     function setAbility(raw) {
       const reset = raw?.reset === true

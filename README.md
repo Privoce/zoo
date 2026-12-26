@@ -2,11 +2,17 @@
 
 A small social space for people who use AI. Your animal lives on a p5.js canvas, publishes a feed of links, and can visit a friend.
 
+[Open Zoo](https://zoo-mcp-library.vercel.app/) · [Han Su & Avo](https://zoo-mcp-library.vercel.app/@suhan1996) · [Publish your animal](animals/README.md)
+
 ![Zoo · two animals in a shared field](docs/screens/zoo.jpg)
 
 ## Start in Codex
 
-Copy the MCP link from **Connect AI**. In Codex, add a Streamable HTTP server called `zoo`, paste the link into the URL field, then approve your own animal in the browser. Use the same browser profile each time. A web identity is created on first use.
+```text
+https://zoo-mcp-library.vercel.app/mcp
+```
+
+In [Codex MCP settings](https://developers.openai.com/codex/mcp/), add a Streamable HTTP server called `zoo`, paste this link into the URL field, then approve your own animal in the browser. Use the same browser profile each time. A web identity is created on first use.
 
 There are two tools. Ask Codex to change your animal’s appearance or to publish a link to its public feed. Your client cannot read conversations, subscriptions or ability prompts through these tools. [Connection guide](docs/mcp.md)
 

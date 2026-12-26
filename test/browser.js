@@ -229,6 +229,61 @@ async function chat(a, b) {
   await escape(b)
 }
 
+async function creatorPage() {
+  const { author, animal } = JSON.parse(readFileSync('animals/suhan1996.json', 'utf8'))
+  const profile = base + '/@' + author.handle
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  page.setDefaultTimeout(6000)
+  await page.addInitScript(observePaint)
+  await page.addInitScript(() => {
+    window.open = (value) => {
+      window.opened = value
+    }
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          window.copied = value
+        },
+      },
+    })
+  })
+  const apiCalls = []
+  page.on('pageerror', (e) => errors.push(e))
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin !== base) {
+      external.push(url.hostname)
+      return route.abort()
+    }
+    if (url.pathname.startsWith('/api/')) apiCalls.push(url.pathname)
+    return route.continue()
+  })
+  await page.goto(profile)
+  await label(page, author.name)
+  if (author.email) await label(page, author.email)
+  await surface(page)
+  await click(page, 'Copy profile link')
+  assert.equal(await page.evaluate(() => window.copied), profile)
+  for (const link of author.links) {
+    await click(page, link.title)
+    assert.equal(await page.evaluate(() => window.opened), link.url)
+  }
+  await photo(page, 'creator-mobile')
+  await page.setViewportSize({ width: 1366, height: 832 })
+  await nextPaint(page)
+  await surface(page)
+  await photo(page, 'creator')
+  assert.deepEqual(apiCalls, [], 'opening an author page never creates a visitor')
+  const meet = await label(page, 'Meet ' + animal.name + ' in Zoo')
+  await page.mouse.click(meet.x, meet.y)
+  await label(page, 'Subscribe')
+  assert.ok(apiCalls.includes('/api/session'))
+  if (author.email) await label(page, author.email)
+  await click(page, 'Copy profile link')
+  assert.equal(await page.evaluate(() => window.copied), profile)
+  await page.close()
+}
+
 try {
   const a = await user(1440, 900)
   await label(a, '栗子')
@@ -431,6 +486,7 @@ try {
     'Ink persisted',
   )
   await surface(a)
+  await creatorPage()
   const preview = await browser.newPage()
   preview.on('pageerror', (e) => errors.push(e))
   for (const tab of ['', '?duet']) {

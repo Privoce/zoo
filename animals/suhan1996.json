@@ -1,9 +1,11 @@
 {
   "author": {
     "handle": "suhan1996",
-    "name": "suhan1996",
-    "bio": "Zoo · ITP",
+    "name": "Han Su",
+    "bio": "Creator of Zoo · NYU ITP",
+    "email": "hansu@alum.mit.edu",
     "links": [
+      { "title": "LinkedIn", "url": "https://www.linkedin.com/in/han-su" },
       { "title": "Zoo", "url": "https://github.com/Privoce/zoo" },
       { "title": "GitHub", "url": "https://github.com/suhan1996" }
     ]
