@@ -363,6 +363,108 @@ async function readNewsletter() {
   assert.ok(Math.abs(restored.y - row.y) < 4, 'Expected reading position ' + row.y + ', got ' + restored.y)
 }
 
+async function pollingAcrossResubscription() {
+  const page = await canvas(390, 844)
+  await page.clock.install()
+  const id = 'creator_suhan1996'
+  let count = 0
+  let stale = false
+  const feed = () =>
+    rss(
+      creatorFeed(
+        {
+          ...founder.animal,
+          id,
+          author: founder.author,
+          posts: stale
+            ? []
+            : [
+                {
+                  id: 1,
+                  publishedAt: '2026-12-01T10:00:00Z',
+                  title: 'Edition ' + count,
+                  url: 'https://example.org/1',
+                  category: 'web',
+                },
+              ],
+        },
+        base,
+      ),
+    )
+  await page.route('**/feed/' + id + '.xml', (route) => {
+    count++
+    return route.fulfill({
+      contentType: 'application/rss+xml',
+      headers: stale ? { 'x-zoo-feed': 'stale' } : {},
+      body: feed(),
+    })
+  })
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  await click(page, 'Capybara')
+  await click(page, 'RSS')
+  await label(page, 'Edition 1')
+  await page.keyboard.press('Escape')
+  await click(page, 'Unsubscribe')
+  await home(page, ['Milo'])
+  await page.clock.fastForward(15000)
+  await click(page, 'Milo')
+  await click(page, 'Library')
+  await click(page, 'Capybara')
+  await click(page, 'Subscribe')
+  await click(page, 'RSS')
+  await label(page, 'Edition 2')
+  await page.clock.fastForward(288000)
+  await nextPaint(page)
+  assert.equal(count, 2)
+  await page.clock.fastForward(15000)
+  await label(page, 'Edition 3')
+  stale = true
+  await page.clock.fastForward(301000)
+  await label(page, 'RSS update failed. Showing saved links.')
+  await label(page, 'Edition 3')
+  stale = false
+  await page.clock.fastForward(301000)
+  await label(page, 'Edition 5')
+  assert.equal(count, 5)
+}
+
+async function narrowKeyboard() {
+  const page = await canvas(320, 568)
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  const field = page.locator('canvas')
+  assert.match(await field.getAttribute('aria-label'), /Milo \(yours\)/)
+  await click(page, 'Milo')
+  await click(page, 'Publish')
+  await label(page, 'Publish to GitHub')
+  for (const target of [
+    'GitHub username',
+    'Display name',
+    'Bio',
+    'Public email · optional',
+    'Link label 1',
+    'URL 1',
+    'Add link',
+    'Review',
+  ]) {
+    await page.keyboard.press('Tab')
+    await nextPaint(page)
+    assert.equal(await field.getAttribute('aria-label'), target)
+  }
+  const review = await label(page, 'Review')
+  assert.ok(review.y < 568 && review.y > 78)
+  await page.keyboard.press('Escape')
+  await click(page, 'Share link')
+  await click(page, 'GitHub username')
+  await page.getByRole('textbox', { name: 'GitHub username' }).fill('zoo-demo')
+  await page.keyboard.press('Tab')
+  await nextPaint(page)
+  assert.equal(await page.locator('input:focus').getAttribute('aria-label'), 'URL')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await page.locator('input:focus').getAttribute('aria-label'), 'GitHub username')
+}
+
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
@@ -375,6 +477,8 @@ try {
   await creatorPage()
   await emptyFeeds()
   await readNewsletter()
+  await narrowKeyboard()
+  await pollingAcrossResubscription()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])
   assert.ok(reads.has('/creators.json'))

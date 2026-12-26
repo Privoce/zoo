@@ -105,6 +105,7 @@ export function client({ change }) {
     directory = [],
     cards = [],
     timer,
+    polling = false,
     nextPull = 0
   const feeds = new Map()
   const failed = new Set()
@@ -187,13 +188,15 @@ export function client({ change }) {
     directory = next
     localStorage.setItem('zoo:directory', JSON.stringify(next))
   }
+  // The launcher learns newly reviewed handles from the directory feed.
+  // Wait for that registration before requesting a newly discovered feed.
   async function pull() {
-    if (document.hidden || Date.now() < nextPull) return
-    nextPull = Date.now() + 300000
-    const registry = updateDirectory().catch(() => {})
-    const subscribed = cards.filter((c) => c.mode !== 'off')
+    await updateDirectory().catch(() => {})
+    const subscribed = directory
+      .map(({ author }) => 'creator_' + author.handle)
+      .filter((id) => state.subscriptions[id])
     const results = await Promise.allSettled(
-      subscribed.map(async ({ id }) => {
+      subscribed.map(async (id) => {
         const res = await fetch('/feed/' + id + '.xml', {
           cache: 'no-cache',
           credentials: 'omit',
@@ -218,15 +221,32 @@ export function client({ change }) {
       }),
     )
     results.forEach((result, i) => {
-      const id = subscribed[i].id
+      const id = subscribed[i]
       if (result.status === 'rejected' && state.subscriptions[id]) failed.add(id)
     })
-    await registry
     render()
+  }
+  // A new subscription can arrive mid-refresh. Finish the current read, then
+  // honour the pending change instead of missing the next five-minute window.
+  function schedule() {
+    clearTimeout(timer)
+    if (document.hidden || polling) return
+    const delay = nextPull - Date.now()
+    if (delay > 0) {
+      timer = setTimeout(schedule, delay)
+      return
+    }
+    polling = true
+    nextPull = Infinity
+    pull().finally(() => {
+      polling = false
+      if (nextPull === Infinity) nextPull = Date.now() + 300000
+      schedule()
+    })
   }
   async function refresh() {
     render()
-    void pull()
+    schedule()
   }
   async function start() {
     load()
@@ -267,8 +287,6 @@ export function client({ change }) {
       } catch {}
     }
     save()
-    clearInterval(timer)
-    timer = setInterval(pull, 300000)
     return refresh()
   }
   async function persist(name, value) {
@@ -349,8 +367,11 @@ export function client({ change }) {
       render()
     }
   })
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void pull()
+  document.addEventListener('visibilitychange', schedule)
+  window.addEventListener('online', () => {
+    if (!failed.size) return
+    nextPull = 0
+    schedule()
   })
   return { start, refresh, api, download, importFile }
 }

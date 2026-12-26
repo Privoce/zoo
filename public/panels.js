@@ -17,6 +17,7 @@ export function panels({
   textEntry,
   open,
   back,
+  moveFocus,
   select,
   notify,
   chooseFile,
@@ -72,8 +73,7 @@ export function panels({
     c.rect(left, top, pane, h - top)
     c.clip()
     function hit(key, name, tx, ty, tw, th, fn, extras = {}) {
-      if (ty + th <= top || ty > h) return false
-      return ui.hit(key, name, tx, Math.max(top, ty), tw, Math.min(h, ty + th) - Math.max(top, ty), fn, extras)
+      return ui.hit(key, name, tx, ty, tw, th, fn, { ...extras, panelTop: top })
     }
     function gap(n = 15) {
       y += n
@@ -176,6 +176,7 @@ export function panels({
               if (submit) use(submit)
             },
             onEscape: () => textEntry.end(),
+            onTab: (reverse) => moveFocus(key, reverse, true),
           })
         else {
           let ix = 0
@@ -356,10 +357,10 @@ export function panels({
       const hot = ui.hit('back', L('Back', '返回'), x - 10, headerY - 22, 44, 44, back)
       glyph('left', x + 10, headerY, 20, hot ? spot : ink)
     }
-    label(title, x + inset, headerY, slim ? 26 : 30, {
-      weight: 550,
-      max: l - inset - (page === 'menu' ? 105 : 48),
-    })
+    const titleWidth = l - inset - (page === 'menu' ? 105 : 48)
+    const titleSize = Math.min(slim ? 26 : 30, Math.max(18, (26 * titleWidth) / width(title, 26, 550)))
+    label(title, x + inset, headerY, titleSize, { weight: 550, max: titleWidth })
+    s.panelTitle = title
     if (page === 'menu' && me.hasAnimal) {
       const hot = ui.hit('sound', L('Sound', '叫声'), r - 86, headerY - 21, 44, 42, sound)
       glyph(s.sound ? 'sound' : 'mute', r - 64, headerY, 23, hot || s.sound ? spot : ink)

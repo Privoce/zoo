@@ -61,12 +61,15 @@ export function press(p, state) {
   }
   function hit(key, name, x, y, w, h, fn, extra = {}) {
     const rec = { key, name, x, y, w, h, fn, ...extra }
-    if (y + h > 0 && x + w > 0 && x < p.width && y < p.height) regions.push(rec)
+    // A panel can scroll. Keep offscreen rows in keyboard order but never
+    // let a row receive a pointer event under the fixed header.
+    if (rec.panelTop != null || (y + h > 0 && x + w > 0 && x < p.width && y < p.height)) regions.push(rec)
     return key === (state.focus || state.hover)
   }
   function find(x, y) {
     for (let i = regions.length - 1; i >= 0; i--) {
       const a = regions[i]
+      if (a.panelTop != null && y < a.panelTop) continue
       if (x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return a
     }
   }
@@ -136,15 +139,21 @@ export function press(p, state) {
     }
     c.restore()
   }
-  function finish() {
+  function finish(description) {
     const focused = regions.find((a) => a.key === state.focus)
+    const name = focused?.name || description
+    if (name && p.canvas.getAttribute('aria-label') !== name) p.canvas.setAttribute('aria-label', name)
     if (focused) {
       c.save()
+      if (focused.panelTop != null) {
+        c.beginPath()
+        c.rect(0, focused.panelTop, p.width, p.height - focused.panelTop)
+        c.clip()
+      }
       c.strokeStyle = state.theme.spot
       c.lineWidth = 1.5
       c.strokeRect(focused.x, focused.y, focused.w, focused.h)
       c.restore()
-      if (p.canvas.getAttribute('aria-label') !== focused.name) p.canvas.setAttribute('aria-label', focused.name)
     }
   }
   return {

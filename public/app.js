@@ -229,7 +229,10 @@ new window.p5((p) => {
       ui.box((w - tw) / 2, y - 18, tw, 36, theme.ink)
       ui.label(s, w / 2, y, 14, { align: 'center', color: theme.paper, max: tw - 20 })
     }
-    ui.finish()
+    const description = state.page
+      ? state.panelTitle
+      : state.park?.animals.map((a) => (a.mine ? a.name + L(' (yours)', '（你的动物）') : a.name)).join(', ')
+    ui.finish(description || 'Zoo')
     c.restore()
     const hover = ui.find(state.mx, state.my)
     state.hover = hover?.key
@@ -242,6 +245,21 @@ new window.p5((p) => {
             ? 'grab'
             : 'pointer'
         : 'default'
+  }
+  function moveFocus(key, reverse, editing = false) {
+    const rows = ui.regions.filter((item) => item.key !== 'outside')
+    if (!rows.length) return
+    const index = rows.findIndex((item) => item.key === key)
+    const start = index === -1 && reverse ? 0 : index
+    const next = rows[(start + (reverse ? -1 : 1) + rows.length) % rows.length]
+    if (next.panelTop != null) {
+      const above = next.y - next.panelTop - 8
+      const below = next.y + next.h + 8 - p.height
+      state.scroll = clamp(state.scroll + (above < 0 ? above : Math.max(0, below)), 0, state.limit)
+    }
+    state.focus = next.key
+    if (editing && next.input) use(next.fn, next.x + next.w)
+    else p.canvas.focus({ preventScroll: true })
   }
   function boot() {
     const canvas = p.canvas
@@ -317,12 +335,7 @@ new window.p5((p) => {
         back()
       } else if (e.key === 'Tab') {
         e.preventDefault()
-        const direction = e.shiftKey ? -1 : 1
-        const next = list[(selected + direction + list.length) % list.length]
-        if (next) {
-          state.focus = next.key
-          canvas.focus({ preventScroll: true })
-        }
+        moveFocus(state.focus, e.shiftKey)
       } else if (e.key === 'Enter' && list[selected]) {
         const r = list[selected]
         use(r.fn, r.x + r.w, r.y + r.h / 2)
@@ -348,6 +361,7 @@ new window.p5((p) => {
       textEntry,
       open,
       back,
+      moveFocus,
       select,
       notify,
       chooseFile,

@@ -10,7 +10,19 @@ export function typing() {
     field.remove()
   }
 
-  function begin({ id, label, value = '', max = 80, type = 'text', x = 0, y = 0, onChange, onEnter, onEscape }) {
+  function begin({
+    id,
+    label,
+    value = '',
+    max = 80,
+    type = 'text',
+    x = 0,
+    y = 0,
+    onChange,
+    onEnter,
+    onEscape,
+    onTab,
+  }) {
     end()
     const field = document.createElement('input')
     // Keep type=text for selectionStart/End even with a numeric or email keyboard.
@@ -49,6 +61,12 @@ export function typing() {
     field.onkeydown = (event) => {
       event.stopPropagation()
       if (edit.composing || event.isComposing || event.keyCode === 229) return
+      if (event.key === 'Tab' && onTab) {
+        event.preventDefault()
+        end()
+        onTab(event.shiftKey)
+        return
+      }
       if (event.key !== 'Enter' && event.key !== 'Escape') return
       event.preventDefault()
       if (event.key === 'Enter') onEnter?.(field.value)
