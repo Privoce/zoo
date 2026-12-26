@@ -4,7 +4,7 @@ import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
 let inFlight = 0
-const repo = 'https://github.com/suhan1996/zoo'
+const repo = 'https://github.com/Privoce/zoo'
 const urlFor = (author) => location.origin + '/#creator=' + author.handle
 function card(post, language, remote = false) {
   const key = JSON.stringify([post.id, post.url, language])
@@ -737,7 +737,7 @@ export function socialPages({
   }
   if (page === 'submit') {
     d.links ??= [{ title: 'GitHub', url: '' }]
-    caption('GITHUB   /   SUHAN1996/ZOO')
+    caption('GITHUB   /   PRIVOCE/ZOO')
     block(
       L(
         'One public JSON file. Your current animal, byline and links go into a pull request. No credentials or conversations.',
