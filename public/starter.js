@@ -1,5 +1,6 @@
 import { species } from './animals.js'
 
+export const galleryIds = Object.freeze(['sumi', 'vela', 'yuzu'])
 export const starterAnimal = Object.freeze({ name: 'Milo', species: 'cat', color: species.cat[1] })
 export const templates = Object.entries(species).map(([species, [name, color, english]]) => ({
   species,

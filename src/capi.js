@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { capiPage, capiSketch } from './capi-sketch.js'
 import { creatorFeed, rss, template } from './library.js'
 import { loadCreators } from './creators.js'
-import { starterAnimal, templates, localAnimal, localSubscriptions } from '../public/starter.js'
+import { galleryIds, starterAnimal, templates, localAnimal, localSubscriptions } from '../public/starter.js'
 
 const zooPrompt = readFileSync(new URL('../public/zoo-prompt.md', import.meta.url), 'utf8')
 const session = readFileSync(new URL('./capi-session.mjs', import.meta.url), 'utf8')
@@ -26,7 +26,7 @@ export function capiPack(base, creators = loadCreators()) {
     templates,
     zoo: base + '/',
     gallery: base + '/viewer.html?gallery',
-    examples: ['sumi.js', 'vela.js'].map((name) => base + '/capi/' + name),
+    examples: galleryIds.map((id) => base + '/capi/' + id + '.js'),
   }
   const prompt = {
     prompt: template(animal).prompt,
@@ -45,16 +45,10 @@ export function capiPack(base, creators = loadCreators()) {
   add('creators.json', 'application/json', json(creators.map(({ author, animal }) => ({ author, animal }))))
   add('animal.json', 'application/json', json(profile))
   add('templates.json', 'application/json', json(templates))
-  add(
-    'sumi.js',
-    'text/javascript',
-    readFileSync(new URL('../examples/characters/sumi.js', import.meta.url), 'utf8'),
-  )
-  add(
-    'vela.js',
-    'text/javascript',
-    readFileSync(new URL('../examples/characters/vela.js', import.meta.url), 'utf8'),
-  )
+  for (const id of galleryIds) {
+    const name = id + '.js'
+    add(name, 'text/javascript', readFileSync(new URL('../examples/characters/' + name, import.meta.url), 'utf8'))
+  }
   add('mine.js', 'text/javascript', localAnimal(starterAnimal))
   add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'follow' }))
   add('prompt.json', 'application/json', json(prompt))

@@ -67,6 +67,8 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
   assert.equal(await (await request('/')).text(), read('viewer.html'))
   assert.equal(await (await request('/@suhan1996')).text(), read('profile.html'))
   const modules = new Set(['app.js', 'profile.js', 'mine.js', 'greeting.js', 'capi.js', 'p5.min.js'])
+  for (const url of JSON.parse(read('manifest.json')).personal.examples)
+    modules.add(new URL(url).pathname.split('/').pop())
   for (const name of modules) {
     const res = await request('/' + name + '?v=1')
     assert.equal(res.status, 200, name)

@@ -18,11 +18,11 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ## p5.js 画廊
 
-[打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [Sumi](examples/characters/sumi.js) · [Vela](examples/characters/vela.js)
+[打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [Sumi](examples/characters/sumi.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
 
 ![Sumi 和 Vela 在同一张 p5 画布上与 Milo 和 Capybara 相遇](docs/screens/gallery.gif)
 
-Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。退出画廊就会移除示例，不会增加订阅。
+Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。退出画廊就会移除示例，不会增加订阅。
 
 把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。「导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
 
