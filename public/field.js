@@ -38,7 +38,7 @@ export function field(p) {
     const next = park.animals.map((a) => a.id)
     for (const id of actors.keys()) if (!next.includes(id)) actors.delete(id)
     for (const a of park.animals) {
-      const node = actors.get(a.id) || { x: null, y: null, dx: 0, dy: 0, gx: 0, gy: 0, joy: 0, walk: 0 }
+      const node = actors.get(a.id) || { x: null, y: null, gaze: { x: 0, y: 0, attention: 0 }, joy: 0, walk: 0 }
       node.pet = a
       actors.set(a.id, node)
     }
@@ -172,8 +172,9 @@ export function field(p) {
       const gaze = gazeFor(o.pet, tracking ? mx - o.x : null, tracking ? my - o.y : null, o.size, t)
       // Notice nearby movement quickly, then ease back to wandering at a slower rate.
       const ease = 1 - Math.exp(-dt * (6 + 8 * gaze.attention))
-      o.gx += (gaze.x - o.gx) * ease
-      o.gy += (gaze.y - o.gy) * ease
+      o.gaze.x += (gaze.x - o.gaze.x) * ease
+      o.gaze.y += (gaze.y - o.gaze.y) * ease
+      o.gaze.attention += (gaze.attention - o.gaze.attention) * ease
     }
     return ordered
   }
@@ -191,9 +192,10 @@ export function field(p) {
         c.save()
         c.translate(x, y - size * value('lift', -0.04, 0.24))
         c.rotate(value('tilt', -0.45, 0.45))
-        portrait(p, pet, 0, 0, size, env.t, value('gazeX', -1, 1), value('gazeY', -1, 1), value('joy', 0, 1))
+        const gaze = { x: value('gazeX', -1, 1), y: value('gazeY', -1, 1), attention: 1 }
+        portrait(p, pet, 0, 0, size, env.t, gaze, value('joy', 0, 1))
         c.restore()
-      } else portrait(p, pet, x, y, size, env.t, o.gx, o.gy, o.joy, o.walk)
+      } else portrait(p, pet, x, y, size, env.t, o.gaze, o.joy, o.walk)
     }
     return arr
   }

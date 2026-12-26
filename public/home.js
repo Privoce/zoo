@@ -166,7 +166,7 @@ new window.p5((p) => {
     ]) {
       const gaze = gazeFor(who, pointer ? mx - a.x : null, pointer ? my - a.y : null, a.d, t)
       const reaction = a === guest ? petting : Math.max(0, 1 - (now / 1000 - joy))
-      portrait(p, who, a.x, a.y, a.d, t, gaze.x, gaze.y, reaction)
+      portrait(p, who, a.x, a.y, a.d, t, gaze, reaction)
       const active = focus ? focus === (a === guest ? 'guest' : 'pet') : over(a, mx, my)
       if (active)
         ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, {

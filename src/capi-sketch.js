@@ -109,21 +109,19 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaz
     function drawPet(pet, x, y, diameter, maxWidth = p.width) {
       const owner = pet === animal
       const cy = owner ? y - lift * diameter : y
-      const {
-        x: gx,
-        y: gy,
-        attention,
-      } = gaze(pet, tracking ? p.mouseX - x : null, tracking ? p.mouseY - cy : null, diameter, t)
+      const look = gaze(pet, tracking ? p.mouseX - x : null, tracking ? p.mouseY - cy : null, diameter, t)
       if (owner) {
         c.save()
         c.translate(x, cy)
         c.rotate(tilt)
-        paint(p, pet, 0, 0, diameter, t, gazeX ?? gx, gazeY ?? gy, joy)
+        const greeting = gazeX != null || gazeY != null
+        const eyes = greeting ? { x: gazeX ?? look.x, y: gazeY ?? look.y, attention: 1 } : look
+        paint(p, pet, 0, 0, diameter, t, eyes, joy)
         c.restore()
       } else {
-        paint(p, pet, x, y, diameter, t, gx, gy)
+        paint(p, pet, x, y, diameter, t, look)
       }
-      if (attention === 1) {
+      if (look.attention === 1) {
         c.fillStyle = '#171715'
         c.fillText(pet.name, x, cy + diameter * 0.61 + 14, maxWidth)
       }

@@ -28,6 +28,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     },
     fill() {
       frame.colors.add(this.fillStyle)
+      if (this.fillStyle === '#321a16') frame.faceFills++
     },
     translate(x, y) {
       frame.positions.push([x, y])
@@ -84,7 +85,16 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     },
     draw(ms) {
       now = ms
-      frame = { positions: [], angles: [], colors: new Set(), labels: [], ellipses: [], strokes: 0, ariaLabel }
+      frame = {
+        positions: [],
+        angles: [],
+        colors: new Set(),
+        labels: [],
+        ellipses: [],
+        strokes: 0,
+        faceFills: 0,
+        ariaLabel,
+      }
       p.draw()
       return frame
     },
@@ -117,6 +127,27 @@ test('the portable Avo tracks a nearby pointer but ignores a distant one', () =>
     viewer.p.mouseX = x
     assert.deepEqual(viewer.draw(350), rest)
   }
+})
+
+test('Capybara rests with two closed lids and wakes for a nearby pointer or greeting', () => {
+  const viewer = sketch()
+  const open = viewer.draw(500)
+  assert.equal(open.ellipses.length, 4)
+  for (const t of [1600, 2600, 3600, 12000]) {
+    const rest = viewer.draw(t)
+    assert.equal(rest.ellipses.length, 0)
+    assert.equal(rest.faceFills, open.faceFills + 2)
+    assert.equal(rest.strokes, open.strokes)
+  }
+  assert.equal(viewer.draw(4200).ellipses.length, 4)
+  viewer.p.mouseY = 282
+  viewer.p.mouseX = 895
+  assert.equal(viewer.draw(2600).ellipses.length, 0)
+  viewer.p.mouseX = 455
+  assert.equal(viewer.draw(2600).ellipses.length, 4)
+  const hello = sketch('#greet', () => ({ joy: 1 })).draw(2600)
+  assert.equal(hello.faceFills, open.faceFills)
+  assert.equal(hello.strokes, open.strokes + 2)
 })
 
 test('each imported drawing in a file preview receives its own nearby pointer signal', () => {

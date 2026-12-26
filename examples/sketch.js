@@ -35,12 +35,13 @@ function draw(){
   const a=residents[0], cx=width/2, cy=height*.47, d=260
   const inside = mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height
   const gaze = gazeFor(a, inside ? mouseX - cx : null, inside ? mouseY - cy : null, d, t)
-  portrait(window,a,cx,cy,d,t,gaze.x,gaze.y,max(0,1-(t-impulse)/1.12))
+  portrait(window,a,cx,cy,d,t,gaze,max(0,1-(t-impulse)/1.12))
   if (gaze.attention < 1) return
   noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
   text(a.name,cx,cy+d*.58+20)
 }
-function portrait(p, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
+function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) {
+  const { x: gazeX = 0, y: gazeY = 0, attention = 0 } = gaze
   if (pet.sketch) {
     try {
       // The file:// copy runs in global p5 mode. It receives the same painter via window.
@@ -142,15 +143,28 @@ function portrait(p, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, a
       )
       c.restore()
     }
-    // The eyes travel with the face, the pupils move a little farther.
-    const blink = Math.min(1, abs(((t + offset) % 4.7) - 2.35) / 0.105)
+    // When undisturbed, let every other blink settle into a long, soft close.
+    const cycle = (t + offset + 4.7) % 9.4
+    const blink = Math.min(1, abs((cycle % 4.7) - 2.35) / 0.105)
+    const pause = (1.42 - abs(cycle - 3.45)) / 0.32
+    const rest = Math.max(0, Math.min(1, pause, (0.55 - attention) / 0.4, 1 - joy * 4))
+    const open = Math.min(blink, 1 - rest * rest * (3 - 2 * rest))
     const espresso = dark ? '#fffbef' : '#321a16'
     both((k) => {
       c.translate(gap + k * lx, -4 + ly)
       if (joy > 0.43) stroke('M-4 1 Q0 -5.5 4 1', 1.9, espresso)
-      else {
-        disk(0, 0, eye, eye * Math.max(0.09, blink), '#fff')
-        if (blink > 0.25) disk(k * lx * 0.56, ly * 0.42 * blink, eye * 0.48, eye * 0.48 * blink, '#1f1716')
+      else if (open <= 0.25) {
+        // A shallow crescent with rounded tips and more weight in the middle.
+        c.fillStyle = espresso
+        c.fill(
+          new Path2D(
+            'M-6 -1.4 Q-5.8 -2.6 -4.5 -1.8 C-2 0.1 2 0.1 4.5 -1.8 Q5.8 -2.6 6 -1.4 ' +
+              'C6.3 0.3 3.4 2.1 0 2.1 C-3.4 2.1 -6.3 0.3 -6 -1.4Z',
+          ),
+        )
+      } else {
+        disk(0, 0, eye, eye * open, '#fff')
+        disk(k * lx * 0.56, ly * 0.42 * open, eye * 0.48, eye * 0.48 * open, '#1f1716')
       }
     })
     c.translate(lx * 0.54, ly * 0.34)

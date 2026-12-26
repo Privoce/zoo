@@ -251,7 +251,7 @@ new window.p5((p) => {
       const gaze = still
         ? { x: 0, y: 0 }
         : gazeFor(animal, pointer ? pointer.x - cx : null, pointer ? pointer.y - cy : null, size, t)
-      portrait(p, animal, cx, cy, size, t, gaze.x, gaze.y, still ? 0 : joy)
+      portrait(p, animal, cx, cy, size, t, gaze, still ? 0 : joy)
       const caption =
         author.handle === 'suhan1996' || animal.sketch
           ? animal.name

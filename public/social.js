@@ -157,7 +157,7 @@ export function socialPages({
     // Painting an RSS update must never fetch a newly substituted destination.
     // Only a click on the displayed URL's preview action starts a request.
     const data = card(post, s.language)
-    portrait(p, post.author, x + 17, y + 16, 29, s.t, 0, 0, 0, 0, 0)
+    portrait(p, post.author, x + 17, y + 16, 29, s.t, {}, 0, 0, 0)
     label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
     gap(44)
     if (data.image) {
@@ -202,7 +202,7 @@ export function socialPages({
         const size = slim ? 47 : 53
         const textX = x + (slim ? 60 : 70)
         const max = r - textX - 98
-        portrait(p, a, x + size * 0.54, cy, size, s.t, 0, 0, hot ? 0.5 : 0)
+        portrait(p, a, x + size * 0.54, cy, size, s.t, {}, hot ? 0.5 : 0)
         label(a.name, textX, cy - 10, 17, { max, color: hot ? spot : ink, weight: 550 })
         label(a.author.name, textX, cy + 12, 13, { max, color: muted })
         if (a.adopted) {

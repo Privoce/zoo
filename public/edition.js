@@ -66,7 +66,7 @@ function draw(){
   const a=residents[0], cx=width/2, cy=height*.47, d=260
   const inside = mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height
   const gaze = gazeFor(a, inside ? mouseX - cx : null, inside ? mouseY - cy : null, d, t)
-  portrait(window,a,cx,cy,d,t,gaze.x,gaze.y,max(0,1-(t-impulse)/1.12))
+  portrait(window,a,cx,cy,d,t,gaze,max(0,1-(t-impulse)/1.12))
   if (gaze.attention < 1) return
   noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
   text(a.name,cx,cy+d*.58+20)

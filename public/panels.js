@@ -205,7 +205,7 @@ export function panels({
     }
     function drawPreview(animal, cx, cy, diameter) {
       const gaze = gazeFor(animal, mx == null ? null : mx - cx, my == null ? null : my - cy, diameter, s.t)
-      portrait(p, animal, cx, cy, diameter, s.t, gaze.x, gaze.y)
+      portrait(p, animal, cx, cy, diameter, s.t, gaze)
     }
     function preview(animals, dh = 190) {
       const dy = y + dh * 0.51
@@ -349,7 +349,7 @@ export function panels({
           box(px, py, cell, row, wash)
           rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
         }
-        portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, 0, 0, 0, 0, 0)
+        portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, {}, 0, 0, 0)
       })
       y += grid + 20
       button(L('Save', '保存'), save, { primary: true })
