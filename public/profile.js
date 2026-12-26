@@ -6,7 +6,7 @@ import { press, paper } from './press.js'
 import { mailHref, profileURL } from './author.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
-const zh = localStorage.zooLanguage === 'zh'
+const zh = navigator.language.startsWith('zh')
 const L = (en, cn) => (zh ? cn : en)
 document.documentElement.lang = zh ? 'zh' : 'en'
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches

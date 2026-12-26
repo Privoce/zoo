@@ -109,6 +109,7 @@ test('Named and generic endpoints isolate animals, share public feeds and reject
   }
   async function player(named) {
     const { id, token } = await post('/api/session')
+    await post('/api/animal', token, { name: '风', species: 'cat', color: '#00aaff' })
     const auth = await post('/api/credential', token, { scope: 'mcp' })
     const client = await connect(auth.token, named ? id : undefined)
     assert.equal(client.getServerVersion().name, 'zoo-' + id)
@@ -133,7 +134,11 @@ test('Named and generic endpoints isolate animals, share public feeds and reject
   const item = { title: '柏林', url: 'https://example.org/berlin', eventId: 'publish-1', category: 'web' }
   assert.equal((await call(a.client, 'zoo_share', item)).structuredContent.duplicate, false)
   assert.equal((await call(a.client, 'zoo_share', item)).structuredContent.duplicate, true)
-  await post('/api/publish', b.token, { title: '东京', url: 'https://example.org/tokyo', eventId: 'publish-1' })
+  await post('/api/publish', b.token, {
+    title: '东京',
+    url: 'https://example.org/tokyo',
+    eventId: 'publish-1',
+  })
   const [first, second] = await Promise.all([a.feed(), b.feed()])
   assert.match(first, /example\.org\/berlin/)
   assert.doesNotMatch(first, /example\.org\/tokyo|zoo_mcp_/)

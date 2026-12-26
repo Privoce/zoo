@@ -28,7 +28,10 @@ function fixture(t) {
   t.after(() => game.close())
   const player = () => {
     const { id } = game.register()
-    return { id, ...game.forUser(id) }
+    const api = game.forUser(id)
+    api.createAnimal({ name: '风', species: 'cat', color: '#00aaff' })
+    api.space({ joined: true })
+    return { id, ...api }
   }
   return {
     a: player(),
@@ -45,45 +48,32 @@ test('initial anchors are stable, but spawn proximity and motion in another park
   assert.deepEqual(initialPosition(0), [0.495, 0.51])
   assert.deepEqual(initialPosition(1), [0.167, 0.38])
   assert.equal(new Set(Array.from({ length: 24 }, (_, i) => initialPosition(i).join(','))).size, 24)
-  const code = a.me().inviteCode
-  b.push({ type: 'visit', code })
-  move(b, 0.495, 0.51, code)
-  move(a, 0.495, 0.51, 'plaza')
-  assert.deepEqual(pair(a, b, 'me'), {
-    target: b.id,
-    positioned: false,
-    otherPositioned: true,
-    distance: 0,
-    near: false,
-    mine: false,
-    theirs: false,
-    active: false,
-    messages: [],
-  })
-  assert.deepEqual(c.nearby({ code }), [])
-  rejects(() => talk(c, b, 'agree', code), 403)
+
+  move(b, 0.495, 0.51)
+  move(a, 0.495, 0.51, 'me')
+  assert.equal(pair(a, b).distance, 0)
+  assert.equal(pair(a, b).positioned, false)
+  assert.equal(pair(a, b).near, false)
+  assert.deepEqual(c.nearby({ code: 'me' }), [])
   rejects(() => talk(a, b, 'agree', 'me'), 403)
-  move(a, 0.675, 0.51, 'me')
-  assert.equal(pair(a, b, 'me').near, true)
-  assert.equal(pair(b, a, code).near, true)
-  move(a, 0.64, 0.64, 'me')
-  assert.equal(pair(a, b, 'me').near, false) // Each component fits, but not the diagonal.
-  rejects(() => talk(b, a, 'agree', code), 403)
+  rejects(() => talk(a, b, 'agree'), 403)
+  move(a, 0.675, 0.51)
+  assert.equal(pair(a, b).near, true)
+  assert.equal(pair(b, a).near, true)
+  move(a, 0.64, 0.64)
+  assert.equal(pair(a, b).near, false)
+  rejects(() => talk(b, a, 'agree'), 403)
 })
 
 test('only two current, consenting humans in this room can see their texts', (t) => {
   const { a, b, c } = fixture(t)
-  const code = a.me().inviteCode
-  b.push({ type: 'visit', code })
-  move(a, 0.6, 0.6, 'me')
-  move(b, 0.6, 0.6, code)
   for (const p of [a, b, c]) move(p, 0.6, 0.6)
   assert.equal(a.nearby({ code: 'plaza' }).length, 2) // no demo animals
   rejects(() => talk(a, a, 'agree'), 403)
   rejects(() => talk(a, { id: 'demo_frog' }, 'agree'), 403)
   a.importPet([{ name: '来客', species: 'cat', color: '#228899', level: 1 }])
-  const replica = a.park().animals.find((p) => p.kind === 'souvenir')
-  assert.equal(a.nearby({ code: 'me' }).length, 1)
+  const replica = a.park().animals.find((p) => p.kind === 'imported')
+  assert.equal(a.nearby({ code: 'me' }).length, 0)
   rejects(() => talk(a, replica, 'agree', 'me'), 403)
 
   rejects(() => send(b, a, '还没同意'), 403)
@@ -104,8 +94,8 @@ test('only two current, consenting humans in this room can see their texts', (t)
   assert.deepEqual(pair(b, a).messages, expected)
   assert.deepEqual(pair(c, a).messages, [])
   assert.equal(pair(c, b).theirs, false)
-  assert.deepEqual(pair(a, b, 'me').messages, [])
-  rejects(() => send(b, a, '不同园区', code), 403)
+  assert.equal(pair(a, b, 'me'), undefined)
+  rejects(() => send(b, a, '不同园区', 'me'), 403)
   for (const p of [a, b, c]) {
     assert.ok(!JSON.stringify([p.me(), p.park({ code: 'plaza' })]).includes('在吗？'))
   }
@@ -127,9 +117,9 @@ test('leave, separation and blocking revoke both consents, including between two
       a.block({ target: b.id, blocked: false })
     },
     () => {
-      b.push({ type: 'recall' })
+      b.space({ joined: false })
       assert.equal(pair(a, b), undefined)
-      b.push({ type: 'visit', code: 'plaza' })
+      b.space({ joined: true })
       move(b, 0.6, 0.5)
     },
   ]) {
@@ -145,28 +135,21 @@ test('leave, separation and blocking revoke both consents, including between two
   }
 })
 
-test('a same-transaction visit expiry and a host closing their park both end visitor-to-visitor chat', (t) => {
-  const { a, b, c, advance } = fixture(t)
-  const code = a.me().inviteCode
-  const enter = (who) => who.push({ type: 'visit', code })
-  enter(b)
-  advance(24 * 60 * minute - minute)
-  enter(c)
-  connect(b, c, code)
-  advance(minute)
-  enter(b)
-  move(b, 0.5, 0.5, code)
-  assert.equal(pair(c, b, code).active, false)
-  rejects(() => send(c, b, '上一轮', code), 403)
-  connect(b, c, code)
-  a.openHome({ open: false })
-  a.openHome({ open: true })
-  enter(b)
-  enter(c)
-  move(b, 0.5, 0.5, code)
-  move(c, 0.6, 0.5, code)
-  assert.deepEqual(pair(b, c, code).messages, [])
-  assert.equal(pair(c, b, code).mine, false)
+test('membership expires promptly even when a browser never sent leave', (t) => {
+  const { a, b, advance } = fixture(t)
+  connect(a, b)
+  advance(100000)
+  a.space({ joined: true })
+  assert.equal(pair(a, b).active, true)
+  advance(50000)
+  assert.equal(pair(a, b), undefined)
+  assert.deepEqual(b.park({ code: 'plaza' }).animals, [])
+  rejects(() => send(b, a, '过期'), 403)
+  b.space({ joined: true })
+  assert.equal(pair(a, b).near, false)
+  move(b, 0.6, 0.5)
+  assert.equal(pair(a, b).active, false)
+  assert.deepEqual(pair(a, b).messages, [])
 })
 
 test('a pending invitation and an active chat expire without renewal from reads, retries or sends', (t) => {
@@ -174,12 +157,20 @@ test('a pending invitation and an active chat expire without renewal from reads,
   move(a, 0.4, 0.4)
   move(b, 0.5, 0.5)
   talk(a, b, 'agree')
-  advance(9 * minute)
+  const wait = (ms) => {
+    while (ms > minute) {
+      advance(minute)
+      ms -= minute
+      for (const p of [a, b]) p.space({ joined: true })
+    }
+    advance(ms)
+  }
+  wait(9 * minute)
   talk(a, b, 'agree')
   advance(minute)
   assert.equal(talk(b, a, 'agree').active, false)
   assert.equal(talk(a, b, 'agree').active, true)
-  advance(10 * minute - 1)
+  wait(10 * minute - 1)
   send(a, b, '最后一秒')
   assert.equal(pair(b, a).messages.length, 1)
   advance(1)
@@ -220,6 +211,10 @@ test('restarting Zoo retains positions but never restores private texts or old c
   })
   const a = game.register(),
     b = game.register()
+  for (const p of [a, b]) {
+    game.forUser(p.id).createAnimal({ name: '风', species: 'cat', color: '#00aaff' })
+    game.forUser(p.id).space({ joined: true })
+  }
   connect({ ...a, ...game.forUser(a.id) }, { ...b, ...game.forUser(b.id) })
   game.close()
   game = open()

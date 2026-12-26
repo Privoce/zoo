@@ -18,7 +18,7 @@ export const species = {
 export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
   const s = pet.species,
     ink = pet.color
-  const { sin, cos, PI, tanh, abs, min } = Math,
+  const { sin, cos, PI, tanh, abs } = Math,
     tau = PI * 2
   let ph = 0
   for (const ch of pet.name) ph = (ph * 13 + ch.codePointAt(0)) % 557
@@ -87,11 +87,10 @@ export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step
   c.translate(3.5 * gl, 2 * gt)
   const pop = joy * sin(t * 17)
   c.scale(1 - mobile + 0.047 * pop, 1 + mobile - 0.04 * pop)
-  const count = pet.level > 1 ? min(pet.level - 1, 9) : 0
   const ring = s === 'frog' || s === 'orangutan' || s === 'axolotl'
-  if (amount > 0 && (ring || count)) {
+  if (amount > 0 && ring) {
     c.save()
-    const m = ring ? 12 + count : count
+    const m = 12
     for (let i = 0; i < m; i++) {
       const u = (i * tau) / m + q * 0.26,
         v = 63 + 4 * sin(3 * u + time)

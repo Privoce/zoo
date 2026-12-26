@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { species } from '../public/animals.js'
-import { publicEmail } from '../public/author.js'
+import { publicEmail, isCreatorName } from '../public/author.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
 const handle = z
@@ -51,6 +51,9 @@ export function validateCreator(value, filenameHandle) {
     throw new Error('请检查字段 ' + [...new Set(fields)].join(', '))
   }
   if (parsed.data.author.handle !== filenameHandle) throw new Error('文件名与 author.handle 不一致')
+  if (filenameHandle !== 'suhan1996' && isCreatorName(parsed.data.animal.name)) {
+    throw new Error('动物名称与 Zoo 作者或其动物重名。')
+  }
   return parsed.data
 }
 

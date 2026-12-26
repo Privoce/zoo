@@ -81,7 +81,10 @@ test('health needs no storage, all data needs Blob, and host and origin are chec
   assert.equal((await call('/api/session', {})).status, 503)
   assert.equal((await call('/catalog.json')).status, 503)
   assert.equal((await call('/health', undefined, null, { host: host + '.attacker.invalid' })).status, 403)
-  assert.equal((await call('/health', undefined, null, { origin: 'https://different.vercel.app' })).status, 403)
+  assert.equal(
+    (await call('/health', undefined, null, { origin: 'https://different.vercel.app' })).status,
+    403,
+  )
   const custom = client(db, { ...env, ZOO_ORIGIN: 'https://my-zoo.example.com' })
   assert.equal((await custom('/health')).status, 403)
   assert.equal((await custom('/health', undefined, null, { host: 'my-zoo.example.com' })).status, 200)
@@ -96,9 +99,13 @@ test('private, uncached snapshots persist across instances, including JSON webho
   const session = await call('/api/session', Readable.from(['{', '}']))
   assert.equal(session.status, 201)
   const { id, token } = session.json
+  assert.equal(
+    (await call('/api/animal', { name: '风', species: 'cat', color: '#00aaff' }, token)).status,
+    200,
+  )
   const hook = (await call('/api/credential', { scope: 'hook' }, token)).json.token
   const mcp = (await call('/api/credential', { scope: 'mcp' }, token)).json.token
-  const event = { type: 'feed', eventId: 'test.1' }
+  const event = { type: 'publish', url: 'https://example.org/', eventId: 'test.1' }
   assert.equal((await call('/webhook', event, hook)).status, 200)
   assert.equal((await call('/webhook', event, hook)).json.duplicate, true)
   assert.equal((await call('/webhook', event, mcp)).status, 401)
@@ -106,13 +113,13 @@ test('private, uncached snapshots persist across instances, including JSON webho
   assert.equal((await rpc('tools/list', {})).json.result.tools.length > 0, true)
   const bad = await rpc('tools/call', { name: 'zoo_appearance', arguments: { name: '!' } })
   assert.ok(bad.json.result?.isError || bad.json.error)
-  assert.equal(db.writes.length, 4)
+  assert.equal(db.writes.length, 5)
   const reply = await rpc('tools/call', { name: 'zoo_appearance', arguments: { name: 'Mochi' } })
   assert.equal(reply.json.result.structuredContent.name, 'Mochi')
   const read = await client(db)('/api/me', undefined, token)
   assert.equal(read.json.pet.name, 'Mochi')
-  assert.equal(read.json.pet.xp, 1)
-  assert.equal(db.writes.length, 5)
+  assert.equal((await call('/feed/' + id + '.json')).json.posts.length, 1)
+  assert.equal(db.writes.length, 6)
   assert.equal(db.heads.length, 0)
   assert.equal(db.writes[0].allowOverwrite, false)
   for (const [index, write] of db.writes.entries()) {
@@ -136,7 +143,7 @@ test('weak private GET validators use the matching quoted Blob API ETag only for
   assert.equal(first.status, 201)
   assert.equal((await call('/api/me', undefined, first.json.token)).status, 200)
   assert.equal((await call('/catalog.json')).status, 200)
-  assert.equal((await call('/api/push', { type: 'invalid' }, first.json.token)).status, 400)
+  assert.equal((await call('/api/animal', { name: '!' }, first.json.token)).status, 400)
   assert.equal(db.heads.length, 0)
   const registration = await call('/register', {
     redirect_uris: ['http://127.0.0.1:5000/callback'],
@@ -160,13 +167,17 @@ test('a write between weak GET and head forces a replay, never replacing a newer
   let concurrent
   db.head = async (...args) => {
     db.head = head
-    concurrent = await client(db)('/api/push', { type: 'feed' }, first.json.token)
+    concurrent = await client(db)(
+      '/api/animal',
+      { name: 'Cloud', species: 'cat', color: '#00aaff' },
+      first.json.token,
+    )
     return head.call(db, ...args)
   }
   const second = await call('/api/session', {})
   assert.equal(concurrent.status, 200)
   assert.equal(second.status, 201)
-  assert.equal((await call('/api/me', undefined, first.json.token)).json.pet.xp, 1)
+  assert.equal((await call('/api/me', undefined, first.json.token)).json.pet.name, 'Cloud')
   assert.equal((await call('/api/me', undefined, second.json.token)).json.pet.id, second.json.id)
   assert.deepEqual(
     db.writes.map((write) => write.ifMatch),
@@ -193,7 +204,9 @@ test('concurrent first registrations and subsequent writes replay on the latest 
   assert.equal(b.status, 201)
   assert.notEqual(a.json.id, b.json.id)
   const results = await Promise.all(
-    [a, b].map((player) => client(db)('/api/push', { type: 'feed' }, player.json.token)),
+    [a, b].map((player) =>
+      client(db)('/api/animal', { name: 'Cloud', species: 'cat', color: '#00aaff' }, player.json.token),
+    ),
   )
   assert.deepEqual(
     results.map((v) => v.status),
@@ -202,7 +215,7 @@ test('concurrent first registrations and subsequent writes replay on the latest 
   for (const user of [a, b]) {
     const read = await client(db)('/api/me', undefined, user.json.token)
     assert.equal(read.json.pet.id, user.json.id)
-    assert.equal(read.json.pet.xp, 1)
+    assert.equal(read.json.pet.name, 'Cloud')
   }
   assert.ok(db.writes.length > 4)
 })

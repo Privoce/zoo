@@ -21,13 +21,6 @@ const skill = z.strictObject({
   prompt: words(320).min(1),
   line: words(80).min(1),
 })
-const examples = [
-  ['https://p5js.org/examples/', 'p5.js · Sketches to remix'],
-  ['https://openprocessing.org/', 'OpenProcessing · Creative coding community'],
-  ['https://thecodingtrain.com/', 'The Coding Train · Video lessons', 'video'],
-  ['https://processingfoundation.org/', 'Processing Foundation · News', 'news'],
-  ['https://editor.p5js.org/', 'p5.js Web Editor'],
-]
 function template(pet) {
   if (['frog', 'cat', 'fox', 'deer'].includes(pet.species))
     return {
@@ -60,7 +53,7 @@ export function rss({ author, posts }) {
     )
     .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:zoo="urn:zoo:animal"><channel><title>${escape(author.name)} · Zoo</title><link>${escape(author.feed)}</link><description>Public links from ${escape(author.name)}</description><zoo:animal id="${author.id}" species="${author.species}" color="${author.color}" level="${author.level}" />
+<rss version="2.0" xmlns:zoo="urn:zoo:animal"><channel><title>${escape(author.name)} · Zoo</title><link>${escape(author.feed)}</link><description>Public links from ${escape(author.name)}</description><zoo:animal id="${author.id}" species="${author.species}" color="${author.color}" />
 ${items}</channel></rss>`
 }
 
@@ -76,8 +69,11 @@ export function createLibrary({
   clock,
   animal,
   blocked,
-  rooms,
-  demos,
+  joined,
+  cards,
+  hasAnimal,
+  requireAnimal,
+  founderId,
   linkInfo,
   check,
   parse,
@@ -91,11 +87,11 @@ export function createLibrary({
  CREATE INDEX IF NOT EXISTS byAuthor ON posts(owner,id DESC);
  CREATE TABLE IF NOT EXISTS follows(reader TEXT REFERENCES users(id),author TEXT,adopt INTEGER,grantId TEXT,PRIMARY KEY(reader,author));
  `)
-  const demo = (id) => demos.find((a) => a.id === id)
+  const creator = (id) => cards.find((a) => a.id === id)
   // Creator cards come from the deployed files, outside the users table. A
   // retired handle must not break readers' parks or inherit an earlier grant.
   for (const { author } of all("SELECT DISTINCT author FROM follows WHERE author GLOB 'creator_*'")) {
-    if (!demo(author)) run('DELETE FROM follows WHERE author=?', author)
+    if (!creator(author)) run('DELETE FROM follows WHERE author=?', author)
   }
   const profile = (id) => one('SELECT * FROM profiles WHERE owner=?', id)
   const follows = (id, target) => one('SELECT * FROM follows WHERE reader=? AND author=?', id, target)
@@ -104,56 +100,49 @@ export function createLibrary({
   const revision = (sub, p, pet) =>
     digest(JSON.stringify([sub.grantId, p?.version || 0, pet.species, p?.ability || template(pet)]))
   const avatar = (id) => {
-    const pet = demo(id) || animal(user(id))
+    const pet = creator(id) || animal(user(id))
     return {
       id,
       ...(pet.author ? { author: pet.author } : {}),
       name: pet.name,
       species: pet.species,
       color: pet.color,
-      level: pet.level,
-      sample: !!demo(id),
       feed: base + '/feed/' + id + '.xml',
       json: base + '/feed/' + id + '.json',
-      mcp: demo(id) ? null : base + '/mcp/' + id,
+      mcp: creator(id) ? null : base + '/mcp/' + id,
     }
   }
   function feed(id, internal = false) {
-    check(demo(id) || profile(id)?.listed || (internal && user(id)), '未找到这份公开订阅源。', 404)
+    check(creator(id) || (hasAnimal(id) && (profile(id)?.listed || internal)), '未找到这份公开订阅源。', 404)
     const author = avatar(id)
-    if (demo(id)) {
-      if (author.author)
-        return {
-          author,
-          posts: author.author.links.map((item, i) => ({
-            id: -1000 - demos.findIndex((a) => a.id === id) * 10 - i,
-            at: Date.UTC(2026, 0, 1),
-            author,
-            url: item.url,
-            title: item.title,
-            category: 'web',
-            domain: new URL(item.url).host,
-          })),
-        }
-      const ix = demos.findIndex((a) => a.id === id)
-      const [url, title, category = 'web'] = examples[ix]
+    if (author.author)
       return {
         author,
-        posts: [
-          { id: -ix - 1, at: Date.UTC(2025, 0, ix + 1), author, url, title, category, domain: new URL(url).host },
-        ],
+        posts: author.author.links.map((item, i) => ({
+          id: -1000 - cards.findIndex((a) => a.id === id) * 10 - i,
+          at: Date.UTC(2026, 0, 1),
+          author,
+          url: item.url,
+          title: item.title,
+          category: 'web',
+          domain: new URL(item.url).host,
+        })),
       }
-    }
     const posts = all(
       'SELECT id,at,url,title,category,domain FROM posts WHERE owner=? ORDER BY id DESC LIMIT 60',
       id,
     )
     return { author, posts: posts.map((item) => ({ ...item, author })) }
   }
-  const published = () => all('SELECT owner FROM profiles WHERE listed=1 ORDER BY rowid DESC').map((a) => a.owner)
+  const published = () =>
+    all(
+      'SELECT p.owner FROM profiles p JOIN authored_animals a ON p.owner=a.owner WHERE p.listed=1 ORDER BY p.rowid DESC',
+    ).map((a) => a.owner)
+  const available = (id) => !!(creator(id) || hasAnimal(id))
+  const followingFounder = (id) => (follows(id, founderId) ? avatar(founderId) : null)
   function adopt(id) {
     return all('SELECT author FROM follows WHERE reader=? AND adopt=1 ORDER BY rowid', id)
-      .filter((row) => !blocked(id, row.author))
+      .filter((row) => row.author !== founderId && available(row.author) && !blocked(id, row.author))
       .map((row) => avatar(row.author))
   }
   function removePair(a, b) {
@@ -162,48 +151,34 @@ export function createLibrary({
   function forUser(id) {
     function visible(target) {
       return (
-        !!demo(target) ||
+        !!creator(target) ||
         !!(
-          user(target) &&
+          hasAnimal(target) &&
           !blocked(id, target) &&
-          (id === target ||
-            profile(target)?.listed ||
-            follows(id, target) ||
-            rooms(target).some((r) => rooms(id).includes(r)))
+          (id === target || profile(target)?.listed || follows(id, target) || (joined(id) && joined(target)))
         )
       )
     }
     function library() {
-      const subs = all('SELECT * FROM follows WHERE reader=?', id)
+      const subs = all('SELECT * FROM follows WHERE reader=?', id).filter((s) => available(s.author))
       const sources = new Map(subs.map((r) => [r.author, r]))
       const ids = new Set([
-        id,
+        ...(hasAnimal(id) ? [id] : []),
         ...sources.keys(),
         ...published(),
-        ...rooms(id).flatMap((room) => [
-          ...(room === 'plaza' ? [] : [room]),
-          ...all('SELECT pet FROM visits WHERE room=? AND until>?', room, clock()).map((row) => row.pet),
-        ]),
-        ...demos.filter((a) => a.author).map((a) => a.id),
+        ...(joined(id) ? all('SELECT id FROM space_members WHERE expires>?', clock()).map((row) => row.id) : []),
+        ...cards.map((a) => a.id),
       ])
       const animals = [],
         posts = []
       for (const author of ids) {
         if (blocked(id, author)) continue
-        if (
-          !demo(author) &&
-          author !== id &&
-          !profile(author)?.listed &&
-          !sources.has(author) &&
-          !rooms(id).some((r) => rooms(author).includes(r))
-        )
-          continue
         const sub = sources.get(author)
         const p = profile(author)
         const item = {
           ...avatar(author),
           mode: sub ? (sub.adopt ? 'adopt' : 'follow') : 'off',
-          listed: !!(demo(author) || p?.listed),
+          listed: !!(creator(author) || p?.listed),
         }
         if (sub) item.revision = revision(sub, p, item)
         animals.push(item)
@@ -214,8 +189,9 @@ export function createLibrary({
     }
     function ability(target = id) {
       target = parse(person, target)
+      if (target === id) requireAnimal(id)
       const sub = target === id ? null : follows(id, target)
-      check(target === id || (sub && !blocked(id, target)), '请先订阅这只动物。', 403)
+      check(target === id || (sub && available(target) && !blocked(id, target)), '请先订阅这只动物。', 403)
       const p = profile(target)
       const pet = avatar(target)
       const custom = !!p?.ability
@@ -226,6 +202,7 @@ export function createLibrary({
       }
     }
     function setAbility(raw) {
+      requireAnimal(id)
       const reset = raw?.reset === true
       if (reset) parse(z.strictObject({ reset: z.literal(true) }), raw)
       const data = reset ? null : JSON.stringify(parse(skill, raw))
@@ -242,11 +219,12 @@ export function createLibrary({
         raw,
       )
       check(target !== id && visible(target), '请选择其他可见动物。', 403)
+      check(target !== founderId || mode !== 'adopt', 'Capi 仅可订阅。', 403)
       if (mode === 'off') run('DELETE FROM follows WHERE reader=? AND author=?', id, target)
       else {
         const old = follows(id, target)
         check(
-          old || one('SELECT COUNT(*) AS n FROM follows WHERE reader=?', id).n < 100,
+          old || one("SELECT COUNT(*) AS n FROM follows WHERE reader=? AND author NOT GLOB 'demo_*'", id).n < 100,
           '最多订阅 100 只动物。',
           409,
         )
@@ -262,6 +240,7 @@ export function createLibrary({
       return { target, mode }
     }
     function listing(raw) {
+      requireAnimal(id)
       const { listed } = parse(z.strictObject({ listed: z.boolean() }), raw)
       run(
         'INSERT INTO profiles(owner,listed) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET listed=excluded.listed',
@@ -272,6 +251,7 @@ export function createLibrary({
       return { listed }
     }
     function publish(raw) {
+      requireAnimal(id)
       const input = parse(publication, raw)
       const info = linkInfo(input)
       if (!input.category && /\.(png|gif|webp|avif|jpe?g)$/i.test(new URL(info.url).pathname))
@@ -304,11 +284,12 @@ export function createLibrary({
       })
     }
     function unpublish(raw) {
+      requireAnimal(id)
       const { post } = parse(z.strictObject({ post: z.number().int().positive() }), raw)
       check(run('DELETE FROM posts WHERE id=? AND owner=?', post, id).changes, '未找到你的帖子。', 404)
       return { post }
     }
     return { library, ability, setAbility, subscribe, listing, publish, unpublish }
   }
-  return { catalog: () => published().map(avatar), feed, forUser, adopt, removePair }
+  return { catalog: () => published().map(avatar), feed, forUser, adopt, followingFounder, removePair }
 }

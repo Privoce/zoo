@@ -8,12 +8,7 @@ import { rss } from './library.js'
 import { handleMcp } from './mcp.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
-export function createZoo({
-  path = ':memory:',
-  base = 'http://127.0.0.1:4321',
-  hosted = false,
-  joinPlaza = false,
-} = {}) {
+export function createZoo({ path = ':memory:', base = 'http://127.0.0.1:4321', hosted = false } = {}) {
   const app = express(),
     limits = new Map()
   const origin = new URL(base).origin
@@ -65,7 +60,7 @@ export function createZoo({
   app.get('/health', (req, res) => res.json({ ok: true, service: 'zoo' }))
   app.post('/api/session', (req, res) => {
     limit('new:' + req.ip, 30)
-    res.status(201).json(game.register(joinPlaza))
+    res.status(201).json(game.register())
   })
   function auth(scope) {
     return (req, res, next) => {
@@ -89,11 +84,9 @@ export function createZoo({
   app.get('/feed/:id.json', (req, res) => res.json(game.feed(req.params.id)))
   app.post('/webhook', auth('hook'), (req, res) => {
     if (!req.body?.eventId) throw new GameError('Webhook 需要唯一的 eventId，重试请复用。')
-    if (req.body.type === 'publish') {
-      const { type, ...post } = req.body
-      return res.json(req.zoo.publish(post))
-    }
-    res.json(req.zoo.push(req.body))
+    if (req.body.type !== 'publish') throw new GameError('只支持公开发布链接。')
+    const { type, ...post } = req.body
+    res.json(req.zoo.publish(post))
   })
   app.use('/api', auth('web'))
   app.get('/api/me', (req, res) => res.json(req.zoo.me()))
@@ -112,7 +105,8 @@ export function createZoo({
   app.get('/api/library', (req, res) => res.json(req.zoo.library()))
   app.get('/api/ability', (req, res) => res.json(req.zoo.ability(req.query.target)))
   app.get('/api/sketch.js', (req, res) => {
-    const data = req.zoo.sketch(req.query.event)
+    if (Object.keys(req.query).some((k) => k !== 'target')) throw new GameError('只支持导出自己的动物。')
+    const data = req.zoo.sketch(req.query.target)
     res.attachment('sketch.js').type('text/javascript').send(data)
   })
   const routes = {
@@ -122,17 +116,13 @@ export function createZoo({
     listing: 'listing',
     subscribe: 'subscribe',
     talk: 'talk',
-    receive: 'receive',
+    space: 'space',
+    animal: 'createAnimal',
     pet: 'updatePet',
-    push: 'push',
     credential: 'credential',
-    access: 'openHome',
-    rotate: 'rotateInvite',
     import: 'importPet',
-    collect: 'collect',
     remove: 'removePet',
     block: 'block',
-    hide: 'hide',
     move: 'move',
   }
   for (const [route, method] of Object.entries(routes))

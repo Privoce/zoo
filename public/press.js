@@ -8,14 +8,6 @@ export const paper = {
   spot: '#f24318',
   wash: '#e8e8df',
 }
-export const night = {
-  paper: '#171817',
-  ink: '#f2f2ea',
-  muted: '#b2b5af',
-  line: '#51534f',
-  spot: '#ff653c',
-  wash: '#2c2d2b',
-}
 const sans = '"Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif'
 const fixed = '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace'
 const TAU = Math.PI * 2
@@ -105,17 +97,6 @@ export function press(p, state) {
       cross: 'M4 4L20 20 M4 20L20 4',
       plus: 'M2 12H22 M12 2V22',
       right: 'M2 12H22 M14 4L22 12L14 20',
-      back: 'M22 12H2 M10 4L2 12L10 20',
-      expand: 'M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15',
-      studio: 'M1 6H23 M1 18H23 M8 2V10 M16 14V22',
-      library: 'M2 3V21 M8 3V21 M13 4L21 20',
-      feed: 'M12 1V23 M2.48 6.5L21.52 17.5 M2.48 17.5L21.52 6.5',
-      wave: 'M1 10 Q5 3 12 8 Q19 13 23 6 M1 18 Q5 11 12 16 Q19 21 23 14',
-      share: 'M9 15L15 9 M10 7L13 4C18 -1 25 6 20 11L17 14 M14 17L11 20C6 25 -1 18 4 13L7 10',
-      visit: 'M2 12H22M14 4L22 12L14 20',
-      invite: 'M2 12H22 M12 2V22',
-      down: 'M5 9L12 16L19 9',
-      edit: 'M5 15L16 4L20 8L9 19L3 21Z',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',
     }
     c.save()

@@ -1,5 +1,5 @@
 import { portrait } from './animals.js'
-import { mailHref, profileURL, publicEmail } from './author.js'
+import { profileURL, publicEmail } from './author.js'
 import { initialPosition } from './positions.js'
 import { preview as summarize, previewText } from './preview.js'
 
@@ -22,7 +22,7 @@ function card(post, language, remote = false) {
     data.loading = true
     summarize(post, { loadMedia: true, language })
       .then((value) => {
-        if (data.source !== 'excerpt') Object.assign(data, value)
+        if (!data.pasted) Object.assign(data, value)
       })
       .finally(() => {
         inFlight--
@@ -40,7 +40,6 @@ export function socialPages({
   x,
   l,
   r,
-  m,
   h,
   top,
   slim,
@@ -60,200 +59,77 @@ export function socialPages({
   net,
   close,
   open,
-  notify,
   ask,
   clipboard,
-  action,
-  call,
   ability,
   local,
-  edit,
-  status,
-  titleFor,
+  chooseFile,
 }) {
   const { page, data: d, me, park, library } = s
-  const { ink, muted, spot, line, wash, paper } = theme
-  const { label, box, point, rule, glyph } = ui
+  const { ink, muted, spot, line } = theme
+  const { label, rule, glyph } = ui
   const find = (id) => library.animals.find((a) => a.id === id)
   const self = find(me.pet.id)
-  const others = library.animals.filter((a) => a.id !== me.pet.id)
-  const pair = (id) => park.nearby.find((a) => a.target === id)
-  const profile = (pet) => select(park.animals.find((a) => a.id === pet.id) || { ...pet, kind: 'library' })
-  const publish = () => open('publish')
-  const journal = () => open('journal')
-  const here = (pet) => park.animals.some((a) => a.id === pet.id)
-  const talk = (pet) => open('chat', { pet, message: '' })
-  const stamp = (ts) =>
-    new Date(ts).toLocaleDateString(s.language === 'zh' ? 'zh-CN' : 'en-US', { day: 'numeric', month: 'short' })
-  const modeName = (a) =>
-    a.mode === 'adopt'
-      ? L('Adopted', '已领养')
-      : a.mode === 'follow'
-        ? L('Following', '已订阅')
-        : a.author
-          ? '@' + a.author.handle
-          : a.listed
-            ? L('Public', '公开')
-            : L('In this space', '同园')
   const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
-  const localPreviews = 'zoo:preview:' + me.pet.id
-  const auto = localStorage.getItem(localPreviews) === 'yes'
-  function directoryRow(a, detail, fn) {
-    const y = getY()
-    const hot = hit('who' + a.id, a.name, x, y, l, 72, fn)
-    if (y + 72 > top && y < h) {
-      portrait(c, a, x + 25, y + 36, 42, s.t, 0, 0, 0, 0, 0)
-      label(a.name, x + 63, y + 26, 17, { max: l - 100, color: hot ? spot : ink })
-      label(detail, x + 63, y + 49, 12, { max: l - 100, color: muted })
-      glyph('right', r - 10, y + 36, 18, hot ? spot : ink)
-      rule(x, y + 72, r, y + 72, line, 0.75)
-    }
-    gap(72)
-  }
-  function authorLinks(a) {
-    const author = a.author
-    if (!author) return
-    caption('@' + author.handle + '   /   ' + author.name)
-    if (author.bio) block(author.bio, { color: ink, size: 16 })
-    if (author.email)
-      button(author.email, () => location.assign(mailHref(author.email)), { icon: 'out', compact: true })
-    for (const link of author.links)
-      button(link.title, () => safeOpen(link.url), {
-        icon: 'out',
-        compact: true,
-        detail: new URL(link.url).hostname.slice(0, 21),
-      })
-    button(L('Open profile', '打开作者主页'), () => safeOpen(profileURL(author)), { icon: 'out', compact: true })
-    button(L('Copy profile link', '复制作者主页'), () => clipboard(profileURL(author)), { compact: true })
-    gap(16)
-  }
-  function remoteLabel(data) {
-    if (data.loading) return L('Reading…', '正在读取…')
-    return {
-      link: data.loaded
-        ? L('Link only · site unavailable', '仅链接信息 · 网站不可读')
-        : L('Link details', '链接信息'),
-      ai: L('On-device summary', '设备端摘要'),
-      excerpt: L('Excerpt · local', '粘贴摘录 · 本地'),
-      page: L('Page summary', '网页摘要'),
-      media: L('Media preview', '媒体预览'),
-    }[data.source]
-  }
+  const journal = (tab = 'follow') => open('journal', { tab })
+
   function story(post, detail = false) {
-    const a = post.author
     const y = getY()
-    const data = card(post, s.language, auto || d.load === post.id)
-    const tint = a.color
-    portrait(c, a, x + 18, y + 21, 30, s.t, 0, 0, 0, 0, 0)
-    label(a.name, x + 47, y + 14, 15, { max: l - 165, weight: 600 })
-    label(post.domain, x + 47, y + 33, 12, { max: l - 135, color: muted })
-    label(a.author ? '@' + a.author.handle : stamp(post.at), r, y + 17, 11, {
-      mono: true,
-      max: 104,
-      align: 'right',
-      color: muted,
-    })
-    gap(56)
-    const ry = getY(),
-      height = detail ? Math.min(185, l * 0.48) : Math.min(145, l * 0.38)
+    const data = card(post, s.language, detail && d.load === post.id)
+    portrait(c, post.author, x + 17, y + 16, 29, s.t, 0, 0, 0, 0, 0)
+    label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
+    gap(44)
     if (data.image) {
-      c.drawImage(data.image, x, ry, l, height)
-    } else {
-      box(x, ry, l, height, wash)
-      c.save()
-      c.beginPath()
-      c.rect(x, ry, l, height)
-      c.clip()
-      const cx = x + l * 0.76,
-        cy = ry + height * 0.51
-      c.translate(cx, cy)
-      c.rotate(-0.24)
-      for (let i = 0; i < 17; i++) {
-        const v = i / 16
-        c.globalAlpha = 0.27 + 0.64 * v
-        c.strokeStyle = tint
-        c.lineWidth = 1.4
-        c.beginPath()
-        c.ellipse(
-          l * 0.17 * (v - 0.5),
-          0,
-          l * (0.08 + v * 0.105),
-          height * (0.56 + 0.22 * Math.cos(v * 3 + s.t * 0.28)),
-          0,
-          0,
-          Math.PI * 2,
-        )
-        c.stroke()
-      }
-      c.restore()
-      label(data.kind.toUpperCase(), x + 17, ry + 24, 12, { mono: true })
-      const symbol = data.kind === 'video' ? '▶' : data.kind === 'image' ? '▧' : data.kind === 'news' ? 'Aa' : '↗'
-      label(symbol, x + 16, ry + height - 34, 36, { weight: 600 })
+      const height = Math.min(185, l * 0.48)
+      c.drawImage(data.image, x, getY(), l, height)
+      gap(height + 15)
     }
-    gap(height + 15)
-    block(data.title, { color: ink, size: detail ? 22 : 19 })
-    if (data.summary) block(data.summary, { size: 14 })
-    const yy = getY()
-    const over =
-      !detail && hit('p' + post.id, data.title, x, y, l, yy - y + 34, () => open('post', { id: post.id }))
-    label(remoteLabel(data), x, yy + 9, 11, { mono: true, color: over ? spot : muted, max: l - 39 })
-    if (!detail) glyph('right', r - 10, yy + 9, 17, over ? spot : ink)
-    gap(34)
-    rule(x, getY(), r, getY(), line, 0.7)
-    gap(15)
+    block(data.title, { color: ink, size: detail ? 21 : 18 })
+    if (data.summary) block(data.summary)
+    if (!detail) {
+      const hot = hit('p' + post.id, data.title, x, y, l, getY() - y, () => open('post', { id: post.id }))
+      glyph('right', r - 10, y + 16, 17, hot ? spot : ink)
+      rule(x, getY(), r, getY(), line, 0.7)
+      gap(15)
+    }
     return data
   }
   if (page === 'library') {
-    const tab = d.tab || 'all'
-    group(
-      [
-        ['all', L('Directory', '目录')],
-        ['follow', L('Following', '已订阅')],
-        ['adopt', L('Adopted', '已领养')],
-      ],
-      tab,
-      (v) => {
-        d.tab = v
-        s.scroll = 0
-      },
-    )
-    const visible = others.filter(
-      (a) => tab === 'all' || (tab === 'follow' ? a.mode !== 'off' : a.mode === 'adopt'),
-    )
-    caption(L('ANIMALS', '动物') + '   /   ' + String(visible.length).padStart(2, '0'))
-    for (const a of visible) directoryRow(a, titleFor(a) + '   /   ' + modeName(a), () => profile(a))
-    if (!visible.length) block(L('Choose an animal from the directory first.', '先在目录里选择一只动物。'))
-    gap(20)
-    button(L('Publish to GitHub', '投稿到 GitHub'), () => open('submit'), { icon: 'out' })
-    button(L('My RSS', '我的 RSS'), () => open('myfeed'))
-    button(L('Connect Codex', '连接 Codex'), () => open('connect'))
-    button(L('Refresh', '刷新'), () => net.refresh())
-    gap()
-    block(
-      L(
-        'Subscribe to read public links. Adopt to keep a read-only animal in your space. Its creator controls how it looks.',
-        '订阅可读公开动态。领养后，动物会留在你的园区，只有原作者能改变它的形象。',
-      ),
-    )
+    for (const a of library.animals) {
+      if (a.id === me.pet.id || (!a.listed && a.mode === 'off')) continue
+      const y = getY()
+      const hot = hit('who' + a.id, a.name, x, y, l, 72, () => select({ ...a, kind: 'library' }))
+      if (y + 72 > top && y < h) {
+        const status =
+          a.mode === 'adopt' ? L('Adopted', '已领养') : a.mode === 'follow' ? L('Following', '已订阅') : ''
+        portrait(c, a, x + 25, y + 36, 42, s.t, 0, 0, 0, 0, 0)
+        label(a.name, x + 63, y + (a.author ? 26 : 36), 17, { max: l - 164, color: hot ? spot : ink })
+        if (a.author) label(a.author.name, x + 63, y + 49, 13, { max: l - 108, color: muted })
+        if (status) label(status, r - 28, y + 36, 12, { align: 'right', color: muted })
+        glyph('right', r - 10, y + 36, 18, hot ? spot : ink)
+        rule(x, y + 72, r, y + 72, line, 0.75)
+      }
+      gap(72)
+    }
+    gap(18)
+    if (me.hasAnimal) button(L('Publish to GitHub', '投稿到 GitHub'), () => open('submit'), { icon: 'out' })
+    else button(L('Create my animal', '创建我的动物'), () => open('create'), { icon: 'plus' })
+    button('RSS', () => journal())
+    button('MCP', () => open('connect'))
+    button(L('Import .js', '导入 .js'), chooseFile)
     return L('Library', '动物库')
   }
   if (page === 'other') {
-    const resident = park.animals.find((v) => v.id === d.pet.id)
-    const a = find(d.pet.id) || resident || d.pet
-    const real = pair(a.id),
-      print = d.pet.kind === 'souvenir'
-    const followed = a.mode && a.mode !== 'off'
-    caption(titleFor(a) + '   /   ' + (resident ? status(resident) : modeName(a)))
-    preview([a], slim ? 133 : 156)
-    if (print) {
-      block(L('Collected p5 edition.', '独立收藏的 p5 作品。'))
-      if (park.mine)
-        button(L('Remove edition', '移除纪念版'), async () => {
-          await set('remove', { target: a.id })
-          close()
-        })
+    const a = find(d.pet.id) || d.pet
+    if (slim || park.animals.length !== 1 || park.animals[0]?.id !== a.id) preview([a], slim ? 120 : 145)
+    if (a.kind === 'imported') {
+      button(L('Remove', '移除'), async () => {
+        await set('remove', { target: a.id })
+        close()
+      })
       return a.name
     }
+    if (a.author) button(a.author.name, () => safeOpen(profileURL(a.author)), { icon: 'out' })
     const subscribe = async (mode) => {
       if (d.busy) return
       d.busy = true
@@ -265,279 +141,126 @@ export function socialPages({
       }
     }
     if (a.mode) {
+      const followed = a.mode !== 'off'
+      const founder = a.id === 'creator_suhan1996'
+      if (followed) button('RSS', () => open('journal', { author: a.id }))
       if (!followed) button(L('Subscribe', '订阅'), () => subscribe('follow'), { primary: true, icon: 'plus' })
-      else
+      if (!founder && a.mode === 'adopt') button(L('Stop adopting', '取消领养'), () => subscribe('follow'))
+      else if (!founder) button(L('Adopt', '领养'), () => subscribe('adopt'))
+      if (followed) {
         button(L('Local ability', '本地能力'), () => ability(a), {
-          detail: local.enabled(a) ? L('ON', '已启用') : L('OFF', '未启用'),
-          primary: true,
+          detail: local.enabled(a) ? L('On', '开') : L('Off', '关'),
         })
-      if (a.id !== 'creator_suhan1996')
-        button(
-          a.mode === 'adopt' ? L('Keep subscription only', '仅保留订阅') : L('Adopt', '领养'),
-          () => subscribe(a.mode === 'adopt' ? 'follow' : 'adopt'),
-          { compact: true },
-        )
-    }
-    if (real)
-      button(L('Talk', '近聊'), () => talk(a), {
-        icon: 'wave',
-        detail: real.active
-          ? L('Active', '对话中')
-          : real.theirs
-            ? L('Invitation', '邀请中')
-            : real.near
-              ? L('Nearby', '已靠近')
-              : '',
-      })
-    if (real || resident?.kind === 'demo')
-      button(L('Wave', '挥手'), () => action({ type: 'wave', target: a.id }), { icon: 'wave', compact: true })
-    if (real) button(L('Gift .js', '赠送 .js'), () => open('gift', { pet: a }), { icon: 'out', compact: true })
-    if (a.author) {
-      gap(17)
-      authorLinks(a)
-    }
-    if (followed) button(L('View posts', '查看动态'), () => open('journal', { author: a.id }))
-    if (a.listed)
-      button(L('Copy RSS link', '复制 RSS 链接'), () => clipboard(a.feed), { icon: 'out', compact: true })
-    if (a.mcp) button(L('Copy MCP endpoint', '复制 MCP 地址'), () => clipboard(a.mcp), { compact: true })
-    button(L('Hear call', '试听叫声'), () => call(a, true), { icon: 'wave', compact: true })
-    if (followed) button(L('Unsubscribe', '取消订阅'), () => subscribe('off'))
-    if (!a.sample && resident?.kind !== 'demo')
-      button(L('Block', '屏蔽'), () =>
-        ask(L('End contact with this animal?', '结束与这只动物的联系？'), async () => {
-          await set('block', { target: a.id, blocked: true })
+        if (founder) {
+          button(L('Library', '动物库'), () => open('library'))
+          button('MCP', () => open('connect'))
+        }
+        button(L('Unsubscribe', '取消订阅'), async () => {
+          await subscribe('off')
           close()
-        }),
-      )
-    if (resident?.kind === 'demo')
-      block(L('Demo animal. It waves back automatically.', '示例动物，会自动回应挥手。'))
+        })
+      }
+    }
     return a.name
   }
-  if (page === 'myfeed') {
-    preview([self], 145)
-    caption(L('PERSONAL FEED', '个人订阅源'))
-    block(
-      self.listed
-        ? self.feed
-        : L(
-            'Your feed is not public yet. Publishing a link also lists your animal and its saved posts.',
-            '尚未公开。发布链接时，动物和仍保留的帖子会一起公开。',
-          ),
-      { mono: self.listed, color: ink },
-    )
-    if (self.listed) button(L('Copy RSS link', '复制 RSS 链接'), () => clipboard(self.feed), { icon: 'out' })
-    button(L('Publish link', '发布链接'), publish, { primary: true })
-    button(L('My posts', '我的帖子'), () => open('journal', { tab: 'mine' }))
-    button(L('Publish to GitHub', '投稿到 GitHub'), () => open('submit'))
-    const warn = self.listed
-      ? L(
-          'Hide your RSS feed and remove current subscriptions? Saved posts will return if you publish again.',
-          '隐藏订阅源并取消现有订阅？下次公开时，未删除的帖子会再次显示。',
-        )
-      : L('List your appearance and saved links publicly?', '公开你的形象和保留的帖子？')
-    button(self.listed ? L('Unlist feed', '下架订阅源') : L('List feed', '公开订阅源'), () =>
-      ask(warn, async () => {
-        await set('listing', { listed: !self.listed })
-        open('myfeed')
-      }),
-    )
-    return L('My RSS', '我的 RSS')
-  }
-  if (page === 'publish') {
+  if (page === 'publish' && me.hasAnimal) {
     const send = async () => {
       if (d.busy) return
-      if (!d.url) throw Error(L('Paste a full URL first.', '请先填写网址。'))
+      if (!d.url?.trim()) throw Error(L('Enter a URL.', '请填写网址。'))
       d.busy = true
       try {
         await set('publish', {
-          url: d.url,
-          title: d.title || '',
-          ...(d.category ? { category: d.category } : {}),
+          url: d.url.trim(),
+          title: d.title?.trim() || '',
           eventId: (d.eventId ??= crypto.randomUUID()),
         })
-        journal()
+        journal('mine')
       } finally {
         d.busy = false
       }
     }
-    caption(self.name + '   /   ' + L('PUBLIC RSS', '公开 RSS'))
     input('url', 'URL', d.url || '', (v) => (d.url = v), { max: 2048, type: 'url', placeholder: 'https://' })
     input('title', L('Title', '标题'), d.title || '', (v) => (d.title = v), {
-      placeholder: L('Optional', '可选'),
+      placeholder: L('Optional', '选填'),
     })
-    group(
-      [
-        ['', L('Auto', '自动')],
-        ['web', L('Web', '网页')],
-        ['news', L('News', '新闻')],
-        ['image', L('Image', '图片')],
-        ['video', L('Video', '视频')],
-      ],
-      d.category || '',
-      (v) => (d.category = v),
-    )
-    block(
-      L(
-        'Anyone can read this link. Publishing also lists your animal and any saved posts. Avoid private or signed URLs.',
-        '所有人都能读到链接。发布也会公开你的动物和未删除的帖子。请勿分享私人链接或带密钥的网址。',
-      ),
-    )
-    button(d.busy ? '…' : L('Publish link', '发布链接'), send, { primary: true, icon: 'out' })
-    return L('Publish', '发布')
+    block(L('Your animal, this link and saved posts will be public.', '你的动物、此链接和保留的帖子都将公开。'))
+    button(d.busy ? '…' : L('Publish', '发布'), send, { primary: true, icon: 'out' })
+    return L('Share link', '分享链接')
   }
   if (page === 'journal') {
-    const tab = d.tab || 'all'
-    group(
-      [
-        ['all', L('All', '全部')],
-        ['follow', L('Following', '订阅')],
-        ['mine', L('Mine', '我的')],
-      ],
-      tab,
-      (v) => {
-        d.tab = v
-        d.author = null
-        d.limit = 10
-        s.scroll = 0
-      },
-    )
-    const posts = library.posts.filter((p) =>
-      d.author ? p.author.id === d.author : tab === 'all' || (p.author.id === me.pet.id) === (tab === 'mine'),
-    )
-    const y = getY()
-    label(
-      String(posts.length).padStart(2, '0') + '   /   ' + new Date(s.libraryAt).toTimeString().slice(0, 5),
-      x,
-      y + 9,
-      12,
-      { mono: true, color: muted },
-    )
-    const hot = hit('refresh', 'Refresh', r - 90, y - 10, 90, 42, async () => {
-      await net.refresh()
-      notify(L('Up to date', '已更新'))
-    })
-    label(L('Refresh', '刷新'), r, y + 9, 14, { align: 'right', color: hot ? spot : ink })
-    gap(33)
-    rule(x, getY(), r, getY(), ink)
-    gap(16)
-    if (!posts.length) {
-      block(L('A reading list from the animals you follow.', '你订阅的动物，会把发现留在这里。'), {
-        color: ink,
-        size: 22,
-      })
-      button(L('Browse library', '浏览动物库'), () => open('library'), { primary: true })
-      button(L('Publish a link', '发布链接'), publish)
+    const tab = me.hasAnimal ? d.tab || 'follow' : 'follow'
+    if (me.hasAnimal && !d.author)
+      group(
+        [
+          ['follow', L('Following', '订阅')],
+          ['mine', L('Mine', '我的')],
+        ],
+        tab,
+        (value) => {
+          d.tab = value
+          d.limit = 10
+          s.scroll = 0
+        },
+      )
+    const mine = tab === 'mine'
+    const source = mine ? self : find(d.author)
+    if (source?.listed) {
+      button(L('Copy RSS link', '复制 RSS 链接'), () => clipboard(source.feed), { compact: true })
+      gap(17)
     }
-    for (const post of posts.slice(0, d.limit || 10)) story(post)
-    if (posts.length > (d.limit || 10))
-      button(L('More posts', '更多帖子'), () => (d.limit = (d.limit || 10) + 10))
-    button(
-      L('Local web previews', '本机网页预览'),
-      () => {
-        if (auto) {
-          localStorage.removeItem(localPreviews)
-          return
-        }
-        ask(
-          L(
-            'Let this browser request HTTPS previews directly from publishers? Sites may see your IP address. No Zoo credentials are sent.',
-            '允许浏览器直接向原站请求 HTTPS 预览？网站可能看到你的 IP 地址。不会发送 Zoo 密钥。',
-          ),
-          () => {
-            localStorage.setItem(localPreviews, 'yes')
-            journal()
-          },
-        )
-      },
-      { detail: auto ? L('ON', '开') : L('OFF', '关') },
+    const posts = library.posts.filter((p) =>
+      d.author ? p.author.id === d.author : (p.author.id === me.pet.id) === mine,
     )
-    button(L('My RSS', '我的 RSS'), () => open('myfeed'))
-    return d.author ? find(d.author)?.name || 'RSS' : L('Journal', '动态')
+    const limit = d.limit || 10
+    for (const post of posts.slice(0, limit)) story(post)
+    if (posts.length > limit) button(L('More', '更多'), () => (d.limit = limit + 10))
+    return 'RSS'
   }
   if (page === 'post' || page === 'excerpt') {
     const post = library.posts.find((p) => p.id === d.id)
-    if (!post) {
-      block(L('This post is no longer available.', '这条帖子已不可用。'))
-      button(L('Back', '返回'), journal)
-      return 'RSS'
-    }
+    if (!post) return 'RSS'
     if (page === 'excerpt') {
-      block(
-        L(
-          'Paste the article or a transcript here. This text stays in this browser, up to 6,000 characters.',
-          '粘贴文章或字幕，最多 6000 字符。正文留在本机。',
-        ),
-      )
       input('text', L('Excerpt', '正文'), d.text || '', (v) => (d.text = v), { max: 6000 })
       button(
-        L('Summarize here', '本地摘要'),
+        L('Summarize locally', '本机摘要'),
         async () => {
-          const value = await previewText(post, d.text || '', { language: s.language })
-          Object.assign(card(post, s.language), value, { loaded: true })
-          open('post', { id: d.id })
+          if (d.busy || !d.text?.trim()) return
+          d.busy = true
+          try {
+            const value = await previewText(post, d.text, { language: s.language })
+            Object.assign(card(post, s.language), value, { loaded: true, pasted: true })
+            if (s.data === d) open('post', { id: d.id })
+          } finally {
+            d.busy = false
+          }
         },
         { primary: true },
       )
-      return L('Local summary', '本机摘要')
+      return L('Summary', '摘要')
     }
     const data = story(post, true)
     block(post.url, { mono: true, size: 12 })
     button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
-    if (!data.loaded)
-      button(L('Load preview from site', '从原站加载预览'), () => (d.load = post.id), { icon: 'out' })
-    button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id }))
-    button(L('Copy link', '复制链接'), () => clipboard(post.url))
+    if (!data.loaded && !data.loading) {
+      gap()
+      block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
+      button(L('Load preview', '加载预览'), () => (d.load = post.id), { icon: 'out' })
+    } else if (data.loading) caption('…')
+    if (!data.loading && data.source !== 'page' && data.source !== 'ai')
+      button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id }))
     if (post.author.id === me.pet.id)
-      button(L('Delete post', '删除帖子'), () =>
-        ask(L('Remove this link from the public feed?', '确认从公开订阅源删除？'), async () => {
+      button(L('Delete', '删除'), () =>
+        ask(L('Delete this public link?', '删除这条公开链接？'), async () => {
           await set('unpublish', { post: post.id })
-          journal()
+          journal('mine')
         }),
       )
-    button(L('Back to journal', '返回动态'), journal, { icon: 'back' })
-    return L('Post', '帖子')
-  }
-  if (page === 'talks') {
-    const guests = park.nearby
-    block(
-      L(
-        'Move near each other. Both people must agree before the first message.',
-        '先互相靠近，双方同意后才可以发言。',
-      ),
-      { size: 18, color: ink },
-    )
-    if (!guests.length)
-      block(
-        L('No other people here. Invite a friend or join the field.', '还没有其他人。邀请朋友来，或加入广场。'),
-      )
-    for (const other of guests) {
-      const a = park.animals.find((p) => p.id === other.target)
-      if (a)
-        directoryRow(
-          a,
-          other.active
-            ? L('Continue', '继续对话')
-            : other.theirs
-              ? L('Wants to talk', '希望和你对话')
-              : other.near
-                ? L('Nearby', '已靠近')
-                : L('Move closer', '互相靠近'),
-          () => talk(a),
-        )
-    }
-    gap()
-    button(L('Invite', '邀请'), () => open('invite'))
-    button(L('Refresh', '刷新'), () => net.refresh())
-    return L('Talk', '近聊')
+    return 'RSS'
   }
   if (page === 'chat') {
-    const a = d.pet,
-      v = pair(a.id)
-    if (!v) {
-      block(L('This animal is no longer in the same space.', '对方不在当前园区。'))
-      button(L('Back', '返回'), () => open('talks'))
-      return a.name
-    }
+    const a = d.pet
+    const v = s.code === 'plaza' && park.nearby.find((item) => item.target === a.id)
+    if (!v) return a.name
     const act = async (action) => {
       if (d.busy) return
       d.busy = true
@@ -546,6 +269,7 @@ export function socialPages({
         if (action === 'send') data.text = (d.message || '').trim()
         await set('talk', data)
         d.message = ''
+        if (action === 'leave') close()
       } finally {
         d.busy = false
       }
@@ -553,58 +277,31 @@ export function socialPages({
     const closer = async () => {
       const other = park.animals.find((p) => p.id === a.id)
       const [px, py] = initialPosition(other.slot)
-      const ox = other.x ?? px,
-        oy = other.y ?? py
-      await set('move', { code: s.code, x: ox + (ox < 0.5 ? 0.135 : -0.135), y: oy })
+      const ox = other.x ?? px
+      await set('move', { code: s.code, x: ox + (ox < 0.5 ? 0.135 : -0.135), y: other.y ?? py })
     }
     if (!v.active) {
       preview([me.pet, a], 140)
-      caption(v.near ? L('WITHIN REACH', '已经靠近') : L('BOTH MUST MOVE', '双方都需要移动'))
       if (!v.near) {
-        block(
-          v.positioned && !v.otherPositioned
-            ? L('You moved. Your neighbour also needs to move here.', '你已经移动了，等对方也移过来。')
-            : L(
-                'Each of you can drag your animal or choose Move closer.',
-                '你们都需要拖动自己的动物，或各自点「靠近」。',
-              ),
-        )
-        button(L('Move closer', '靠近'), closer, { primary: true })
+        if (v.positioned && !v.otherPositioned)
+          block(L('Waiting for the other person to move closer.', '等待对方靠近。'))
+        else button(L('Move closer', '靠近'), closer, { primary: true })
       } else {
-        block(
-          v.mine
-            ? L('Waiting for the other person to agree.', '等待对方同意。')
-            : v.theirs
-              ? L('Your neighbour would like to talk.', '对方想和你聊天。')
-              : L('Both of you need to agree.', '双方都要同意才能交谈。'),
-        )
-        if (!v.mine) button(L('Agree to chat', '同意对话'), () => act('agree'), { primary: true })
+        if (v.mine) block(L('Waiting for consent.', '等待对方同意。'))
+        else button(L('Agree to chat', '同意对话'), () => act('agree'), { primary: true })
         if (v.mine || v.theirs)
           button(v.mine ? L('Withdraw', '撤回同意') : L('Decline', '拒绝'), () => act('leave'))
       }
-      button(L('Refresh', '刷新'), () => net.refresh())
-      gap()
-      block(
-        L(
-          'Text only. Messages clear when either person leaves, moves away or ends the chat. Consent lasts 10 minutes.',
-          '文字近聊。任一方离开、走远或结束对话即清空，首次同意起最多 10 分钟。',
-        ),
-      )
     } else {
-      caption(L('BOTH AGREED   /   PRIVATE', '双方已同意   /   私密'))
       input('msg', L('Message', '消息'), d.message || '', (v) => (d.message = v), {
         max: 280,
         submit: () => act('send'),
       })
       button(L('Send', '发送'), () => act('send'), { primary: true })
-      button(L('End chat', '结束对话'), () => act('leave'), { icon: 'cross', compact: true })
+      button(L('End chat', '结束对话'), () => act('leave'), { compact: true })
       gap()
       for (const msg of [...v.messages].reverse()) {
-        caption(
-          (msg.from === me.pet.id ? me.pet.name : a.name) +
-            '   /   ' +
-            new Date(msg.at).toTimeString().slice(0, 5),
-        )
+        caption(msg.from === me.pet.id ? me.pet.name : a.name)
         block(msg.text, { size: 16, color: ink, shade: msg.from !== me.pet.id })
       }
     }
@@ -612,113 +309,98 @@ export function socialPages({
   }
   if (page === 'ability') {
     const owner = d.pet.id === me.pet.id
-    const a = find(d.pet.id),
-      v = d.definition
-    const options = [
+    const a = find(d.pet.id)
+    const v = d.definition
+    const title = owner ? L('Ability', '能力') : L('Local ability', '本地能力')
+    if (!a || (!owner && (!a.revision || a.revision !== d.revision))) {
+      block(L('Ability changed. Reopen this animal.', '能力已更改，请重新打开。'))
+      return title
+    }
+    const triggers = [
       ['idle', L('After 1 h', '间隔一小时')],
       ['post', L('New post', '新动态')],
-      ['arrival', L('Arrival', '打开园区')],
+      ['arrival', L('Open Zoo', '打开 Zoo')],
     ]
-    const explanation = {
-      idle: L(
-        'Greet the reader when a new conversation begins after at least an hour.',
-        '距离上次新对话至少一小时，再次开始对话时向读者问好。',
-      ),
-      post: L('React when the next post is pulled from this animal.', '收到这只动物的新动态时提醒读者。'),
-      arrival: L('Say hello when the reader opens Zoo.', '读者打开 Zoo 时打个招呼。'),
-    }
-    if (!a || (!owner && (!a.revision || a.revision !== d.revision))) {
-      block(L('Subscription or ability changed. Open this animal again.', '订阅或能力已变更，请重新打开。'))
-      return L('Ability', '能力')
-    }
-    caption(a.name + '   /   ' + (v.custom ? L('CUSTOM', '自定义') : L('TEMPLATE', '物种模板')))
-    if (owner) group(options, v.trigger, (t) => (v.trigger = t))
-    block(explanation[v.trigger], { color: ink, size: 16 })
     if (owner) {
-      input('prompt', L('Ability prompt', '能力提示词'), v.prompt, (text) => (v.prompt = text), { max: 320 })
-      input('line', L('Fallback line', '默认台词'), v.line, (text) => (v.line = text), { max: 80 })
+      group(triggers, v.trigger, (t) => (v.trigger = t))
+      input('prompt', L('Prompt', '提示词'), v.prompt, (text) => (v.prompt = text), { max: 320 })
+      input('line', L('Default line', '默认台词'), v.line, (text) => (v.line = text), { max: 80 })
+      block(L('Subscribers can read this prompt.', '订阅者可见提示词。'))
       button(
-        L('Save ability', '保存能力'),
+        L('Save', '保存'),
         async () => {
           await set('ability', { trigger: v.trigger, prompt: v.prompt, line: v.line })
           close()
-          notify(L('Ability saved', '已保存能力'))
         },
         { primary: true },
       )
-      button(L('Use species template', '恢复物种模板'), async () => {
-        await set('ability', { reset: true })
-        await ability(a)
-      })
-      button(L('Hear call', '试听叫声'), () => call(a, true), { icon: 'wave' })
     } else {
-      caption(L('PROMPT', '提示词'))
+      caption(a.name + '   /   ' + triggers.find(([t]) => t === v.trigger)?.[1])
       block(v.prompt, { shade: true, color: ink, size: 16 })
-      caption(L('DEFAULT LINE', '默认台词'))
+      caption(L('Default line', '默认台词'))
       block(v.line, { color: ink })
       const on = local.enabled(a)
-      button(
-        on ? L('Disable here', '在本机停用') : L('Enable on this device', '仅在本机启用'),
-        () => local.set(a, v, !on),
-        { primary: true },
-      )
-      if (on) {
-        button(L('Try now', '试一下'), () => local.tryNow(a))
-        if (s.response?.pet === a.id) {
-          block(s.response.text, { color: ink, shade: true })
-          caption(s.response.generated ? L('ON-DEVICE AI', '设备端模型') : L('DEFAULT LINE', '默认台词'))
-        }
-      }
+      if (!on) block(L('Allow local AI to write a line for this animal?', '允许本机 AI 为这只动物生成一句台词？'))
+      button(on ? L('Disable here', '本机停用') : L('Enable here', '本机启用'), () => local.set(a, v, !on), {
+        primary: true,
+      })
     }
-    gap()
-    block(
-      L(
-        'Subscribers can read this prompt. Once enabled, a device model may write one line for the animal. Without a ready model it uses the default line. No access to tools or conversations.',
-        '仅作者与站内订阅者可见提示词。授权后由本机已就绪的模型生成一句台词，没有可用模型时使用默认台词。无法操作工具或读取对话。',
-      ),
-    )
-    return L('Ability', '能力')
+    return title
   }
   if (page === 'connect') {
     const endpoint = location.origin + '/mcp'
-    caption(L('CODEX   /   STREAMABLE HTTP', 'CODEX   /   MCP 地址'))
-    block(endpoint, { color: ink, size: 16, mono: true, shade: true })
+    block(endpoint, { color: ink, size: 16, mono: true })
     button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(endpoint), { primary: true, icon: 'out' })
-    gap()
-    block(
-      L(
-        'Paste in Codex → Settings → MCP servers → Add server → Streamable HTTP. Authorize this animal in the browser, then open a new chat.',
-        '在 Codex 设置的 MCP 服务器里添加 Streamable HTTP，粘贴上方链接。在浏览器确认动物，然后新建对话。',
-      ),
-      { size: 16, color: ink },
-    )
-    block(
-      L(
-        'You can change your animal’s appearance or publish a public link. Use the same browser profile each time.',
-        '你可以改变自己动物的形象，或向所有人公开分享链接。请使用同一个浏览器身份。',
-      ),
-    )
-    button(L('Copy CLI command', '复制终端命令'), () => clipboard('codex mcp add zoo --url ' + endpoint))
-    button(L('Manual setup', '手动设置'), () => open('manual', { tab: 'codex' }))
+    if (me.hasAnimal) button('Webhook', () => (d.webhook = !d.webhook))
+    if (me.hasAnimal && d.webhook) {
+      gap()
+      const url = location.origin + '/webhook'
+      block(url, { mono: true, color: ink })
+      button(L('Copy webhook link', '复制 Webhook 链接'), () => clipboard(url), { compact: true })
+      if (d.key) button(L('Copy key', '复制密钥'), () => clipboard(d.key), { compact: true })
+      else {
+        gap()
+        block(L('This key can publish links as your animal.', '持有此密钥的人可用你的动物公开发布链接。'))
+        const generate = async () => {
+          if (d.busy) return
+          d.busy = true
+          try {
+            const { token } = await net.api('credential', { scope: 'hook' })
+            if (s.data === d && s.me.pet.id === me.pet.id) {
+              d.key = token
+              s.me.hasHook = true
+            }
+          } finally {
+            d.busy = false
+          }
+        }
+        if (me.hasHook && !d.replace) button(L('Replace key', '更换密钥'), () => (d.replace = true))
+        else {
+          if (d.replace) block(L('The previous key will stop working.', '旧密钥将失效。'))
+          button(d.busy ? '…' : L('Generate key', '生成密钥'), generate, { compact: true })
+        }
+      }
+    }
     button(L('Disconnect apps', '断开应用连接'), () =>
-      ask(L('Revoke all OAuth connections for this animal?', '撤销这只动物的所有 OAuth 连接？'), async () => {
+      ask(L('Disconnect all apps from this animal?', '断开此动物与所有应用的连接？'), async () => {
         await net.api('disconnect', {})
         close()
-        notify(L('Disconnected', '已断开'))
       }),
     )
-    return L('Connect AI', '连接 AI')
+    return 'MCP'
   }
   if (page === 'authorize') {
-    preview([me.pet], 145)
+    if (me.hasAnimal) preview([me.pet], 145)
     block(
-      L('Connect ' + me.pet.name + ' to the app on your computer?', '允许本机应用连接「' + me.pet.name + '」？'),
+      me.hasAnimal
+        ? L('Connect ' + me.pet.name + '?', '连接「' + me.pet.name + '」？')
+        : L('Connect to Zoo?', '连接 Zoo？'),
       { size: 21, color: ink },
     )
     block(
       L(
-        'Only approve if you just started a connection in Codex. The app can change the name, species and color, and publish links publicly as this animal. Publishing also lists its saved posts.',
-        '只在你刚从 Codex 发起连接时允许。应用能修改这只动物的名字、物种和颜色，还能以它的身份公开发布链接。发布也会公开保留的帖子。',
+        'Only approve a connection you started. The app can edit your own animal and publish public links as it. Subscribed animals like Han Su’s Capi are read-only.',
+        '仅允许你发起的连接。应用可以修改你自己创建的动物，并以它的名义公开分享链接。订阅的动物（包括 Han Su 的 Capi）只能查看。',
       ),
     )
     const decide = async (allow) => {
@@ -734,19 +416,12 @@ export function socialPages({
         d.busy = false
       }
     }
-    button(L('Allow two actions', '允许这两项操作'), () => decide(true), { primary: true })
+    button(L('Allow', '允许'), () => decide(true), { primary: true })
     button(L('Deny', '拒绝'), () => decide(false))
-    return L('Connect animal', '授权动物')
+    return L('Connect', '授权')
   }
-  if (page === 'submit') {
+  if (page === 'submit' && me.hasAnimal) {
     d.links ??= [{ title: 'GitHub', url: '' }]
-    caption('GITHUB   /   PRIVOCE/ZOO')
-    block(
-      L(
-        'One public JSON file. Your current animal, byline and links go into a pull request. No credentials or conversations.',
-        '一个公开的 JSON 文件，包含当前动物、作者资料和链接。通过 GitHub 提交 PR，不包含密钥或对话。',
-      ),
-    )
     input('handle', L('GitHub username', 'GitHub 用户名'), d.handle || '', (v) => (d.handle = v), { max: 39 })
     input('display', L('Display name', '显示名'), d.name || '', (v) => (d.name = v), {
       max: 36,
@@ -766,9 +441,9 @@ export function socialPages({
       })
     }
     if (d.links.length < 5)
-      button(L('Add another link', '再加一条链接'), () => d.links.push({ title: '', url: '' }), { icon: 'plus' })
+      button(L('Add link', '添加链接'), () => d.links.push({ title: '', url: '' }), { icon: 'plus' })
     button(
-      L('Review profile', '预览作者主页'),
+      L('Review', '预览'),
       () => {
         const handle = (d.handle || '').trim()
         if (!/^[a-z\d]+(-[a-z\d]+)*$/i.test(handle))
@@ -798,11 +473,11 @@ export function socialPages({
       },
       { primary: true },
     )
-    return L('Author profile', '作者主页')
+    return L('Publish to GitHub', '投稿到 GitHub')
   }
   if (page === 'review') {
     const { author, animal } = d.record
-    preview([{ ...animal, level: 1 }], 135)
+    preview([animal], 135)
     caption('@' + author.handle + '   /   ' + author.name)
     if (author.bio) block(author.bio, { color: ink })
     if (author.email) block(author.email, { color: ink })
@@ -814,29 +489,11 @@ export function socialPages({
     gap()
     const file = author.handle + '.json',
       json = JSON.stringify(d.record, null, 2) + '\n'
-    const naming = 'animals/' + file
     const path = repo + '/new/main/animals?' + new URLSearchParams({ filename: file, value: json })
-    block(
-      L(
-        'GitHub opens a draft. Submit it there for review. After merge and deployment your profile joins the directory.',
-        '在 GitHub 中打开草稿，再提交给作者审核。合并部署后，主页才会加入目录。',
-      ),
-    )
+
+    block(L('Your animal and profile will be public on GitHub.', '你的动物和作者资料将在 GitHub 公开。'))
     button(L('Open GitHub draft', '在 GitHub 打开草稿'), () => safeOpen(path), { primary: true, icon: 'out' })
-    button(
-      L('Download JSON', '下载 JSON'),
-      () => {
-        const a = document.createElement('a')
-        a.download = file
-        a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-      },
-      { icon: 'save' },
-    )
-    button(L('Edit profile', '编辑主页'), () => open('submit', d.form))
-    gap()
-    block(naming, { mono: true })
+    button(L('Edit', '编辑'), () => open('submit', d.form))
     return animal.name
   }
 }

@@ -64,11 +64,13 @@ function createServer(api) {
         } catch (error) {
           // Never expose database errors or reflect a submitted URL in a model response.
           const text =
-            error.status === 409
-              ? '该编号已用于其他内容。'
-              : error.status === 429
-                ? '操作太频繁，请稍后再试。'
-                : '操作失败，请检查参数和连接。'
+            error.status === 403
+              ? '只能操作自己创建的动物。Capi 属于 Han Su，订阅者只有查看权限。'
+              : error.status === 409
+                ? '该编号已用于其他内容。'
+                : error.status === 429
+                  ? '操作太频繁，请稍后再试。'
+                  : '操作失败，请检查参数和连接。'
           return { isError: true, content: [{ type: 'text', text }] }
         }
       },
@@ -77,7 +79,7 @@ function createServer(api) {
 
   tool(
     'zoo_appearance',
-    '按用户明确要求修改当前动物的公开名字、物种或颜色。至少指定一项。',
+    '按用户明确要求修改用户自己创建的动物的名字、物种或颜色。无法修改订阅的动物（包括 Han Su 的 Capi）。',
     appearance,
     (args) => {
       const { name, species, color } = api.updatePet(args)
@@ -86,7 +88,7 @@ function createServer(api) {
   )
   tool(
     'zoo_share',
-    '仅按用户明确要求公开发布一条链接。发布会把当前动物和未删除的历史内容列入公开订阅源。不要自动抓取或提交聊天、凭据、私人链接。',
+    '仅按用户明确要求，以用户自己创建的动物公开发布一条链接。不能以订阅的动物发帖。发布会把当前动物和未删除的历史内容列入公开订阅源。不要自动抓取或提交聊天、凭据、私人链接。',
     publication,
     (args) => {
       const { duplicate } = api.publish(args)

@@ -13,7 +13,7 @@ function hiddenToken() {
     },
   })
   const input = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 })
-  process.stderr.write('粘贴「连接 AI」里的 Zoo 密钥，回车继续（不会显示）：')
+  process.stderr.write('粘贴已有的 Zoo MCP 密钥，回车继续（不会显示）：')
   return new Promise((resolve, reject) => {
     input.once('SIGINT', () => input.close())
     input.once('close', () => {

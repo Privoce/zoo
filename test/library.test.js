@@ -20,6 +20,8 @@ function fixture(t) {
   t.after(() => game.close())
   function player() {
     const { id } = game.register()
+    game.forUser(id).createAnimal({ name: '风', species: 'cat', color: '#00aaff' })
+    game.forUser(id).subscribe({ target: 'creator_suhan1996', mode: 'off' })
     return { id, ...game.forUser(id) }
   }
   return {
@@ -42,11 +44,13 @@ test('Public catalogue, JSON and RSS contain only public data and escaped conten
   const ability = { trigger: 'arrival', prompt: 'private prompt', line: 'private line' }
   author.setAbility(ability)
   author.credential({ scope: 'mcp' })
-  for (const p of [author, recipient]) p.move({ code: 'plaza', x: 0.5, y: 0.5 })
+  for (const p of [author, recipient]) {
+    p.space({ joined: true })
+    p.move({ code: 'plaza', x: 0.5, y: 0.5 })
+  }
   author.talk({ code: 'plaza', action: 'agree', target: recipient.id })
   recipient.talk({ code: 'plaza', action: 'agree', target: author.id })
   author.talk({ code: 'plaza', action: 'send', target: recipient.id, text: 'private message' })
-  author.push({ type: 'share', target: recipient.id, url: 'https://private.invalid/' })
   assert.deepEqual(game.catalog(), [])
   assert.throws(() => game.feed(author.id), { status: 404 })
 
@@ -66,7 +70,6 @@ test('Public catalogue, JSON and RSS contain only public data and escaped conten
   assert.ok(xml.includes('<link>https://example.org/one.jpg?x=1&amp;y=2</link>'))
   assert.ok(xml.includes('<pubDate>Thu, 01 Jan 2026 00:00:00 GMT</pubDate>'))
   assert.doesNotMatch(JSON.stringify(feed) + xml, /private|prompt|inviteCode|grantId|zoo_mcp_|zoo_web_/)
-  assert.equal(JSON.stringify(feed).includes(author.me().inviteCode), false)
   assert.throws(() => recipient.unpublish({ post: post.id }), { status: 404 })
   author.unpublish({ post: post.id })
   assert.deepEqual(game.feed(author.id).posts, [])
@@ -81,7 +84,6 @@ test('Publication is scoped per author and retries do not republish removed or h
   assert.deepEqual(author.publish(args), { ...result, duplicate: true })
   assert.equal(game.feed(author.id).posts.length, 1)
   assert.throws(() => author.publish({ ...args, category: 'web' }), { status: 409 })
-  assert.throws(() => author.push({ type: 'feed', eventId: args.eventId }), { status: 409 })
   assert.notEqual(other.publish(args).id, result.id)
   author.unpublish({ post: result.id })
   assert.equal(author.publish(args).duplicate, true)
@@ -120,7 +122,6 @@ test('Subscriptions grant only the selected ability and content, with revision c
   const author = player()
   const reader = player()
   const ability = { trigger: 'post', prompt: 'new prompt', line: 'new line' }
-  author.push({ type: 'recall' })
   assert.equal(record(reader, author), undefined)
   assert.throws(() => subscription(reader, author, 'follow'), { status: 403 })
   assert.throws(() => subscription(reader, reader, 'adopt'), { status: 403 })
@@ -166,6 +167,8 @@ test('A retired creator leaves readers and adopted parks clean, without reviving
   })
   const { id } = game.register()
   const author = game.register()
+  game.forUser(author.id).createAnimal({ name: '风', species: 'cat', color: '#00aaff' })
+  game.forUser(author.id).listing({ listed: true })
   const reader = () => game.forUser(id)
   const inPark = () =>
     reader()
@@ -190,13 +193,13 @@ test('A retired creator leaves readers and adopted parks clean, without reviving
   assert.notEqual(reader().ability(target.id).revision, grant)
 })
 
-test('Adoption is private to the reader and follows the current appearance without duplicating a visit', (t) => {
+test('Adoption is private to the reader and tracks authorized changes across shared and private spaces', (t) => {
   const { player } = fixture(t)
   const reader = player()
   const author = player()
   const outsider = player()
   author.publish(link)
-  const code = reader.me().inviteCode
+  const code = 'me'
   const inHome = () => reader.park().animals.filter((pet) => pet.id === author.id)
   subscription(reader, author, 'follow')
   assert.deepEqual(inHome(), [])
@@ -208,10 +211,11 @@ test('Adoption is private to the reader and follows the current appearance witho
   )
   author.updatePet({ name: '小云' })
   assert.equal(inHome()[0].name, '小云')
-  author.push({ type: 'visit', code })
   assert.equal(inHome().length, 1)
-  assert.equal(inHome()[0].kind, 'visitor')
-  author.push({ type: 'recall' })
+  reader.space({ joined: true })
+  author.space({ joined: true })
+  assert.equal(reader.park({ code: 'plaza' }).animals.filter((a) => a.id === author.id).length, 1)
+  assert.throws(() => outsider.park({ code: reader.id }), { status: 400 })
   assert.equal(inHome()[0].kind, 'adopted')
   subscription(reader, author, 'follow')
   assert.deepEqual(inHome(), [])
@@ -222,7 +226,6 @@ test('Unlisting retracts feeds, reader entries, adopted copies and access to abi
   const { game, player } = fixture(t)
   const author = player()
   const reader = player()
-  author.push({ type: 'recall' })
   author.publish(link)
   subscription(reader, author, 'adopt')
   author.listing({ listed: false })

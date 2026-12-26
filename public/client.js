@@ -28,18 +28,18 @@ async function readAnimals(file) {
       p.level <= 9999
     )
   }
-  if (!Array.isArray(pets) || pets.length < 1 || pets.length > 2 || !pets.every(valid))
-    throw new Error('无法识别 Zoo 造型数据。')
+  if (!Array.isArray(pets) || pets.length !== 1 || !pets.every(valid)) throw new Error('无法识别 Zoo 造型数据。')
   return pets
 }
 
-export function client({ change, notify, invited }) {
+export function client({ change, notify }) {
   let token,
     snapshot,
     timer,
     libraryAt = 0
   let online = false,
-    seen = null,
+    lastPresence = 0,
+    switching = false,
     version = 0,
     loading = false
 
@@ -68,17 +68,20 @@ export function client({ change, notify, invited }) {
     const chat = snapshot.park.nearby.some((pair) => pair.mine || pair.theirs)
     timer = setTimeout(
       async () => {
-        if (loading) return schedule(800)
+        if (loading || switching) return schedule(800)
         try {
+          if (snapshot.code === 'plaza' && Date.now() - lastPresence >= 60000) {
+            await api('space', { joined: true })
+            lastPresence = Date.now()
+          }
           await refresh(false)
         } catch (e) {
           if (online) notify(e.status ? e.message : '无法连接 Zoo，稍后自动重试。')
           online = false
-          change({ ...snapshot, online, event: null })
           schedule(15000)
         }
       },
-      delay ?? (chat ? 2500 : snapshot.park.nearby.length ? 7000 : 30000),
+      delay ?? (chat ? 2500 : snapshot.code === 'plaza' ? 6000 : 45000),
     )
   }
   async function enter(code, full = true) {
@@ -98,22 +101,12 @@ export function client({ change, notify, invited }) {
               api('park?code=' + encodeURIComponent(code)),
               pull ? api('library') : snapshot.library,
             ])
-      if (park.mine) {
-        const founder = library.animals.find((a) => a.id === 'creator_suhan1996')
-        if (founder && !park.animals.some((a) => a.id === founder.id)) {
-          let slot = 1
-          while (park.animals.some((a) => a.slot === slot)) slot++
-          park.animals.push({ ...founder, slot, kind: 'creator', mine: false })
-        }
-      }
       if (id !== version) return
       if (pull) libraryAt = Date.now()
-      const latest = me.inbox[0]
-      const event = seen !== null && latest?.id > seen ? latest : null
-      seen = Math.max(seen ?? 0, latest?.id ?? 0)
-      snapshot = { me, park, code, library, libraryAt }
+      if (code === 'plaza' && !park.joined) return await enter('me')
+      snapshot = { me, park, code, library }
       online = true
-      change({ ...snapshot, online, event })
+      change(snapshot)
     } finally {
       if (id === version) {
         loading = false
@@ -121,27 +114,24 @@ export function client({ change, notify, invited }) {
       }
     }
   }
-  async function refresh(full = true) {
-    const code = snapshot?.code ?? 'me'
+  function refresh(full = true) {
+    return enter(snapshot?.code ?? 'me', full)
+  }
+  async function space(joined) {
+    if (switching) return
+    switching = true
+    clearTimeout(timer)
     try {
-      await enter(code, full)
-    } catch (error) {
-      if (error.status !== 404 || code === 'plaza' || code === 'me' || snapshot?.code !== code) throw error
-      await enter('me')
-      notify('这个园区已关闭或邀请码已更新。')
+      await api('space', { joined })
+      lastPresence = Date.now()
+      await enter(joined ? 'plaza' : 'me')
+    } finally {
+      switching = false
+      schedule()
     }
   }
-  async function send(action) {
-    const result = await api('push', { ...action, eventId: action.eventId ?? crypto.randomUUID() })
-    if (action.type === 'visit') await enter(action.code)
-    else if (action.type === 'recall') await enter('me')
-    else await refresh()
-    return result
-  }
-
-  async function download(eventId) {
-    const path = 'sketch.js' + (eventId ? '?event=' + encodeURIComponent(eventId) : '')
-    const response = await request(path)
+  async function download() {
+    const response = await request('sketch.js')
     const url = URL.createObjectURL(await response.blob())
     const link = document.createElement('a')
     link.download = 'sketch.js'
@@ -150,36 +140,25 @@ export function client({ change, notify, invited }) {
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
   async function importFile(file) {
-    const result = await api('import', await readAnimals(file))
-    await enter('me')
-    return result
+    await api('import', await readAnimals(file))
+    if (snapshot.code === 'plaza') await space(false)
+    else await refresh()
   }
 
-  function checkInvite() {
-    if (!snapshot) return
-    const match = /^#visit=([A-Z0-9]{8})$/.exec(location.hash)
-    if (match) {
-      window.history.replaceState(null, '', location.pathname + location.search)
-      invited(match[1])
-    }
-  }
   async function start(reset = false) {
     ++version
     clearTimeout(timer)
-    snapshot = seen = null
+    snapshot = null
     online = loading = false
     token = reset ? null : localStorage.getItem('zooKey')
     if (!token) {
       const account = await api('session', {})
       token = account.token
       localStorage.setItem('zooKey', token)
-      localStorage.removeItem('zooRead')
     }
     await refresh()
-    checkInvite()
   }
 
-  window.addEventListener('hashchange', checkInvite)
   document.addEventListener('visibilitychange', () => {
     libraryAt = 0
     schedule(80)
@@ -188,5 +167,5 @@ export function client({ change, notify, invited }) {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) schedule(80)
   })
-  return { start, refresh, enter, send, api, download, importFile }
+  return { start, refresh, space, api, download, importFile }
 }

@@ -160,6 +160,18 @@ test('A public URL discovers OAuth, then a browser grants only that animal’s t
   }
   const { tools } = await rpc('tools/list')
   assert.deepEqual(tools.map((t) => t.name).sort(), ['zoo_appearance', 'zoo_share'])
+  for (const [name, args] of [
+    ['zoo_appearance', { name: '小白' }],
+    ['zoo_share', { url: 'https://example.org/' }],
+  ]) {
+    const denied = await rpc('tools/call', { name, arguments: args })
+    assert.equal(denied.isError, true)
+  }
+  assert.equal((await (await f.get('/api/me', f.token)).json()).hasAnimal, false)
+  assert.equal(
+    (await f.post('/api/animal', { name: '小风', species: 'cat', color: '#00aaff' }, f.token)).status,
+    200,
+  )
   await rpc('tools/call', { name: 'zoo_appearance', arguments: { name: '小白' } })
   assert.equal((await (await f.get('/api/me', f.token)).json()).pet.name, '小白')
 })
@@ -276,4 +288,30 @@ test('Pending consent, codes and hashed tokens persist across cold starts and ex
   assert.equal((await f.get('/mcp', next.access_token)).status, 405)
   f.restart((db) => db.exec('UPDATE oauth_grants SET expires=0'))
   assert.equal((await f.refresh(next.refresh_token)).status, 400)
+})
+
+test('An untouched legacy default becomes a reader without losing its existing credentials', async (t) => {
+  const f = await fixture(t, true)
+  const key = async (scope) => (await (await f.post('/api/credential', { scope }, f.token)).json()).token
+  const mcp = await key('mcp'),
+    hook = await key('hook')
+  const { access_token, refresh_token } = await (await f.exchange(await f.code())).json()
+  f.restart((db) => {
+    db.exec(
+      "DELETE FROM zoo_migrations; DELETE FROM follows; UPDATE users SET name='栗子',species='capybara',color='#ff5429'",
+    )
+  })
+  const reader = await (await f.get('/api/me', f.token)).json()
+  assert.deepEqual(reader.pet, { id: f.id })
+  assert.equal(reader.hasAnimal, false)
+  for (const key of [mcp, access_token]) assert.equal((await f.get('/mcp', key)).status, 405)
+  assert.equal((await f.refresh(refresh_token)).status, 200)
+  const post = { type: 'publish', eventId: 'test', url: 'https://example.org/' }
+  assert.equal((await f.post('/webhook', post, hook)).status, 403)
+  assert.equal(
+    (await f.post('/api/animal', { name: 'Mint', species: 'cat', color: '#feaadd' }, f.token)).status,
+    200,
+  )
+  assert.equal((await f.post('/webhook', post, hook)).status, 200)
+  assert.equal((await f.get('/mcp', mcp)).status, 405)
 })

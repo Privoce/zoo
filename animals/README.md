@@ -4,12 +4,12 @@
 
 **提交前先检查隐私。** 文件、拉取请求和提交历史都会公开。请使用愿意公开的名字、邮箱和网址。不要提交 Zoo 登录密钥、邀请码、聊天记录、非公开联系方式或带授权参数的私人链接。
 
-合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Avo](https://zoo-mcp-library.vercel.app/@suhan1996)。
+合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Capi](https://zoo-mcp-library.vercel.app/@suhan1996)。
 
 ## 提交第一张名片
 
 1. 登录 GitHub，打开 [animals 目录](https://github.com/Privoce/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
-2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Avo 的名片](./suhan1996.json)。
+2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capi 的名片](./suhan1996.json)。
 3. 在 **Preview** 里检查内容，提交到新分支并向 `Privoce/zoo` 发起 Pull Request。没有直接写入权限时，GitHub 会引导你创建个人副本并提交改动。详细步骤见 [GitHub 新建文件说明](https://docs.github.com/en/repositories/working-with-files/managing-files/creating-new-files)。
 4. 请仅提交自己的一个 JSON 文件。维护者核对提交者、文件名和链接后，合并并部署的版本就会显示你的名片。
 

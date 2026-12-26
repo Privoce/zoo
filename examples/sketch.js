@@ -1,37 +1,21 @@
-// ZOO/1 [{"name":"栗子","color":"#ff5429","species":"capybara","level":1}]
-// ZOO / p5.js. Move the pointer. Press to excite the forms. S saves a print.
-const residents = [{"name":"栗子","color":"#ff5429","species":"capybara","level":1}]
+// ZOO/1 [{"name":"Capi","color":"#ff5429","species":"capybara","level":1}]
+// ZOO / p5.js
+const residents = [{"name":"Capi","color":"#ff5429","species":"capybara","level":1}]
 let impulse = -5
 function setup(){ createCanvas(800,600); frameRate(40) }
 function mousePressed(){ impulse = millis()/1000 }
-function keyPressed(){ if(key==='s' || key==='S') saveCanvas('zoo','png') }
 function draw(){
   const t=millis()/1000
   background('#f6f5ee')
-  residents.forEach((a,i)=>{
-    const cx=width*(residents.length===1?.5:(.28+.44*i)), cy=height*.46
-    const d=residents.length===1?310:213
-    push()
-    translate(cx,cy)
-    for(let j=0;j<19;j++){
-      noFill(); stroke(42,40,33,38);strokeWeight(.55)
-      beginShape()
-      for(let v=0;v<TWO_PI;v+=.047){
-        let r=d*(.73+j*.013+.056*cos(3*v+t*.25+j*.105)+.042*cos(v*2-t*.35))
-        vertex(cos(v)*r,sin(v)*r*.77)
-      }
-      endShape(CLOSE)
-    }
-    pop()
-    portrait(drawingContext,a,cx,cy,d,t,(mouseX-cx)/150,(mouseY-cy)/150,max(0,1-(t-impulse)/1.12))
-    noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
-    text(a.name,cx,height-43)
-  })
+  const a=residents[0], cx=width/2, cy=height*.47, d=260
+  portrait(drawingContext,a,cx,cy,d,t,(mouseX-cx)/150,(mouseY-cy)/150,max(0,1-(t-impulse)/1.12))
+  noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
+  text(a.name,cx,cy+d*.58+20)
 }
 function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
   const s = pet.species,
     ink = pet.color
-  const { sin, cos, PI, tanh, abs, min } = Math,
+  const { sin, cos, PI, tanh, abs } = Math,
     tau = PI * 2
   let ph = 0
   for (const ch of pet.name) ph = (ph * 13 + ch.codePointAt(0)) % 557
@@ -100,11 +84,10 @@ function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, a
   c.translate(3.5 * gl, 2 * gt)
   const pop = joy * sin(t * 17)
   c.scale(1 - mobile + 0.047 * pop, 1 + mobile - 0.04 * pop)
-  const count = pet.level > 1 ? min(pet.level - 1, 9) : 0
   const ring = s === 'frog' || s === 'orangutan' || s === 'axolotl'
-  if (amount > 0 && (ring || count)) {
+  if (amount > 0 && ring) {
     c.save()
-    const m = ring ? 12 + count : count
+    const m = 12
     for (let i = 0; i < m; i++) {
       const u = (i * tau) / m + q * 0.26,
         v = 63 + 4 * sin(3 * u + time)

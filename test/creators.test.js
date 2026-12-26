@@ -25,7 +25,9 @@ function fixture(t) {
 
 test('founder profile loads from the module directory and animal files sort by handle', (t) => {
   const founder = loadCreators().find((row) => row.author.handle === 'suhan1996')
-  assert.ok(founder)
+  assert.equal(founder.author.name, 'Han Su')
+  assert.equal(founder.animal.name, 'Capi')
+  assert.equal(founder.animal.species, 'capybara')
   const dir = fixture(t)
   writeFileSync(join(dir, 'README.md'), 'ignored')
   for (const name of ['zoo-1', 'cat']) writeFileSync(join(dir, name + '.json'), JSON.stringify(profile(name)))
@@ -87,6 +89,7 @@ test('strict HTTPS and public field boundaries', () => {
     assert.throws(() => check({ links: [{ ...link, url }] }))
   for (const animal of [
     { name: '<cat>' },
+    { name: 'Ｃａｐｉ' },
     { name: 'a'.repeat(13) },
     { species: 'unregistered' },
     { color: '#abc' },
