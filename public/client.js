@@ -223,7 +223,14 @@ export function client({ change, notify }) {
       if (!animals.some((b) => b.id === a.id || sameAppearance(a, b)))
         animals.push({ ...a, kind, mine: false, slot: animals.length })
     }
-    for (const a of state.imports) visitor(a, 'imported')
+    // Imported sketches have no trusted byline. Credit only an exact,
+    // unique match to a reviewed drawing, without changing the local file.
+    function sketchAuthor(a) {
+      if (!a.sketch) return
+      const matches = cards.filter((card) => sameAppearance(a, card))
+      if (matches.length === 1) return matches[0].author
+    }
+    for (const a of state.imports) visitor({ ...a, author: sketchAuthor(a) }, 'imported')
     // Gallery previews share the catalog ID. Following or adopting a drawing
     // can never add a second copy, and closing the gallery keeps adoptions.
     if (showingGallery) {
@@ -231,7 +238,7 @@ export function client({ change, notify }) {
     }
     change({
       code: 'me',
-      me: { pet, hasAnimal: true, ability: state.ability },
+      me: { pet, hasAnimal: true, ability: state.ability, sketchAuthor: sketchAuthor(pet) },
       park: { mine: true, animals, nearby: [] },
       library: {
         animals: [{ ...pet, listed: false }, ...cards],

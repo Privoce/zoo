@@ -12,13 +12,13 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
-**Milo 是你的。** 点它可以选择 12 种动物形象。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
+**Milo 是你的。** 点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 它是唯一默认订阅的动物。你可以看它的 [RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml)。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
 ## 动物库
 
-[打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点 **领养**，动物就会加入你自己的画布，并订阅它的 RSS。也可以先点动物看详情，只订阅动态。点 **取消领养** 会保留订阅，点 **取消订阅** 则同时移出画布。
+[打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点 **领养**，动物就会加入你自己的画布，并订阅它的 RSS。点动物可以查看作品和作者，也可以只订阅动态。点作者名字可打开公开名片。点 **取消领养** 会保留订阅，点 **取消订阅** 则同时移出画布。
 
 网页把选择保存在当前浏览器。本地版把选择保存在个人文件夹的 `subscriptions.js`。两者各自独立。新动物会通过目录 RSS 出现在已安装的 Zoo 里，用户自己决定是否领养。
 
@@ -30,13 +30,13 @@ https://zoo-mcp-library.vercel.app/mcp
 
 Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。退出画廊后，已领养的动物会留下。仅仅预览不会增加订阅。
 
-把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。「导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
+把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。点「••• → 导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
 
 ## 分享
 
 **没有 GitHub 账号也可以投稿。** 连接上面的 MCP，告诉 AI「把我的动物投给 Zoo，署名小河。先让我看完整名片。」AI 会用 `submit_character` 预览，等你确认后再排队。Zoo 每 10 分钟检查一次队列，自动向 [Privoce/zoo](https://github.com/Privoce/zoo) 发起 Pull Request（PR）。调度可能延迟。即使未通过审核，PR、绘图代码、注释和提交历史也会公开。
 
-访客投稿仅限新动物。想自行维护名片或通过 `posts` 分享链接，可以点「发布」，用自己的 GitHub 账号提交 PR。两种方式都要等维护者审核、合并并部署后，其他人才会在[目录 RSS](https://zoo-mcp-library.vercel.app/feed/library.xml) 中发现动物。投稿不会改变任何人的订阅。
+访客投稿仅限新动物。想自行维护名片或通过 `posts` 分享链接，可以点自己的动物，选「••• → 发布」，用自己的 GitHub 账号提交 PR。两种方式都要等维护者审核、合并并部署后，其他人才会在[目录 RSS](https://zoo-mcp-library.vercel.app/feed/library.xml) 中发现动物。投稿不会改变任何人的订阅。
 
 [投稿格式](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
 

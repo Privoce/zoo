@@ -62,8 +62,11 @@ export function panels({
     const x = left + space,
       r = w - space,
       l = r - x
-    const top = slim ? 78 : 92,
+    const detail = page === 'other' || page === 'menu'
+    const top = detail ? clamp(h * 0.14, 44, slim ? 68 : 78) : slim ? 78 : 92,
       headerY = top / 2
+    let tools = []
+    let byline = ''
     let y = top + 20 - s.scroll
     if (!slim) {
       ui.hit('outside', L('Close', '关闭'), 0, 0, left, h, close)
@@ -223,25 +226,65 @@ export function panels({
       c.restore()
       y += dh + 20
     }
-    let title = ''
-    if (page === 'menu' && me.hasAnimal) {
-      const pet = me.pet
-      title = pet.name
-      button(
-        L('Appearance', '形象'),
-        () => open('appearance', { name: pet.name, species: pet.species, sketch: pet.sketch, original: pet }),
-        {
-          detail: titleFor(pet),
-        },
+    function animalDetail(a, actions, more, authorLink) {
+      tools = more
+      const center = x + l / 2
+      const bar = clamp(h * 0.11, 60, 92)
+      const room = h - bar - top
+      const nameSize = Math.min(clamp(room * 0.1, 24, 44), Math.max(19, (l * 36) / width(a.name, 36, 600)))
+      const space = clamp(room * 0.06, 9, 40)
+      const size = Math.max(40, Math.min(l * 0.7, (room - nameSize - 40) * 0.69, 302))
+      const start = top + (room - size - space - nameSize - 40) * 0.45
+      const cy = start + size / 2
+      portrait(
+        p,
+        a,
+        center,
+        cy,
+        size,
+        s.t,
+        mx == null ? 0 : (mx - center) / 125,
+        my == null ? 0 : (my - cy) / 125,
       )
-      button(L('Ability', '能力'), () => ability(pet))
-      button(L('Publish', '发布'), () => open('submit'), { icon: 'out' })
-      button(L('Library', '动物库'), () => open('library'))
-      button('RSS', () => open('journal'))
-      button(L('Share link', '分享链接'), () => open('publish'))
-      button('MCP', () => open('connect'))
-      button(L('Export .js', '导出 .js'), () => net.download(), { icon: 'save' })
+      label(a.name, center, start + size + space + nameSize / 2, nameSize, {
+        align: 'center',
+        weight: 600,
+        max: l,
+      })
+
+      const byY = start + size + space + nameSize + 22
+      const author = a.author?.name
+      if (author && author !== 'Uncredited') {
+        const by = L('by', '作者')
+        byline = by + ' ' + author
+        const font = clamp((16 * (l - 25)) / width(byline, 16), 13, 16)
+        const prefix = width(by, font) + 5
+        const length = Math.min(l, prefix + width(author, font) + 20)
+        const begin = center - length / 2
+        const hot = hit('author', byline, begin - 8, byY - 22, length + 16, 44, authorLink)
+        const color = hot ? spot : muted
+        label(by, begin, byY, font, { color })
+        label(author, begin + prefix, byY, font, { color, max: length - prefix - 20 })
+        glyph('out', begin + length - 7, byY, 14, color)
+      } else {
+        byline = page === 'menu' && !a.sketch ? L('by you', '作者  你') : L('Author unknown', '作者未知')
+        label(byline, center, byY, 16, { align: 'center', color: muted })
+      }
+
+      const barY = h - bar
+      const middle = barY + Math.min(bar / 2, 37)
+      rule(x, barY, r, barY, ink)
+      actions.forEach(({ title, icon, run }, index) => {
+        const font = l < 310 ? 15 : 17
+        const length = width(title, font, 550) + 26
+        const left = index ? r - length : x
+        const hot = hit('action-' + index, title, left - 8, barY, length + 16, bar, run)
+        const color = hot ? spot : ink
+        glyph(icon, icon === 'right' ? left + length - 9 : left + 9, middle, 18, color)
+        label(title, icon === 'right' ? left : left + 26, middle, font, { color, weight: 550 })
+      })
     }
+    let title = ''
     if (page === 'appearance' && me.hasAnimal) {
       title = L('Appearance', '形象')
       const palette = d.source || d.original
@@ -336,6 +379,7 @@ export function panels({
     }
     if (
       [
+        'menu',
         'other',
         'library',
         'journal',
@@ -367,6 +411,8 @@ export function panels({
         block,
         caption,
         preview,
+        animalDetail,
+        sound,
         input,
         gap,
         L,
@@ -401,17 +447,47 @@ export function panels({
       const hot = ui.hit('back', L('Back', '返回'), x - 10, headerY - 22, 44, 44, back)
       glyph('left', x + 10, headerY, 20, hot ? spot : ink)
     }
-    const titleWidth = l - inset - (page === 'menu' ? 105 : 48)
-    const titleSize = Math.min(slim ? 26 : 30, Math.max(18, (26 * titleWidth) / width(title, 26, 550)))
-    label(title, x + inset, headerY, titleSize, { weight: 550, max: titleWidth })
-    s.panelTitle = title
-    if (page === 'menu' && me.hasAnimal) {
-      const hot = ui.hit('sound', L('Sound', '叫声'), r - 86, headerY - 21, 44, 42, sound)
-      glyph(s.sound ? 'sound' : 'mute', r - 64, headerY, 23, hot || s.sound ? spot : ink)
+    if (!detail) {
+      const titleWidth = l - inset - 48
+      const titleSize = Math.min(slim ? 26 : 30, Math.max(18, (26 * titleWidth) / width(title, 26, 550)))
+      label(title, x + inset, headerY, titleSize, { weight: 550, max: titleWidth })
+      rule(x, top - 1, r, top - 1, ink, 0.95)
     }
-    rule(x, top - 1, r, top - 1, ink, 0.95)
+    s.panelTitle = byline ? title + ' · ' + byline : title
+    if (tools.length) {
+      const hot = ui.hit('more', L('More', '更多'), r - 86, headerY - 22, 44, 44, () => {
+        d.more = true
+        s.focus = null
+      })
+      label('•••', r - 64, headerY, 16, { align: 'center', color: hot || d.more ? spot : ink })
+    }
     const closing = ui.hit('close', L('Close', '关闭'), r - 37, headerY - 21, 46, 42, close)
     glyph('cross', r - 12, headerY, 25, closing ? spot : ink)
+    if (tools.length && d.more) {
+      const dismiss = () => {
+        d.more = false
+        s.focus = null
+      }
+      s.panelTitle = L('More', '更多')
+      // While open, a click outside the menu only dismisses it.
+      ui.reset()
+      ui.hit('outside', L('Dismiss', '收起'), 0, 0, w, h, dismiss)
+      const menuWidth = Math.min(l, 219)
+      const menuX = r - menuWidth
+      const menuY = headerY + 22
+      const row = Math.min(46, (h - menuY - 8) / tools.length)
+      box(menuX, menuY, menuWidth, tools.length * row, ink)
+      tools.forEach(({ title, icon, run }, i) => {
+        const y = menuY + i * row
+        const hot = ui.hit('tool-' + i, title, menuX, y, menuWidth, row, () => {
+          dismiss()
+          return run()
+        })
+        if (i) rule(menuX + 15, y, r - 15, y, muted, 0.7)
+        label(title, menuX + 15, y + row / 2, 15, { color: paper, max: menuWidth - 56 })
+        glyph(icon || 'right', r - 23, y + row / 2, 16, hot ? spot : paper)
+      })
+    }
     if (s.error && page !== 'appearance') {
       box(x, h - 66, l, 46, ink)
       label(s.error, x + 13, h - 43, 14, { color: paper, max: l - 30 })

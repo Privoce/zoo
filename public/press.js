@@ -99,6 +99,8 @@ export function press(p, state) {
       out: 'M5 19 L19 5 M5 5 H19 V19',
       cross: 'M4 4L20 20 M4 20L20 4',
       plus: 'M2 12H22 M12 2V22',
+      minus: 'M2 12H22',
+      edit: 'M3 21L4 16L17 3L21 7L8 20Z M14 6L18 10',
       right: 'M2 12H22 M14 4L22 12L14 20',
       left: 'M22 12H2 M10 4L2 12L10 20',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',

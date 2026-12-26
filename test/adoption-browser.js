@@ -127,7 +127,7 @@ async function adopt(base, name) {
     choose(page, 'Adopt'),
   ])
   assert.equal(saved.status(), 204)
-  await page.waitForFunction(() => window.painted.has('Stop adopting'))
+  await page.waitForFunction(() => window.painted.has('Remove from Zoo'))
   await page.close()
 }
 

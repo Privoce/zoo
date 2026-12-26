@@ -24,7 +24,7 @@ function drawAnimal(p, z) {
 
 - **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Open **Library → p5.js gallery** to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
 - **Use your own drawing.** Select your animal and open **Appearance → Use .js**. Review the preview. **Save** changes your local animal. Back cancels. A rename preserves the drawing. Choosing a template and saving replaces it.
-- **Work in the p5 editor.** Use **Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor and edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
+- **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor and edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
 ## Submit your drawing
 
@@ -32,9 +32,9 @@ function drawAnimal(p, z) {
 
 Once you approve, the AI sends the same details with `confirmPublic: true`. Zoo assigns a `zoo-…` ID and queues the card privately on Vercel. Follow `reviewUrl` to find the pull request. GitHub Actions checks the queue every 10 minutes, though scheduling can take longer. An identical submission returns a direct link once the PR exists. Your drawing enters the library after review, merge and deployment. Subscriptions stay unchanged.
 
-Guest submissions create new cards only. To maintain a card and share links yourself, use **Publish** with your own GitHub account. Review the draft and open a pull request with the single creator JSON. If GitHub cannot prefill a large draft, paste the copied JSON into the indicated file.
+Guest submissions create new cards only. To maintain a card and share links yourself, choose **••• → Publish** on your animal with your own GitHub account. Review the draft and open a pull request with the single creator JSON. If GitHub cannot prefill a large draft, paste the copied JSON into the indicated file.
 
-An artist's next approved drawing reaches subscribers on their next RSS refresh. In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds that animal to your canvas and subscribes to its RSS feed. **Stop adopting** keeps the feed. **Unsubscribe** removes both. Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
+An artist's next approved drawing reaches subscribers on their next RSS refresh. In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds that animal to your canvas and subscribes to its RSS feed. **Remove from Zoo** keeps the feed. Choose **Unsubscribe** in the **•••** menu to remove both. Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 
 ## The drawing space
 
@@ -73,6 +73,8 @@ To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `mil
 
 ## What appears in Library
 
-Every reviewed profile in `animals/` enters Library when the change reaches production. The same directory also lists the project's p5 sketches from `examples/characters/`. The latter use a `zoo-` handle followed by the filename stem and are credited to Zoo. Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
+Every reviewed profile in `animals/` enters Library when the change reaches production. The same directory also lists the project's p5 sketches from `examples/characters/`. Each sketch uses a stable `zoo-` handle followed by the filename stem. For instance, [Yuzu](https://zoo-mcp-library.vercel.app/@zoo-yuzu) keeps the handle `zoo-yuzu` and credits Han Su. [Sketch credits](../src/catalog.js) connect the drawing to its creator’s reviewed name, bio and links. A standalone sketch without a known artist is marked “Uncredited.”
+
+Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
 
 To keep your own attribution and links, submit a single creator profile using the steps above. A profile already contains the drawing. There is no need to add a duplicate sketch or edit the gallery list.

@@ -101,6 +101,11 @@ new window.p5((p) => {
     toast = { s: String(s), until: performance.now() + 3300 }
   }
   function back() {
+    if ((state.page === 'other' || state.page === 'menu') && state.data.more) {
+      state.data.more = false
+      state.focus = 'more'
+      return
+    }
     const previous = state.trail.pop()
     if (!previous) return open()
     open(previous.page, previous.data, previous)
@@ -119,7 +124,7 @@ new window.p5((p) => {
     }
     const url = new URL(location.href)
     if (!page) url.searchParams.delete('library')
-    if (state.page === 'other' && url.hash.startsWith('#creator=')) url.hash = ''
+    if (state.page === 'other' && page !== 'other' && url.hash.startsWith('#creator=')) url.hash = ''
     if (url.href !== location.href) history.replaceState(null, '', url)
     textEntry.end()
     state.page = page

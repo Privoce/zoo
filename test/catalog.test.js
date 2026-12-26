@@ -72,13 +72,30 @@ test('the reviewed gallery, direct cards and merged guest cards ship in one dire
   for (const id of galleryIds) {
     const handle = galleryHandle(id)
     const { animal, author } = directory.find((c) => c.author.handle === handle)
-    assert.equal(author.name, 'Zoo')
     assert.doesNotMatch(animal.sketch, /ZOO:PLAYER|function setup/)
     const source = readFileSync(new URL('../examples/characters/' + id + '.js', import.meta.url), 'utf8')
     assert.ok(source.includes(animal.sketch))
     assert.equal(files.get('feed/creator_' + handle + '.js'), source)
     assert.equal(Buffer.from(archive[id + '.js']).toString(), source)
   }
+})
+
+test('credited sketches keep their animal IDs and use the artist’s public name, bio and links only', (t) => {
+  const dir = fixture(t)
+  const founder = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', import.meta.url)))
+  const profile = join(dir, 'suhan1996.json')
+  writeFileSync(profile, JSON.stringify(founder))
+  const catalog = loadCatalog(dir)
+  for (const handle of ['zoo-sumi', 'zoo-vela', 'zoo-yuzu']) {
+    const { author } = catalog.find((c) => c.author.handle === handle)
+    assert.deepEqual(author, { handle, name: 'Han Su', bio: founder.author.bio, links: founder.author.links })
+  }
+  founder.author.bio = 'Updated bio'
+  founder.author.links = []
+  writeFileSync(profile, JSON.stringify(founder))
+  const yuzu = loadCatalog(dir).find((c) => c.author.handle === 'zoo-yuzu')
+  assert.equal(yuzu.author.bio, 'Updated bio')
+  assert.deepEqual(yuzu.author.links, [])
 })
 
 test('reserved gallery handles cannot be shadowed by JSON profiles, including case variants', (t) => {
@@ -97,10 +114,15 @@ test('a new standalone sketch enters the library without editing the example lis
   const sketch = 'function drawAnimal(p, z) { p.circle(0,0,13) }'
   const code = '// ZOO/2 ' + JSON.stringify(animal) + '\n' + sketch + '\n// ZOO:PLAYER\nthrow Error("never run")'
   writeFileSync(join(drawings, 'robin.js'), code)
+  writeFileSync(
+    join(cards, 'suhan1996.json'),
+    readFileSync(new URL('../animals/suhan1996.json', import.meta.url)),
+  )
   const rows = loadCatalog(cards, drawings)
-  assert.equal(rows.length, 1)
-  assert.equal(rows[0].author.handle, 'zoo-robin')
-  assert.deepEqual(rows[0].animal, { ...animal, sketch })
+  assert.equal(rows.length, 2)
+  const robin = rows.find((c) => c.author.handle === 'zoo-robin')
+  assert.deepEqual(robin.author, { handle: 'zoo-robin', name: 'Uncredited', bio: '', links: [] })
+  assert.deepEqual(robin.animal, { ...animal, sketch })
   writeFileSync(join(drawings, '1111111111111111.js'), code)
   assert.throws(() => loadCatalog(cards, drawings), /Invalid gallery filename/)
 })

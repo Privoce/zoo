@@ -115,6 +115,8 @@ export function socialPages({
   block,
   caption,
   preview,
+  animalDetail,
+  sound,
   input,
   gap,
   L,
@@ -128,11 +130,12 @@ export function socialPages({
   net,
   chooseFile,
 }) {
-  const { page, data: d, me, park, library } = s
+  const { page, data: d, me, library } = s
   const { ink, muted, spot, line } = theme
   const { label, rule, glyph } = ui
   const find = (id) => library.animals.find((a) => a.id === id)
   const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
+  const profileLink = (author) => () => safeOpen(origin() + '/@' + author.handle)
 
   function story(post, detail = false) {
     const y = getY()
@@ -216,49 +219,86 @@ export function socialPages({
     })
     return L('Library', '动物库')
   }
+  if (page === 'menu') {
+    const pet = me.pet
+    const actions = [
+      {
+        title: L('Appearance', '形象'),
+        icon: 'edit',
+        run: () =>
+          open('appearance', { name: pet.name, species: pet.species, sketch: pet.sketch, original: pet }),
+      },
+      { title: L('Share link', '分享链接'), icon: 'right', run: () => open('publish') },
+    ]
+    const more = [
+      { title: L('Library', '动物库'), run: () => open('library') },
+      { title: 'RSS', run: () => open('journal') },
+      { title: L('Ability', '能力'), run: () => ability(pet) },
+      {
+        title: s.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声'),
+        icon: s.sound ? 'sound' : 'mute',
+        run: sound,
+      },
+      { title: L('Publish', '发布'), run: () => open('submit') },
+      { title: 'MCP', run: () => open('connect') },
+      { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download() },
+    ]
+    animalDetail({ ...pet, author: me.sketchAuthor }, actions, more, profileLink(me.sketchAuthor))
+    return pet.name
+  }
   if (page === 'other') {
     const a = find(d.pet.id) || d.pet
-    if (slim || park.animals.length !== 1 || park.animals[0]?.id !== a.id) preview([a], slim ? 120 : 145)
-    if (a.kind === 'imported') {
-      if (a.sketch) button(L('Export .js', '导出 .js'), () => net.download(a), { icon: 'save' })
-      button(L('Remove', '移除'), async () => {
-        await set('remove', { target: a.id })
-        close()
-      })
-      return a.name
+    const actions = []
+    const more = []
+    const remove = async () => {
+      await set('remove', { target: a.id })
+      close()
     }
-    if (a.author) button(a.author.name, () => safeOpen(origin() + '/@' + a.author.handle), { icon: 'out' })
-    if (a.mode) {
-      const followed = a.mode !== 'off'
+    const exportSketch = { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download(a) }
+    if (a.kind === 'imported') {
+      actions.push({ title: L('Remove', '移除'), icon: 'minus', run: remove })
+      if (a.sketch) more.push(exportSketch)
+    } else if (a.mode) {
       const founder = a.id === 'creator_suhan1996'
-      if (!founder && a.mode !== 'adopt')
-        button(L('Adopt', '领养'), () => subscribe(a, 'adopt'), { primary: true, icon: 'plus' })
-      if (!followed)
-        button(L('Subscribe', '订阅'), () => subscribe(a, 'follow'), { primary: founder, icon: 'plus' })
-      if (!founder && a.mode === 'adopt') button(L('Stop adopting', '取消领养'), () => subscribe(a, 'follow'))
-      if (a.galleryFile) button(L('Export .js', '导出 .js'), () => net.download(a), { icon: 'save' })
-      if (d.pet.kind === 'gallery' && a.mode !== 'adopt')
-        button(L('Remove', '移除'), async () => {
-          await set('remove', { target: a.id })
-          close()
-        })
-      if (followed) button('RSS', () => open('journal', { author: a.id }))
-      if (followed) {
-        if (founder) {
-          button('MCP', () => open('connect', { capi: true }))
-        } else {
-          if (a.listed && a.mcp)
-            button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(origin() + '/mcp/' + a.id))
-          button(L('Local ability', '本地能力'), () => ability(a), {
-            detail: local.enabled(a) ? L('On', '开') : L('Off', '关'),
-          })
-        }
-        button(L('Unsubscribe', '取消订阅'), async () => {
+      const followed = a.mode !== 'off'
+      const unsubscribe = {
+        title: L('Unsubscribe', '取消订阅'),
+        icon: 'minus',
+        run: async () => {
           await subscribe(a, 'off')
           close()
+        },
+      }
+      if (!founder) {
+        const adopted = a.mode === 'adopt'
+        actions.push(
+          adopted
+            ? { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => subscribe(a, 'follow') }
+            : { title: L('Adopt', '领养'), icon: 'plus', run: () => subscribe(a, 'adopt') },
+        )
+      }
+      if (followed) {
+        actions.push({ title: 'RSS', icon: 'right', run: () => open('journal', { author: a.id }) })
+        if (founder) {
+          actions.push(unsubscribe)
+          more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
+        } else {
+          more.push({ title: L('Local ability', '本地能力'), run: () => ability(a) })
+          if (a.mcp) more.push({ title: L('Copy MCP link', '复制 MCP 链接'), run: () => clipboard(a.mcp) })
+        }
+      } else {
+        actions.push({
+          title: L('Subscribe', '订阅'),
+          icon: founder ? 'plus' : 'right',
+          run: () => subscribe(a, 'follow'),
         })
       }
+      if (a.galleryFile) more.push(exportSketch)
+      if (d.pet.kind === 'gallery' && a.mode !== 'adopt')
+        more.push({ title: L('Remove preview', '移除预览'), icon: 'minus', run: remove })
+      if (!founder && followed) more.push(unsubscribe)
     }
+    animalDetail(a, actions, more, profileLink(a.author))
     return a.name
   }
   if (page === 'journal') {
