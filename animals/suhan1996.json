@@ -10,6 +10,6 @@
       { "title": "GitHub", "url": "https://github.com/suhan1996" }
     ]
   },
-  "animal": { "name": "Capybara", "species": "capybara", "color": "#e48259" },
+  "animal": { "name": "Capybara", "species": "capybara", "color": "#d9975e" },
   "posts": []
 }

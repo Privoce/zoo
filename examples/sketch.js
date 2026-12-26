@@ -1,6 +1,6 @@
-// ZOO/1 [{"name":"Capybara","color":"#e48259","species":"capybara","level":1}]
+// ZOO/1 [{"name":"Capybara","color":"#d9975e","species":"capybara","level":1}]
 // ZOO / p5.js
-const residents = [{"name":"Capybara","color":"#e48259","species":"capybara","level":1}]
+const residents = [{"name":"Capybara","color":"#d9975e","species":"capybara","level":1}]
 const gazeFor = function gazeFor(pet, dx, dy, size, t) {
   let seed = 0
   for (const ch of pet.species + ':' + pet.name) seed = (seed * 31 + ch.codePointAt(0)) % 65521
@@ -102,7 +102,7 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     const offset = (seed % 1000) / 10
     const squish = 0.85 + ((seed >>> 6) % 30) / 100
     const gap = 50 * (0.3 + ((seed >>> 9) % 14) / 100)
-    const eye = 50 * (0.1 + ((seed >>> 12) % 8) / 100)
+    const pupil = 2 + ((seed >>> 12) % 8) * 0.125
     const breath = sin(t * 1.4 + offset)
     const scale = (D / 100) * (1 + 0.02 * breath + 0.064 * joy)
     const wobble = step * 0.045 * sin(t * 8.6) + joy * 0.038 * sin(t * 12)
@@ -122,8 +122,8 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
         w = drift(2)
       const crown = -37.5 + u
       const base = 41.5 + w
-      const peakL = crown - 3.6 + v - 2 * joy
-      const peakR = crown - 3.6 - v - 2 * joy
+      const peakL = crown - 7.5 + v * 0.55 - 1.5 * joy
+      const peakR = crown - 7.5 - v * 0.55 - 1.5 * joy
       c.save()
       c.scale((1 + layer * 0.1) * squish, 1 + layer * 0.1)
       c.globalAlpha *= layer === 0 ? 1 : 0.16 - layer * 0.04
@@ -131,14 +131,16 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
       c.fill(
         new Path2D(
           `M0 ${crown}
-         Q8 ${crown} 14 ${crown + 1.5}
-         C18 ${crown + 2.5} 18 ${peakR} 22 ${peakR}
-         C29 ${peakR} ${44 + u} -14 ${48 + v} 4
+         Q12 ${crown} 20 ${crown + 3}
+         C22 ${peakR + 4} 24 ${peakR} 29 ${peakR}
+         C36 ${peakR} 39 ${crown + 2} 34 ${crown + 10}
+         C41 -20 ${47 + u} -7 ${48 + v} 4
          C${54 + v} 32 ${33 + w} ${base} 0 ${base}
          C${-31 + u} ${base} ${-56 + w} 32 ${-48 + v} 3
-         C${-43 + w} -16 -29 ${peakL} -22 ${peakL}
-         C-18 ${peakL} -18 ${crown + 2.5} -14 ${crown + 1.5}
-         Q-8 ${crown} 0 ${crown} Z`,
+         C${-47 + w} -7 -41 -20 -34 ${crown + 10}
+         C-39 ${crown + 2} -36 ${peakL} -29 ${peakL}
+         C-24 ${peakL} -22 ${peakL + 4} -20 ${crown + 3}
+         Q-12 ${crown} 0 ${crown} Z`,
         ),
       )
       c.restore()
@@ -152,9 +154,10 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     const espresso = dark ? '#fffbef' : '#321a16'
     both((k) => {
       c.translate(gap + k * lx, -4 + ly)
-      if (joy > 0.43) stroke('M-4 1 Q0 -5.5 4 1', 1.9, espresso)
+      if (joy > 0.43) stroke('M-3.2 0.8 Q0 -2.6 3.2 0.8', 1.65, espresso)
       else if (open <= 0.25) {
         // A shallow crescent with rounded tips and more weight in the middle.
+        c.scale(0.66, 0.66)
         c.fillStyle = espresso
         c.fill(
           new Path2D(
@@ -163,11 +166,10 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
           ),
         )
       } else {
-        disk(0, 0, eye, eye * open, '#fff')
-        disk(k * lx * 0.56, ly * 0.42 * open, eye * 0.48, eye * 0.48 * open, '#1f1716')
+        disk(k * lx * 0.56, ly * 0.42 * open, pupil, pupil * open, '#000')
       }
     })
-    c.translate(lx * 0.54, ly * 0.34)
+    c.translate(lx * 0.54, 14 + ly * 0.34)
     c.fillStyle = espresso
     c.fill(new Path2D('M0 0 C6.3 0 3.2 4.3 0 5 C-3.2 4.3 -6.3 0 0 0Z'))
     const lip = 12.6 - joy * 3.8

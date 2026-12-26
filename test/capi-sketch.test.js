@@ -101,7 +101,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
   }
 }
 
-test('the portable Avo tracks a nearby pointer but ignores a distant one', () => {
+test('Capybara tracks a nearby pointer with two small black dots and ignores a distant one', () => {
   const viewer = sketch()
   const rest = viewer.draw(350)
   assert.deepEqual(rest.labels, [])
@@ -112,11 +112,13 @@ test('the portable Avo tracks a nearby pointer but ignores a distant one', () =>
     const frame = viewer.draw(350)
     assert.deepEqual(frame.colors, rest.colors)
     assert.deepEqual(frame.labels, ['Capybara'])
-    const eyes = frame.ellipses.filter((e) => e.color === '#fff')
-    const dots = frame.ellipses.filter((e) => e.color === '#1f1716')
-    assert.equal(eyes.length, 2)
+    const dots = frame.ellipses
     assert.equal(dots.length, 2)
-    dots.forEach((dot, i) => assert.ok(Math.hypot(dot.x, dot.y) + dot.rx <= eyes[i].rx))
+    for (const dot of dots) {
+      assert.equal(dot.color, '#000')
+      assert.ok(dot.rx > 0 && dot.rx <= 2.5)
+      assert.equal(dot.ry, dot.rx)
+    }
     return dots
   }
   const left = pupils(385)
@@ -132,20 +134,27 @@ test('the portable Avo tracks a nearby pointer but ignores a distant one', () =>
 test('Capybara rests with two closed lids and wakes for a nearby pointer or greeting', () => {
   const viewer = sketch()
   const open = viewer.draw(500)
-  assert.equal(open.ellipses.length, 4)
+  assert.equal(open.ellipses.length, 2)
+  // The muzzle sits well below the eyes, with room for the lip above the chin.
+  for (const ms of [500, 2600, 4200]) {
+    const frame = viewer.draw(ms)
+    const [, muzzleY] = frame.positions.at(-1)
+    assert.ok(muzzleY >= 12 && muzzleY <= 16)
+  }
   for (const t of [1600, 2600, 3600, 12000]) {
     const rest = viewer.draw(t)
     assert.equal(rest.ellipses.length, 0)
     assert.equal(rest.faceFills, open.faceFills + 2)
     assert.equal(rest.strokes, open.strokes)
   }
-  assert.equal(viewer.draw(4200).ellipses.length, 4)
+  assert.equal(viewer.draw(4200).ellipses.length, 2)
   viewer.p.mouseY = 282
   viewer.p.mouseX = 895
   assert.equal(viewer.draw(2600).ellipses.length, 0)
   viewer.p.mouseX = 455
-  assert.equal(viewer.draw(2600).ellipses.length, 4)
+  assert.equal(viewer.draw(2600).ellipses.length, 2)
   const hello = sketch('#greet', () => ({ joy: 1 })).draw(2600)
+  assert.equal(hello.ellipses.length, 0)
   assert.equal(hello.faceFills, open.faceFills)
   assert.equal(hello.strokes, open.strokes + 2)
 })

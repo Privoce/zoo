@@ -6,7 +6,7 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 ## 一个 Avo 的形状
 
-[Privoce Avo 的 blob 模式](https://github.com/Privoce/avo/blob/c4afaaa1a5b3d837bdf5196de5fec36a172dd89d/js/avo.js) 用名字和变体决定比例、眼距和眼睛大小。Zoo 采用同样的种子算法，为 Capybara 选用变体 61。轮廓是一条闭合曲线，上沿只有两个小起伏。三层轮廓各自采样 p5 的噪声，随呼吸产生细小的相位差。眼睛先看向光标，轻抚时弯起，松开后恢复。没有摄像头或麦克风输入。
+[Privoce Avo 的 blob 模式](https://github.com/Privoce/avo/blob/c4afaaa1a5b3d837bdf5196de5fec36a172dd89d/js/avo.js) 用名字和变体决定比例、眼距和眼睛大小。Zoo 采用同样的种子算法，为 Capybara 选用变体 61。轮廓是一条闭合曲线，圆耳朵和脸颊连成一体。三层轮廓各自采样 p5 的噪声，随呼吸产生细小的相位差。两颗小黑眼睛会看向靠近的光标，休息时轻轻合上，问好时向上弯起。没有摄像头或麦克风输入。
 
 [绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。RSS 传递名字、物种和颜色等数据，动画由本地代码逐帧绘制。旧版客户端如需更新绘图代码，可以重新获取[本地包](https://zoo-mcp-library.vercel.app/capi/capi.zip)，保留自己的 `mine.js`、`greeting.js`、`last-session.json` 和 `subscriptions.js`。
 
