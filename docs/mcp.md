@@ -13,6 +13,8 @@ https://zoo-mcp-library.vercel.app/mcp
 3. 在 Codex 内置浏览器里打开命令输出的本机网址。默认使用 `127.0.0.1:4328`，端口被占用时会使用其他端口。关闭进程即可停止。没有 Node.js 时可以直接打开 `index.html` 离线预览。
 4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。画布可在同一来源保存个人形象 `mine.js` 和订阅清单 `subscriptions.js`。两份文件都只写在本地。
 
+更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样才能从旧浏览器找回对 Capybara 的退订记录。若 AI 在编辑期间改过文件，请重新加载画布再保存。
+
 也可按 [Codex MCP 文档](https://developers.openai.com/codex/mcp/)添加长期连接。
 
 ```sh

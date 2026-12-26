@@ -45,6 +45,20 @@ import { edition } from './edition.js'
 const key = 'zoo:local:v1'
 const founder = 'creator_suhan1996'
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'follow' }, imports: [] })
+
+// Older downloads kept opt-outs only in this browser. Carry one forward once,
+// before fetching RSS, only for the same animal and the default subscription.
+// Do not add follows from a different installation that used the same port.
+export function legacyOptOut(state, stored, pet) {
+  return (
+    !state.folderSubscriptions &&
+    !state.subscriptions[founder] &&
+    stored[founder] === 'follow' &&
+    Object.keys(stored).length === 1 &&
+    ['name', 'species', 'color'].every((k) => state.pet[k] === pet?.[k])
+  )
+}
+
 function validShape(pet) {
   return (
     pet &&
@@ -257,8 +271,14 @@ export function client({ change, notify }) {
   async function start() {
     load()
     if (localFiles && window.zooSubscriptions) {
-      // An empty object is an intentional opt-out, even on a different port.
-      state.subscriptions = { ...window.zooSubscriptions }
+      const stored = window.zooSubscriptions
+      if (legacyOptOut(state, stored, window.zooPet)) {
+        await persist('subscriptions.js', {})
+        state.subscriptions = {}
+      } else {
+        state.subscriptions = { ...stored }
+      }
+      state.folderSubscriptions = true
     }
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
       const { name, species, color } = window.zooPet

@@ -4,7 +4,7 @@
 
 ## 首次使用
 
-当用户明确要开始或订阅时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查订阅包。保留用户已有的 mine.js、greeting.js、last-session.json、subscriptions.js 和订阅记录。使用 manifest.json 作为本地记忆。
+当用户明确要开始或订阅时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查订阅包。保留用户已有的 mine.js、greeting.js、last-session.json、hooks.json、subscriptions.js 和订阅记录。使用 manifest.json 作为本地记忆。更新旧包时，若旧目录没有 subscriptions.js，优先用原浏览器和原端口打开升级后的同一只动物，读取此前保存在该浏览器的退订记录。
 
 在 Codex 等支持本地文件和命令的 AI 软件中运行。首次使用，从 manifest.download 下载 ZIP 并安全解压到独立的 Zoo 文件夹。检查 run.mjs 和脚本后，在该文件夹运行 node run.mjs，在 AI 软件的内置浏览器中打开它输出的 127.0.0.1 地址。无需 npm install，不要把服务暴露到外网。以后复用该文件夹。编辑 mine.js 或 greeting.js 后重新加载本地画布。没有 Node.js 时可用离线 index.html 预览。若无法持久化文件，提供可下载的文件并说明限制。
 

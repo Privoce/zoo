@@ -2,7 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { edition } from '../public/edition.js'
 import { localAnimal, starterAnimal, templates } from '../public/starter.js'
-import { readAnimals } from '../public/client.js'
+import { legacyOptOut, readAnimals } from '../public/client.js'
+
+test('upgrading an older browser-only opt-out respects a changed user or existing folder subscriptions', () => {
+  const old = { pet: starterAnimal, subscriptions: {} }
+  const initial = { creator_suhan1996: 'follow' }
+  assert.equal(legacyOptOut(old, initial, starterAnimal), true)
+  assert.equal(legacyOptOut({ ...old, subscriptions: initial }, initial, starterAnimal), false)
+  assert.equal(legacyOptOut({ ...old, folderSubscriptions: true }, initial, starterAnimal), false)
+  assert.equal(legacyOptOut(old, initial, { ...starterAnimal, name: 'Echo' }), false)
+  assert.equal(legacyOptOut(old, {}, starterAnimal), false)
+  assert.equal(legacyOptOut(old, { ...initial, creator_other: 'adopt' }, starterAnimal), false)
+})
 
 test('an offline edition transfers only the animal’s data, never script or private state', async () => {
   const js = edition([{ ...starterAnimal, secret: 'not exported', prompt: 'not exported' }])
