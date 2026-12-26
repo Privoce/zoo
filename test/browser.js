@@ -515,6 +515,41 @@ async function staleAppearance() {
   await home(first, ['Capybara', 'Echo'])
 }
 
+async function exchangeSketch() {
+  const author = await canvas(390, 844)
+  await author.goto(base + '/viewer.html')
+  await click(author, 'Milo')
+  await click(author, 'Appearance')
+  await click(author, 'Name')
+  await author.getByLabel('Name', { exact: true }).fill('青柠')
+  await click(author, 'Save')
+  await click(author, '青柠')
+  const download = author.waitForEvent('download')
+  await click(author, 'Export .js')
+  const sketch = readFileSync(await (await download).path(), 'utf8')
+  const reader = await canvas(390, 844)
+  await reader.goto(base + '/viewer.html')
+  async function receive(source) {
+    await click(reader, 'Milo')
+    await click(reader, 'Library')
+    const picker = reader.waitForEvent('filechooser')
+    await click(reader, 'Import .js')
+    await (await picker).setFiles({ name: 'sketch.js', mimeType: 'text/javascript', buffer: Buffer.from(source) })
+  }
+  for (let i = 0; i < 2; i++) {
+    await receive(sketch + '\nwindow.executedImportedScript = true')
+    await home(reader, ['Capybara', 'Milo', '青柠'])
+    assert.equal(await reader.evaluate(() => window.executedImportedScript), undefined)
+    await reader.reload()
+    await home(reader, ['Capybara', 'Milo', '青柠'])
+  }
+  await click(reader, '青柠')
+  await click(reader, 'Remove')
+  await home(reader)
+  await receive('function setup() {}')
+  await label(reader, 'Choose a sketch.js exported by Zoo.')
+}
+
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
@@ -529,6 +564,7 @@ try {
   await readNewsletter()
   await narrowKeyboard()
   await staleAppearance()
+  await exchangeSketch()
   await pollingAcrossResubscription()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])

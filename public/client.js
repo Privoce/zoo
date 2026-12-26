@@ -1,16 +1,21 @@
 import { species } from './animals.js'
 
+const message = (en, zh) => (globalThis.navigator?.language?.startsWith('zh') ? zh : en)
+
 // A sketch is an envelope. Read just the data header, never execute or upload its JavaScript.
 export async function readAnimals(file) {
-  if (!file || file.size > 128 * 1024) throw new Error('请选择不超过 128 KB 的 Zoo 文件。')
+  if (!file || file.size > 128 * 1024)
+    throw new Error(message('Choose a Zoo file up to 128 KB.', '请选择不超过 128 KB 的 Zoo 文件。'))
   const first = (await file.slice(0, 2048).text()).split(/\r?\n/, 1)[0]
   const prefix = '// ZOO/1 '
-  if (!first.startsWith(prefix)) throw new Error('只接受由 Zoo 导出的 sketch.js。')
+  if (!first.startsWith(prefix))
+    throw new Error(message('Choose a sketch.js exported by Zoo.', '请选择由 Zoo 导出的 sketch.js。'))
+  const invalid = message('Invalid Zoo animal data.', '无法识别 Zoo 造型数据。')
   let pets
   try {
     pets = JSON.parse(first.slice(prefix.length))
   } catch {
-    throw new Error('无法识别 Zoo 造型数据。')
+    throw new Error(invalid)
   }
   function valid(p) {
     return (
@@ -28,7 +33,7 @@ export async function readAnimals(file) {
       p.level <= 9999
     )
   }
-  if (!Array.isArray(pets) || pets.length !== 1 || !pets.every(valid)) throw new Error('无法识别 Zoo 造型数据。')
+  if (!Array.isArray(pets) || pets.length !== 1 || !pets.every(valid)) throw new Error(invalid)
   return pets
 }
 
@@ -259,11 +264,7 @@ export function client({ change, notify }) {
       const { name, species, color } = window.zooPet
       state.pet = { name, species, color }
     } else if (localFiles) {
-      notify(
-        navigator.language.startsWith('zh')
-          ? 'mine.js 形象无效，已保留原形象'
-          : 'Invalid mine.js. Kept your last animal.',
-      )
+      notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
     try {
       const response = await fetch('/creators.json', {
@@ -300,9 +301,7 @@ export function client({ change, notify }) {
     if (!localFiles) return
     const script = localScript(name)
     const revision = script?.dataset.revision
-    const changed = navigator.language.startsWith('zh')
-      ? '文件已更新，请刷新后再试'
-      : 'File changed. Reload before saving.'
+    const changed = message('File changed. Reload before saving.', '文件已更新，请刷新后再试')
     if (!revision) throw Error(changed)
     const result = await fetch('/' + name, {
       method: 'PUT',
@@ -312,8 +311,7 @@ export function client({ change, notify }) {
       body: JSON.stringify(value),
     }).catch(() => null)
     if (result?.status === 412) throw Error(changed)
-    if (!result?.ok)
-      throw Error(navigator.language.startsWith('zh') ? '无法在本地保存 ' + name : 'Could not save ' + name)
+    if (!result?.ok) throw Error(message('Could not save ' + name, '无法在本地保存 ' + name))
     script.dataset.revision = result.headers.get('ETag') || ''
   }
   async function api(path, data) {
@@ -371,7 +369,21 @@ export function client({ change, notify }) {
   }
   async function importFile(file) {
     const [item] = await readAnimals(file)
-    if (state.imports.length >= 6 || isCreatorName(item.name)) throw Error('无法导入这只动物。')
+    // A sketch carries no account or tracking ID. Reopening an identical
+    // appearance should leave a single visitor and consume no extra slots.
+    if (
+      state.imports.some(
+        (a) =>
+          a.name === item.name &&
+          a.species === item.species &&
+          a.color.toLowerCase() === item.color.toLowerCase(),
+      )
+    )
+      return
+    if (isCreatorName(item.name))
+      throw Error(message('This name belongs to the creator.', '这是创作者保留的名字。'))
+    if (state.imports.length >= 6)
+      throw Error(message('Remove an imported animal first.', '请先移除一只已导入的动物。'))
     state.imports.push({ ...item, id: 'local_' + crypto.randomUUID() })
     save()
     render()
