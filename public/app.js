@@ -9,6 +9,7 @@ new window.p5((p) => {
   const textEntry = typing()
   const state = {
     page: '',
+    trail: [],
     drag: null,
     hover: null,
     focus: null,
@@ -92,14 +93,31 @@ new window.p5((p) => {
   function notify(s) {
     toast = { s: String(s), until: performance.now() + 3300 }
   }
-  function open(page = '', data = {}) {
+  function back() {
+    const previous = state.trail.pop()
+    if (!previous) return open()
+    open(previous.page, previous.data, previous)
+  }
+  function open(page = '', data = {}, restore = null) {
+    if (!page) state.trail.length = 0
+    else if (state.page && !restore) {
+      const previous = state.trail.at(-1)
+      // Editing a review and finishing an excerpt return to the same draft/post.
+      if (previous?.page === page && (state.page === 'review' || state.page === 'excerpt')) return back()
+      if (state.page !== page) {
+        const { page, data, scroll, limit, focus } = state
+        state.trail.push({ page, data, scroll, limit, focus })
+      }
+    }
     if (state.page === 'other' && location.hash.startsWith('#creator='))
       history.replaceState(null, '', location.pathname + location.search)
     textEntry.end()
     state.page = page
     state.data = data
-    state.scroll = state.limit = 0
-    state.hover = state.focus = null
+    state.scroll = restore?.scroll ?? 0
+    state.limit = restore?.limit ?? 0
+    state.hover = null
+    state.focus = restore?.focus ?? null
     state.error = ''
     toast = null
     if (page === 'journal' || page === 'library') use(() => net.refresh())
@@ -296,7 +314,7 @@ new window.p5((p) => {
       const list = ui.regions
       const selected = list.findIndex((item) => item.key === state.focus)
       if (e.key === 'Escape') {
-        open()
+        back()
       } else if (e.key === 'Tab') {
         e.preventDefault()
         const direction = e.shiftKey ? -1 : 1
@@ -329,6 +347,7 @@ new window.p5((p) => {
       net,
       textEntry,
       open,
+      back,
       select,
       notify,
       chooseFile,

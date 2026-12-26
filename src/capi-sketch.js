@@ -5,6 +5,7 @@ import { isCreatorName } from '../public/author.js'
 // renderer as an argument so a bundler can rename either function.
 function install(p, animal, paint, kinds, reserved) {
   Object.freeze(animal)
+  const subscribed = !p.zooSubscriptions || p.zooSubscriptions.creator_suhan1996 === 'follow'
   const other = p.zooPet
   const mine =
     typeof other?.name === 'string' &&
@@ -17,7 +18,7 @@ function install(p, animal, paint, kinds, reserved) {
       : null
   let greetedAt = -Infinity
   p.greetCapi = () => {
-    greetedAt = p.performance.now()
+    if (subscribed) greetedAt = p.performance.now()
   }
   function checkHash() {
     if (p.location.hash === '#greet') p.greetCapi()
@@ -27,7 +28,7 @@ function install(p, animal, paint, kinds, reserved) {
     p.pixelDensity(Math.min(p.devicePixelRatio || 1, 2))
     p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute(
       'aria-label',
-      mine ? mine.name + ' / ' + animal.name : animal.name,
+      [mine?.name, subscribed && animal.name].filter(Boolean).join(' / ') || 'Zoo',
     )
     p.frameRate(48)
     checkHash()
@@ -68,14 +69,26 @@ function install(p, animal, paint, kinds, reserved) {
     const t = now / 1000
     const { lift = 0, tilt = 0, joy = 0, gazeX, gazeY } = pose((now - greetedAt) / 1000)
     const vertical = p.height > p.width * 1.18
-    const size = mine
-      ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
-      : Math.min(p.width * 0.44, p.height * 0.32, 350)
+    const size =
+      mine && subscribed
+        ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
+        : Math.min(p.width * 0.44, p.height * 0.32, 350)
     const x = p.width * (!mine ? 0.5 : vertical ? 0.64 : 0.665) + size * 0.036 * Math.sin(t * 0.62)
     const y = p.height * (!mine ? 0.47 : vertical ? 0.67 : 0.52) + size * 0.022 * Math.cos(t * 0.92)
     const c = p.drawingContext
     c.fillStyle = '#f6f5ef'
     c.fillRect(0, 0, p.width, p.height)
+    c.font = '500 13px Menlo, Consolas, monospace'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    if (!subscribed) {
+      if (mine) {
+        paint(p, mine, p.width * 0.5, p.height * 0.47, size, t)
+        c.fillStyle = '#171715'
+        c.fillText(mine.name, p.width * 0.5, p.height * 0.47 + size * 0.61 + 14)
+      }
+      return
+    }
     c.save()
     c.translate(x, y - lift * size)
     c.rotate(tilt)
@@ -85,9 +98,6 @@ function install(p, animal, paint, kinds, reserved) {
     paint(p, animal, 0, 0, size, t, gx, gy, joy)
     c.restore()
     c.fillStyle = '#171715'
-    c.font = '500 13px Menlo, Consolas, monospace'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
     c.fillText(animal.name, x, y + size * 0.61 + 14)
     if (mine) {
       const px = p.width * (vertical ? 0.375 : 0.33) + size * 0.055 * Math.sin(t * 0.52)
@@ -120,6 +130,7 @@ export function capiPage() {
   </style>
   <script defer src="./p5.min.js"></script>
   <script defer src="./mine.js"></script>
+  <script defer src="./subscriptions.js"></script>
   <script defer src="./greeting.js"></script>
   <script defer src="./capi.js"></script>
 </head>

@@ -1,5 +1,5 @@
 import { portrait } from './animals.js'
-import { isCreatorName, publicEmail } from './author.js'
+import { isCreatorName, publicEmail, publicLink } from './author.js'
 import { readFeed } from './client.js'
 import { preview as summarize, previewText } from './preview.js'
 
@@ -21,7 +21,7 @@ async function reviewedPosts(id, L) {
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     })
-    if (!response.ok) throw Error()
+    if (!response.ok || response.headers.get('X-Zoo-Feed') === 'stale') throw Error()
     const xml = await response.text()
     const { posts, ability } = readFeed(xml, id)
     if (posts.length !== (xml.match(/<item(?:\s|>)/g) || []).length) throw Error()
@@ -46,20 +46,8 @@ async function reviewedPosts(id, L) {
 
 function newPost(form, posts, L) {
   const url = form.url?.trim() || ''
-  const parsed = URL.parse(url)
-  if (
-    !/^https?:\/\/[^/]/i.test(url) ||
-    !parsed ||
-    parsed.username ||
-    parsed.password ||
-    /[\s\p{Cc}\p{Cf}\\]/u.test(url) ||
-    parsed.href.length > 2048 ||
-    !parsed.hostname.includes('.') ||
-    /(^|\.)(localhost|local|internal|lan|home|localdomain)\.?$|^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\./i.test(
-      parsed.hostname,
-    )
-  )
-    throw Error(L('Enter a public HTTP or HTTPS link.', '请填写公开的 HTTP 或 HTTPS 链接。'))
+  const parsed = publicLink(url)
+  if (!parsed) throw Error(L('Use a public link without credentials.', '请使用不含凭据的公开链接。'))
   const id = Math.max(0, ...posts.map((p) => p.id)) + 1
   if (posts.length >= 60 || !Number.isSafeInteger(id))
     throw Error(L('Edit the full feed on GitHub.', '请在 GitHub 整理已有分享。'))
@@ -81,7 +69,7 @@ function newPost(form, posts, L) {
 }
 
 function card(post, language, remote = false) {
-  const key = JSON.stringify([post.id, post.url, language])
+  const key = JSON.stringify([post.id, post.url, post.title, post.category, language])
   let data = cache.get(key)
   if (!data) {
     data = { title: post.title, domain: post.domain, summary: '', kind: post.category, source: 'link' }
@@ -151,8 +139,10 @@ export function socialPages({
     label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
     gap(44)
     if (data.image) {
-      const height = Math.min(185, l * 0.48)
-      c.drawImage(data.image, x, getY(), l, height)
+      const scale = Math.min(l / data.image.width, Math.min(340, h * 0.42) / data.image.height, 1)
+      const width = data.image.width * scale
+      const height = data.image.height * scale
+      c.drawImage(data.image, x + (l - width) / 2, getY(), width, height)
       gap(height + 15)
     }
     block(data.title, { color: ink, size: detail ? 21 : 18 })
@@ -241,6 +231,19 @@ export function socialPages({
       gap(17)
     }
     const posts = d.author ? library.posts.filter((p) => p.author.id === d.author) : library.posts
+    const feeds = library.animals.filter((a) => a.mode && a.mode !== 'off' && (!d.author || a.id === d.author))
+    if (feeds.some((a) => a.feedState === 'stale')) {
+      block(
+        posts.length
+          ? L('RSS update failed. Showing saved links.', 'RSS 更新失败，正在显示已保存的链接。')
+          : L('Could not refresh RSS.', '暂时无法更新 RSS。'),
+      )
+    } else if (!posts.length) {
+      if (feeds.some((a) => a.feedState === 'pending')) block(L('Loading…', '正在读取…'))
+      else if (!feeds.length) block(L('No subscriptions yet.', '还没有订阅。'))
+      else if (source) block(L('No links from ' + source.name + ' yet.', source.name + ' 还没有分享链接。'))
+      else block(L('No shared links yet.', '还没有分享的链接。'))
+    }
     const limit = d.limit || 10
     for (const post of posts.slice(0, limit)) story(post)
     if (posts.length > limit) button(L('More', '更多'), () => (d.limit = limit + 10))
@@ -275,7 +278,15 @@ export function socialPages({
       gap()
       block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
       button(L('Load preview', '加载预览'), () => (d.load = post.id), { icon: 'out' })
-    } else if (data.loading) caption('…')
+    } else if (data.loading) caption(L('Loading…', '正在读取…'))
+    else if (data.source === 'link') {
+      gap()
+      block(L('Preview unavailable.', '暂时无法加载预览。'))
+      button(L('Retry preview', '重试预览'), () => {
+        data.loaded = false
+        d.load = post.id
+      })
+    }
     if (!data.loading && data.source !== 'page' && data.source !== 'ai')
       button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id }))
     return 'RSS'
@@ -343,23 +354,26 @@ export function socialPages({
     const sharing = page === 'publish'
     const profile = (handle) =>
       library.animals.find((a) => a.author?.handle.toLowerCase() === handle.toLowerCase())
+    const handle = (d.handle || '').trim()
+    const existing = profile(handle)
+    const founder = existing?.id === 'creator_suhan1996'
+    const editProfile = !sharing || (!existing && d.addProfile)
     input(
       'handle',
       L('GitHub username', 'GitHub 用户名'),
       d.handle || '',
       (value) => {
+        const previous = (d.handle || '').trim()
         d.handle = value
-        if (sharing) return
-        const existing = profile(value.trim())?.author
-        if (existing && d.prefilled !== existing.handle) {
-          d.prefilled = existing.handle
-          d.name = existing.name
-          d.bio = existing.bio
-          d.email = existing.email
-          d.links = (existing.links || []).map((link) => ({ ...link }))
-        } else if (!existing && d.prefilled) {
-          d.prefilled = d.name = d.bio = d.email = d.links = undefined
-        }
+        if (previous === value.trim()) return
+        // Consent and profile data belong to the selected account only.
+        d.sharedAbility = undefined
+        d.addProfile = false
+        const author = !sharing ? profile(value.trim())?.author : undefined
+        d.name = author?.name
+        d.bio = author?.bio
+        d.email = author?.email
+        d.links = author?.links?.map((link) => ({ ...link }))
       },
       { max: 39 },
     )
@@ -368,7 +382,10 @@ export function socialPages({
       input('title', L('Title', '标题'), d.title || '', (v) => (d.title = v), {
         placeholder: L('Optional', '选填'),
       })
-    } else {
+      if (handle && !existing && !d.addProfile)
+        button(L('Add public profile', '填写公开名片'), () => (d.addProfile = true), { icon: 'plus' })
+    }
+    if (editProfile) {
       d.links ??= [{ title: 'GitHub', url: '' }]
       input('display', L('Display name', '显示名'), d.name || '', (v) => (d.name = v), {
         max: 36,
@@ -392,10 +409,17 @@ export function socialPages({
       if (d.links.length < 5)
         button(L('Add link', '添加链接'), () => d.links.push({ title: '', url: '' }), { icon: 'plus' })
     }
+    if (!sharing && handle && !founder && me.ability)
+      button(
+        L('Include local ability', '公开本地能力'),
+        () => {
+          const { trigger, prompt, line } = me.ability
+          d.sharedAbility = d.sharedAbility ? undefined : { trigger, prompt, line }
+        },
+        { detail: d.sharedAbility ? L('Yes', '是') : L('No', '否') },
+      )
     const review = async () => {
       if (d.busy) return
-      const handle = (d.handle || '').trim()
-      const existing = profile(handle)
       if (
         !/^[a-z\d]+(?:-[a-z\d]+)*$/i.test(handle) ||
         handle.length > 39 ||
@@ -403,7 +427,6 @@ export function socialPages({
         (reserved(handle) && existing?.id !== 'creator_suhan1996')
       )
         throw Error(L('Check your GitHub username.', '请检查 GitHub 用户名。'))
-      const founder = existing?.id === 'creator_suhan1996'
       const animal = shape(existing && (sharing || founder) ? existing : me.pet)
       if (!founder && reserved(animal.name))
         throw Error(L('Choose your own animal name.', '请使用自己的动物名。'))
@@ -411,26 +434,20 @@ export function socialPages({
       if (existing && (!Array.isArray(author.links) || typeof author.bio !== 'string'))
         throw Error(L('Profile unavailable.', '暂时无法读取名片。'))
       if (!sharing || !existing) {
-        const links = (sharing ? [{ title: 'GitHub', url: '' }] : d.links)
+        const links = (editProfile ? d.links : [{ title: 'GitHub', url: '' }])
           .filter((a) => a.url.trim() || a.title.trim())
           .map((a, i) => ({
             title: a.title.trim(),
             url: a.url.trim() || (i === 0 ? 'https://github.com/' + handle : ''),
           }))
         for (const a of links) {
-          const parsed = URL.parse(a.url)
-          if (
-            !a.title ||
-            parsed?.protocol !== 'https:' ||
-            parsed.username ||
-            parsed.password ||
-            /[\s\\]/.test(a.url)
-          )
-            throw Error(L('Use labelled HTTPS links.', '请给每个 HTTPS 链接填写名称。'))
+          if (!a.title || publicLink(a.url)?.protocol !== 'https:')
+            throw Error(L('Use a public HTTPS link with a label.', '请填写公开的 HTTPS 链接和名称。'))
         }
-        author = { handle, name: d.name?.trim() || handle, bio: d.bio?.trim() || '', links }
+        const fields = editProfile ? d : {}
+        author = { handle, name: fields.name?.trim() || handle, bio: fields.bio?.trim() || '', links }
         if (!founder && reserved(author.name)) throw Error(L('Use your own name.', '请使用自己的署名。'))
-        const email = d.email?.trim()
+        const email = fields.email?.trim()
         if (email) {
           if (!publicEmail.test(email)) throw Error(L('Check your public email address.', '请检查公开邮箱地址。'))
           author.email = email
@@ -439,8 +456,12 @@ export function socialPages({
       d.busy = true
       try {
         const history = existing ? await reviewedPosts(existing.id, L) : { posts: [] }
+        if (s.data !== d || d.handle?.trim() !== handle) return
         const posts = history.posts
-        const skill = !sharing && !founder ? me.ability || history.ability : history.ability
+        // Preserve the reviewed public ability unless its owner explicitly replaces it.
+        const skill = founder ? undefined : (!sharing && d.sharedAbility) || history.ability
+        if (skill && (!skill.prompt.trim() || !skill.line.trim()))
+          throw Error(L('Complete the ability prompt and default line.', '请填好能力提示词和默认台词。'))
         const added = sharing ? newPost(d, posts, L) : null
         if (added) posts.unshift(added)
         const record = {
@@ -449,9 +470,18 @@ export function socialPages({
           ...(posts.length ? { posts } : {}),
           ...(skill ? { ability: skill } : {}),
         }
-        if (/zoo_(web|mcp|hook)_\S+/.test(JSON.stringify(record)))
-          throw Error(L('Remove private keys.', '请移除密钥。'))
-        if (s.data === d) open('review', { form: d, record, added, existing: !!existing })
+        const json = JSON.stringify(record, null, 2) + '\n'
+        if (/zoo_(web|mcp|hook)_\S+/.test(json)) throw Error(L('Remove private keys.', '请移除密钥。'))
+        const filename = handle + '.json'
+        let path = repo + '/edit/main/animals/' + filename
+        let paste = !!existing
+        if (!existing) {
+          const create = repo + '/new/main/animals?'
+          const draft = create + new URLSearchParams({ filename, value: json })
+          paste = draft.length > 2048
+          path = paste ? create + 'filename=' + filename : draft
+        }
+        open('review', { form: d, record, added, existing: !!existing, path, paste, json })
       } finally {
         d.busy = false
       }
@@ -460,14 +490,27 @@ export function socialPages({
     return sharing ? L('Share link', '分享链接') : L('Publish to GitHub', '投稿到 GitHub')
   }
   if (page === 'review') {
-    const { author, animal } = d.record
+    const { author, animal, ability: skill } = d.record
     preview([animal], 135)
     caption('@' + author.handle + '   /   ' + author.name)
-    if (d.record.ability) block(d.record.ability.prompt)
+    if (skill) {
+      const triggers = {
+        arrival: L('Open Zoo', '打开 Zoo'),
+        idle: L('After 1 h', '间隔一小时'),
+        post: L('New post', '新动态'),
+      }
+      caption(L('Trigger', '触发条件'))
+      block(triggers[skill.trigger], { color: ink })
+      caption(L('Prompt', '提示词'))
+      block(skill.prompt, { color: ink })
+      caption(L('Default line', '默认台词'))
+      block(skill.line, { color: ink })
+    }
     if (d.added) {
       block(d.added.title, { color: ink })
       block(d.added.url)
-    } else {
+    }
+    if (!d.added || !d.existing) {
       if (author.bio) block(author.bio, { color: ink })
       if (author.email) block(author.email, { color: ink })
       for (const link of author.links)
@@ -477,18 +520,13 @@ export function socialPages({
         })
     }
     gap()
-    const file = author.handle + '.json'
-    const json = JSON.stringify(d.record, null, 2) + '\n'
-    const path = d.existing
-      ? repo + '/edit/main/animals/' + file
-      : repo + '/new/main/animals?' + new URLSearchParams({ filename: file, value: json })
-    if (d.existing) {
+    if (d.paste) {
       block(
         L('Paste the JSON on GitHub and review the public changes.', '将 JSON 粘贴到 GitHub，核对将公开的改动。'),
       )
-      button(L('Copy JSON', '复制 JSON'), () => clipboard(json))
+      button(L('Copy JSON', '复制 JSON'), () => clipboard(d.json))
     } else block(L('This draft will be public on GitHub.', '提交后内容将在 GitHub 公开。'))
-    button(L('Open GitHub draft', '在 GitHub 打开草稿'), () => safeOpen(path), { primary: true, icon: 'out' })
+    button(L('Open GitHub draft', '在 GitHub 打开草稿'), () => safeOpen(d.path), { primary: true, icon: 'out' })
     button(L('Edit', '编辑'), () => open(d.added ? 'publish' : 'submit', d.form))
     return animal.name
   }

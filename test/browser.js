@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { validateCreator } from '../src/creators.js'
 import { createZoo } from '../src/server.js'
+import { creatorFeed, rss } from '../src/library.js'
 import { species } from '../public/animals.js'
 
 mkdirSync('test-results', { recursive: true })
@@ -293,6 +294,75 @@ async function creatorPage() {
   assert.equal(new URL(page.url()).hash, '#creator=' + founder.author.handle)
 }
 
+async function emptyFeeds() {
+  const page = await canvas(390, 844)
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  await click(page, 'Capybara')
+  await click(page, 'RSS')
+  await label(page, 'No links from Capybara yet.')
+  await photo(page, 'empty-rss')
+  await page.keyboard.press('Escape')
+  await label(page, 'Unsubscribe')
+  await page.keyboard.press('Escape')
+  await home(page)
+  await click(page, 'Milo')
+  await click(page, 'RSS')
+  await label(page, 'No shared links yet.')
+  await page.route('**/feed/creator_suhan1996.xml', (route) => route.fulfill({ status: 503, body: '' }))
+  await page.reload()
+  await home(page)
+  await click(page, 'Capybara')
+  await click(page, 'RSS')
+  await label(page, 'Could not refresh RSS.')
+}
+
+async function readNewsletter() {
+  const page = await canvas(360, 720)
+  const posts = Array.from({ length: 12 }, (_, index) => ({
+    id: index + 1,
+    title: 'Studio ' + (index + 1),
+    url: 'https://example.org/reading-' + (index + 1),
+    category: 'news',
+    publishedAt: new Date(Date.UTC(2026, 0, 1, index)).toISOString(),
+  }))
+  const feed = creatorFeed({ ...founder.animal, id: 'creator_suhan1996', author: founder.author, posts }, base)
+  await page.route('**/feed/creator_suhan1996.xml', (r) =>
+    r.fulfill({ body: rss(feed), contentType: 'application/rss+xml' }),
+  )
+  let attempts = 0
+  await page.route('https://example.org/reading-1', (r) => {
+    if (++attempts === 1) return r.abort()
+    return r.fulfill({
+      contentType: 'text/html',
+      headers: { 'access-control-allow-origin': base },
+      body: '<title>Local preview</title><p>This text is a local fixture for the preview.</p>',
+    })
+  })
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  await click(page, 'Milo')
+  await click(page, 'RSS')
+  await label(page, 'Studio 12')
+  await page.mouse.move(160, 360)
+  await page.mouse.wheel(0, 1700)
+  await click(page, 'More')
+  await page.mouse.wheel(0, 700)
+  const row = await label(page, 'Studio 1')
+  await click(page, 'Studio 1')
+  await label(page, 'Load preview')
+  assert.equal(attempts, 0)
+  await click(page, 'Load preview')
+  await label(page, 'Preview unavailable.')
+  await click(page, 'Retry preview')
+  await label(page, 'Local preview')
+  assert.equal(attempts, 2)
+  await page.keyboard.press('Escape')
+  await label(page, 'Studio 2')
+  const restored = await label(page, 'Local preview')
+  assert.ok(Math.abs(restored.y - row.y) < 4, 'Expected reading position ' + row.y + ', got ' + restored.y)
+}
+
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
@@ -303,6 +373,8 @@ try {
   await landing(1440, 900, 'homepage')
   await landing(390, 844, 'homepage-mobile')
   await creatorPage()
+  await emptyFeeds()
+  await readNewsletter()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])
   assert.ok(reads.has('/creators.json'))

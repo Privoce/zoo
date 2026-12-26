@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { species } from '../public/animals.js'
-import { publicEmail, isCreatorName } from '../public/author.js'
+import { publicEmail, isCreatorName, publicLink } from '../public/author.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
 const handle = z
@@ -20,12 +20,7 @@ const title = singleLine.min(1).max(36)
 const url = z
   .string()
   .max(2048)
-  .refine((value) => {
-    if (!/^https:\/\/[^/]/i.test(value) || /[\s\p{Cc}\p{Bidi_Control}\\]/u.test(value)) return false
-    const parsed = URL.parse(value)
-    return parsed?.protocol === 'https:' && !parsed.username && !parsed.password
-  })
-
+  .refine((value) => publicLink(value)?.protocol === 'https:')
 // Keep validation offline. A reviewer still checks that the destination is public.
 const privateHosts = new BlockList()
 for (const [ip, prefix] of [
@@ -48,9 +43,8 @@ const postURL = z
   .string()
   .max(2048)
   .refine((value) => {
-    if (!/^https?:\/\/[^/]/i.test(value) || /[\s\p{Cc}\p{Cf}\\]/u.test(value)) return false
-    const parsed = URL.parse(value)
-    if (!parsed || parsed.username || parsed.password || parsed.href.length > 2048) return false
+    const parsed = publicLink(value)
+    if (!parsed) return false
     const host = parsed.hostname.replace(/^\[|\]$|\.$/g, '')
     const version = isIP(host)
     if (version) return !privateHosts.check(host, version === 6 ? 'ipv6' : 'ipv4')

@@ -39,6 +39,14 @@ function main() {
   if (usage !== undefined) return
   const input = JSON.parse(readFileSync(0, 'utf8'))
   if (input.hook_event_name !== 'SessionStart' || input.source !== 'startup') return
+  // Read the data assignment as JSON. Never evaluate scripts in a session hook.
+  const prefix = 'window.zooSubscriptions = '
+  const subscriptions = readFileSync(file('subscriptions.js'), 'utf8')
+  if (
+    !subscriptions.startsWith(prefix) ||
+    JSON.parse(subscriptions.slice(prefix.length)).creator_suhan1996 !== 'follow'
+  )
+    return
   if (!record(Date.now(), false)) return
   const behavior = JSON.stringify(fileURLToPath(file('greeting.js')))
   const page = file('index.html#greet').href

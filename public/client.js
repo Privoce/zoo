@@ -107,6 +107,7 @@ export function client({ change }) {
     timer,
     nextPull = 0
   const feeds = new Map()
+  const failed = new Set()
   const save = () => localStorage.setItem(key, JSON.stringify(state))
   const load = () => {
     try {
@@ -133,6 +134,7 @@ export function client({ change }) {
         id,
         author,
         mode,
+        feedState: failed.has(id) ? 'stale' : cached ? 'ready' : 'pending',
         listed: true,
         feed: origin + '/feed/' + id + '.xml',
         mcp: origin + '/mcp/' + (id === founder ? 'capi' : id),
@@ -190,7 +192,7 @@ export function client({ change }) {
     nextPull = Date.now() + 300000
     const registry = updateDirectory().catch(() => {})
     const subscribed = cards.filter((c) => c.mode !== 'off')
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       subscribed.map(async ({ id }) => {
         const res = await fetch('/feed/' + id + '.xml', {
           cache: 'no-cache',
@@ -198,15 +200,27 @@ export function client({ change }) {
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
         })
-        if (!res.ok) return
+        if (!res.ok) throw Error('RSS unavailable')
         const data = readFeed(await res.text(), id)
         if (!state.subscriptions[id]) return
+        if (res.headers.get('X-Zoo-Feed') === 'stale') {
+          // A restarted offline runner only has the installation snapshot.
+          // Never replace a reader's newer, cached posts with that snapshot.
+          if (!feeds.has(id)) feeds.set(id, data)
+          failed.add(id)
+          return
+        }
+        failed.delete(id)
         feeds.set(id, data)
         try {
           localStorage.setItem('zoo:rss:' + id, JSON.stringify(data))
         } catch {}
       }),
     )
+    results.forEach((result, i) => {
+      const id = subscribed[i].id
+      if (result.status === 'rejected' && state.subscriptions[id]) failed.add(id)
+    })
     await registry
     render()
   }
@@ -216,6 +230,10 @@ export function client({ change }) {
   }
   async function start() {
     load()
+    if (localFiles && window.zooSubscriptions) {
+      // An empty object is an intentional opt-out, even on a different port.
+      state.subscriptions = { ...window.zooSubscriptions }
+    }
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
       const { name, species, color } = window.zooPet
       state.pet = { name, species, color }
@@ -253,10 +271,22 @@ export function client({ change }) {
     timer = setInterval(pull, 300000)
     return refresh()
   }
+  async function persist(name, value) {
+    if (!localFiles) return
+    const result = await fetch('/' + name, {
+      method: 'PUT',
+      credentials: 'omit',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-Zoo-Local': '1' },
+      body: JSON.stringify(value),
+    }).catch(() => null)
+    if (!result?.ok)
+      throw Error(navigator.language.startsWith('zh') ? '无法在本地保存 ' + name : 'Could not save ' + name)
+  }
   async function api(path, data) {
     if (path.startsWith('ability') && !data) {
       const id = new URLSearchParams(path.split('?')[1]).get('target')
-      if (!id) return state.ability || template(state.pet)
+      if (!id) return state.ability || template(state.pet, navigator.language.startsWith('zh') ? 'zh' : 'en')
       const item = cards.find((c) => c.id === id && c.mode !== 'off')
       if (!item) throw Error('请先订阅。')
       return { ...(feeds.get(id)?.ability || template(item)), revision: item.revision }
@@ -269,16 +299,7 @@ export function client({ change }) {
         Object.keys(data).some((k) => !['name', 'species', 'color'].includes(k))
       )
         throw Error('请检查动物形象。')
-      if (localFiles) {
-        const result = await fetch('/mine.js', {
-          method: 'PUT',
-          credentials: 'omit',
-          redirect: 'error',
-          headers: { 'Content-Type': 'application/json', 'X-Zoo-Local': '1' },
-          body: JSON.stringify(pet),
-        })
-        if (!result.ok) throw Error('无法保存本地 mine.js 文件。')
-      }
+      await persist('mine.js', pet)
       state.pet = pet
     } else if (path === 'subscribe') {
       const { target, mode } = data
@@ -288,12 +309,16 @@ export function client({ change }) {
         (target === founder && mode === 'adopt')
       )
         throw Error('无法订阅。')
+      const next = { ...state.subscriptions }
+      if (mode === 'off') delete next[target]
+      else next[target] = mode
+      await persist('subscriptions.js', next)
+      state.subscriptions = next
       if (mode === 'off') {
-        delete state.subscriptions[target]
         feeds.delete(target)
+        failed.delete(target)
         localStorage.removeItem('zoo:rss:' + target)
       } else {
-        state.subscriptions[target] = mode
         nextPull = 0
       }
     } else if (path === 'ability') {

@@ -11,7 +11,7 @@ https://zoo-mcp-library.vercel.app/mcp
 1. AI 读取 [Zoo Prompt](../public/zoo-prompt.md)，把清单中的 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 下载到独立目录。已有副本时保留个人文件和状态。
 2. 检查文件后，在解压目录中运行 `node run.mjs`。使用 Node.js 24。无需安装 npm 依赖。
 3. 在 Codex 内置浏览器里打开命令输出的本机网址。默认使用 `127.0.0.1:4328`，端口被占用时会使用其他端口。关闭进程即可停止。没有 Node.js 时可以直接打开 `index.html` 离线预览。
-4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。运行器仅接受该画布在同一来源发出的个人形象保存请求，只写入本机 `mine.js`。不会把修改传到 Zoo Library。
+4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。画布可在同一来源保存个人形象 `mine.js` 和订阅清单 `subscriptions.js`。两份文件都只写在本地。
 
 也可按 [Codex MCP 文档](https://developers.openai.com/codex/mcp/)添加长期连接。
 
@@ -26,7 +26,7 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的订阅信息。客户端还可以单独读取资源。
 - `/mcp/creator_<用户名>` 返回对应名片、p5 草图和 RSS。只有已合并的动物可见。
-- 本地浏览器约每五分钟按需拉取目录和订阅的 RSS。订阅记录和已缓存内容以浏览器资料及本机端口区分。链接预览由用户在本地发起。
+- 本地浏览器约每五分钟按需拉取目录和订阅的 RSS。订阅清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
 - 对话修改、问候和生成 GitHub PR 文件都由用户自己的 AI 完成。提交 PR 时才使用 GitHub 授权。没有发布到 Zoo 服务器的接口。
 
 ## 可选的本地问候
@@ -35,4 +35,4 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 在 Codex 中启用需用户审阅和信任 [SessionStart 钩子](https://developers.openai.com/codex/hooks/)。先检查 `session.mjs`，在解压目录运行 `node session.mjs --init`，再将 `hooks.json` 的示例路径换成该脚本绝对路径，合并到所需范围的配置。保留已有钩子。用户配置默认位于 `~/.codex/hooks.json`。可在 Codex 中停用该条目。
 
-只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capybara 的名字、颜色和物种不变。
+取消订阅后，离线预览和新对话问候都不再显示 Capybara。只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capybara 的名字、颜色和物种不变。

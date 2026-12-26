@@ -4,11 +4,11 @@
 
 ## 首次使用
 
-当用户明确要开始或订阅时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查订阅包。保留用户已有的 mine.js、greeting.js、last-session.json 和订阅记录。使用 manifest.json 作为本地记忆。
+当用户明确要开始或订阅时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查订阅包。保留用户已有的 mine.js、greeting.js、last-session.json、subscriptions.js 和订阅记录。使用 manifest.json 作为本地记忆。
 
 在 Codex 等支持本地文件和命令的 AI 软件中运行。首次使用，从 manifest.download 下载 ZIP 并安全解压到独立的 Zoo 文件夹。检查 run.mjs 和脚本后，在该文件夹运行 node run.mjs，在 AI 软件的内置浏览器中打开它输出的 127.0.0.1 地址。无需 npm install，不要把服务暴露到外网。以后复用该文件夹。编辑 mine.js 或 greeting.js 后重新加载本地画布。没有 Node.js 时可用离线 index.html 预览。若无法持久化文件，提供可下载的文件并说明限制。
 
-用户有一只自己的动物，默认是蓝猫 Milo。唯一的默认订阅是 Han Su 的 Avo Capybara。订阅不转移所有权。禁止给 Capybara 或其他作者的动物改名、换装、覆盖造型或代发链接。取消订阅后不要自动重新添加。
+用户有一只自己的动物，默认是蓝猫 Milo。唯一的默认订阅是 Han Su 的 Avo Capybara。订阅不转移所有权。禁止给 Capybara 或其他作者的动物改名、换装、覆盖造型或代发链接。取消订阅后不要自动重新添加。subscriptions.js 中的空对象表示用户已取消全部订阅。
 
 ## 形象
 
@@ -18,7 +18,7 @@
 
 当用户一小时没有新对话，出现新对话时，向他问好！
 
-在用户允许后，客户端仅在本地记录上次新对话的时间。首次记录、恢复旧会话和间隔未满 3600 秒时不触发。满足条件后，用户自己的 AI 只修改本地 greeting.js 里的 p5 动作 window.capiGreeting(p, seconds)，让 Capybara 点头或轻跳，刷新本地画布并在其网址末尾加 #greet 展示一次，离线时可打开 index.html#greet。三秒后恢复原姿势。保持 Capybara 的姓名和外观不变。不要读取聊天历史。
+当且仅当用户仍然订阅 Capybara 并且允许启用问候时，客户端在本地记录上次新对话的时间。首次记录、恢复旧会话和间隔未满 3600 秒时不触发。满足条件后，用户自己的 AI 只修改本地 greeting.js 里的 p5 动作 window.capiGreeting(p, seconds)，让 Capybara 点头或轻跳，刷新本地画布并在其网址末尾加 #greet 展示一次，离线时可打开 index.html#greet。三秒后恢复原姿势。保持 Capybara 的姓名和外观不变。不要读取聊天历史。
 
 只有用户明确选择启用时，才能配置新对话事件。Codex 可审阅 session.mjs，运行 node session.mjs --init，将 hooks.json 示例中的占位路径改为脚本绝对路径，保留现有配置并由用户审阅和信任钩子。宿主不支持时不要声称问候会自动出现。
 

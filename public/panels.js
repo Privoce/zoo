@@ -16,6 +16,7 @@ export function panels({
   net,
   textEntry,
   open,
+  back,
   select,
   notify,
   chooseFile,
@@ -243,6 +244,8 @@ export function panels({
         const name = d.name.trim()
         if (!name) throw Error(L('Enter a name.', '请填写名字。'))
         if (isCreatorName(name)) throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
+        if (!/^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(name))
+          throw Error(L('Use letters, numbers, spaces or _ · -', '请用文字、数字、空格或 _ · -'))
         d.busy = true
         try {
           // Renaming alone must preserve custom colors supplied by the owner's AI.
@@ -261,7 +264,12 @@ export function panels({
       const keys = Object.keys(species)
       const grid = row * Math.ceil(keys.length / columns)
       preview([draft], clamp(h - top - grid - 226, 124, 264))
-      label(titleFor(draft), r, y + 10, 12, { align: 'right', mono: true, color: muted })
+      label(s.error || titleFor(draft), r, y + 10, 12, {
+        align: 'right',
+        mono: !s.error,
+        color: s.error ? spot : muted,
+        max: l - 52,
+      })
       input('name', L('Name', '名字'), d.name, (name) => (d.name = name), { max: 12, submit: save })
       keys.forEach((key, i) => {
         const px = x + (i % columns) * cell
@@ -343,7 +351,15 @@ export function panels({
         thumb = (rail * rail) / (rail + s.limit)
       box(w - 6, top + ((rail - thumb) * s.scroll) / s.limit, 2, thumb, muted)
     }
-    label(title, x, headerY, slim ? 26 : 30, { weight: 550, max: l - (page === 'menu' ? 105 : 48) })
+    const inset = s.trail.length ? 39 : 0
+    if (inset) {
+      const hot = ui.hit('back', L('Back', '返回'), x - 10, headerY - 22, 44, 44, back)
+      glyph('left', x + 10, headerY, 20, hot ? spot : ink)
+    }
+    label(title, x + inset, headerY, slim ? 26 : 30, {
+      weight: 550,
+      max: l - inset - (page === 'menu' ? 105 : 48),
+    })
     if (page === 'menu' && me.hasAnimal) {
       const hot = ui.hit('sound', L('Sound', '叫声'), r - 86, headerY - 21, 44, 42, sound)
       glyph(s.sound ? 'sound' : 'mute', r - 64, headerY, 23, hot || s.sound ? spot : ink)
@@ -351,7 +367,7 @@ export function panels({
     rule(x, top - 1, r, top - 1, ink, 0.95)
     const closing = ui.hit('close', L('Close', '关闭'), r - 37, headerY - 21, 46, 42, close)
     glyph('cross', r - 12, headerY, 25, closing ? spot : ink)
-    if (s.error) {
+    if (s.error && page !== 'appearance') {
       box(x, h - 66, l, 46, ink)
       label(s.error, x + 13, h - 43, 14, { color: paper, max: l - 30 })
     }

@@ -5,7 +5,7 @@ import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isCreatorName } from './author.js'
-import { localAnimal } from './starter.js'
+import { localAnimal, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
   console.log('node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。')
@@ -29,6 +29,7 @@ const assets = new Set([
   'starter.js',
   'typing.js',
   'mine.js',
+  'subscriptions.js',
   'greeting.js',
   'capi.js',
   'p5.min.js',
@@ -79,7 +80,9 @@ async function pull(path, feed) {
       for (const match of xml.matchAll(/<zoo:profile\s+handle="([a-z0-9-]{1,39})"/gi)) register(match[1])
     }
     feed.xml = xml
+    feed.stale = false
   } catch {
+    feed.stale = true
     if (!feed.xml && feed.id === 'creator_suhan1996') feed.xml = await read('feed.xml')
   } finally {
     feed.next = Date.now() + 300000
@@ -87,21 +90,44 @@ async function pull(path, feed) {
   }
 }
 
-async function savePet(req) {
+async function saveLocal(req, name) {
+  const limit = name === 'mine.js' ? 1024 : 65536
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) return 415
-  if (Number(req.headers['content-length']) > 1024) return 413
+  if (Number(req.headers['content-length']) > limit) return 413
   let data = Buffer.alloc(0)
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    if (data.length + chunk.length > 1024) return 413
+    if (data.length + chunk.length > limit) return 413
     data = Buffer.concat([data, chunk])
   }
-  let pet
+  let value
   try {
-    pet = JSON.parse(data)
+    value = JSON.parse(data)
   } catch {
     return 400
   }
-  if (!pet || Object.keys(pet).length !== 3) return 400
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 400
+  const text = name === 'mine.js' ? petFile(value) : subscriptionFile(value)
+  if (!text) return 400
+  const temp = file('.zoo-' + randomUUID())
+  await writeFile(temp, text, { flag: 'wx', mode: 0o600 })
+  try {
+    await rename(temp, file(name))
+  } finally {
+    await unlink(temp).catch(() => {})
+  }
+  return 204
+}
+
+function subscriptionFile(entries) {
+  for (const [id, mode] of Object.entries(entries)) {
+    if (!/^creator_[a-zA-Z0-9-]{1,39}$/.test(id) || !['follow', 'adopt'].includes(mode)) return
+    if (id === 'creator_suhan1996' && mode !== 'follow') return
+  }
+  return localSubscriptions(entries)
+}
+
+function petFile(pet) {
+  if (Object.keys(pet).length !== 3) return
   const { name, species: kind, color } = pet
   if (
     typeof name !== 'string' ||
@@ -113,15 +139,8 @@ async function savePet(req) {
     typeof color !== 'string' ||
     !/^#[\da-f]{6}$/i.test(color)
   )
-    return 400
-  const temp = file('.mine-' + randomUUID())
-  await writeFile(temp, localAnimal({ name, species: kind, color }), { flag: 'wx', mode: 0o600 })
-  try {
-    await rename(temp, file('mine.js'))
-  } finally {
-    await unlink(temp).catch(() => {})
-  }
-  return 204
+    return
+  return localAnimal({ name, species: kind, color })
 }
 
 const server = createServer(async (req, res) => {
@@ -143,14 +162,15 @@ const server = createServer(async (req, res) => {
   if (req.headers.host !== host || (req.headers.origin !== undefined && req.headers.origin !== origin))
     return send(403)
   try {
-    if (req.method === 'PUT' && req.url === '/mine.js') {
+    if (req.method === 'PUT' && ['/mine.js', '/subscriptions.js'].includes(req.url)) {
       if (req.headers.origin !== origin || req.headers['x-zoo-local'] !== '1') return send(403)
-      return send(await savePet(req))
+      return send(await saveLocal(req, req.url.slice(1)))
     }
     if (req.method !== 'GET') return send(405)
     const feed = feeds.get(path)
     if (feed) {
       if (!(feed.next > Date.now())) await (feed.pending ??= pull(path, feed))
+      if (feed.stale) res.setHeader('X-Zoo-Feed', 'stale')
       return feed.xml ? send(200, feed.xml, types.xml) : send(503)
     }
     const name =

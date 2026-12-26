@@ -1,3 +1,4 @@
+import { hasPrivateParameters } from './author.js'
 // Preview untrusted posts in the viewer's browser. Nothing here uses a Zoo credential.
 const KiB = 1024
 const limits = {
@@ -144,9 +145,7 @@ function eligible(url) {
     !/(^|\.)(localhost|local|localdomain|lan|home|corp|intranet|internal|arpa|invalid|onion|test|example|nip\.io|sslip\.io)$/i.test(
       host,
     ) &&
-    ![...url.searchParams.keys()].some((k) =>
-      /token|secret|password|signature|api.?key|^key$|^sig$|^auth$/i.test(k),
-    )
+    !hasPrivateParameters(url)
   )
 }
 

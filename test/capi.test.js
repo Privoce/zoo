@@ -123,4 +123,7 @@ test('a fresh Codex conversation can request a local p5 gesture only after one f
   rmSync(state)
   assert.equal(run(start), '')
   assert.deepEqual(last(), { startedAt: 7200000 })
+  writeFileSync(join(dir, 'subscriptions.js'), 'window.zooSubscriptions = {}\n')
+  assert.equal(run(start, false, 10800000), '')
+  assert.deepEqual(last(), { startedAt: 7200000 })
 })

@@ -101,11 +101,7 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
 
 test('only subscribed directory feeds use the fixed host, bundled Capybara works offline and requests are cached', async (t) => {
   const { read, request } = await start(t)
-  for (const path of [
-    '/feed/creator_other.xml',
-    '/feed/creator_sample.json',
-    '/feed/creator_%2Fexample.xml',
-  ]) {
+  for (const path of ['/feed/creator_other.xml', '/feed/creator_sample.json', '/feed/creator_%2Fexample.xml']) {
     assert.equal((await request(path)).status, 404)
   }
   const expected = []
@@ -113,12 +109,10 @@ test('only subscribed directory feeds use the fixed host, bundled Capybara works
     const path = '/feed/creator_' + handle + '.xml'
     const first = await request(path + '?url=https://example.com')
     assert.equal(first.status, 200)
+    assert.equal(first.headers.get('x-zoo-feed'), handle === 'sample' ? null : 'stale')
     assert.match(first.headers.get('content-type'), /rss\+xml/)
     const xml = await first.text()
-    assert.equal(
-      xml,
-      handle === 'sample' ? '<rss><zoo:animal id="creator_sample" /></rss>' : read('feed.xml'),
-    )
+    assert.equal(xml, handle === 'sample' ? '<rss><zoo:animal id="creator_sample" /></rss>' : read('feed.xml'))
     assert.equal(await (await request(path)).text(), xml)
     expected.push({
       url: 'https://zoo-mcp-library.vercel.app' + path,
@@ -135,7 +129,29 @@ test('only subscribed directory feeds use the fixed host, bundled Capybara works
   )
 })
 
-test('viewer can replace only mine.js with validated data from a same-origin PUT', async (t) => {
+test('folder remembers an explicit empty subscription list and accepts only valid local changes', async (t) => {
+  const { base, request, read } = await start(t)
+  const headers = { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json' }
+  const save = (data, h = headers) =>
+    request('/subscriptions.js', { method: 'PUT', headers: h, body: JSON.stringify(data) })
+  const original = read('subscriptions.js')
+  assert.match(original, /"creator_suhan1996":"follow"/)
+  assert.equal((await save({}, { ...headers, Origin: 'null' })).status, 403)
+  assert.equal((await save({}, { ...headers, 'X-Zoo-Local': '' })).status, 403)
+  for (const invalid of [null, [], { creator_suhan1996: 'adopt' }, { person: 'follow' }, { creator_a: false }]) {
+    assert.equal((await save(invalid)).status, 400)
+  }
+  assert.equal(read('subscriptions.js'), original)
+  assert.equal((await save({})).status, 204)
+  assert.equal(read('subscriptions.js'), 'window.zooSubscriptions = {}\n')
+  assert.equal((await save({ creator_sample: 'adopt' })).status, 204)
+  assert.equal(
+    await (await request('/subscriptions.js')).text(),
+    'window.zooSubscriptions = {"creator_sample":"adopt"}\n',
+  )
+})
+
+test('viewer can replace mine.js with validated data from a same-origin PUT', async (t) => {
   const { base, request, read } = await start(t)
   const pet = { name: '橘子', species: 'cat', color: '#fed123' }
   const headers = { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json' }
@@ -147,10 +163,7 @@ test('viewer can replace only mine.js with validated data from a same-origin PUT
     (await put(pet, { headers: { 'X-Zoo-Local': '1', 'Content-Type': 'application/json' } })).status,
     403,
   )
-  assert.equal(
-    (await put(pet, { headers: { Origin: base, 'Content-Type': 'application/json' } })).status,
-    403,
-  )
+  assert.equal((await put(pet, { headers: { Origin: base, 'Content-Type': 'application/json' } })).status, 403)
   assert.equal((await put(pet, { headers: { ...headers, 'Content-Type': 'text/plain' } })).status, 415)
   assert.equal((await put(pet, {}, '/greeting.js')).status, 405)
   assert.equal((await put({ name: 'a'.repeat(1024) })).status, 413)

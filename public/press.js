@@ -97,6 +97,7 @@ export function press(p, state) {
       cross: 'M4 4L20 20 M4 20L20 4',
       plus: 'M2 12H22 M12 2V22',
       right: 'M2 12H22 M14 4L22 12L14 20',
+      left: 'M22 12H2 M10 4L2 12L10 20',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',
     }
     c.save()

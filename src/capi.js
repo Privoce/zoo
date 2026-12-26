@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { capiPage, capiSketch } from './capi-sketch.js'
 import { creatorFeed, rss, template } from './library.js'
 import { loadCreators } from './creators.js'
-import { starterAnimal, templates, localAnimal } from '../public/starter.js'
+import { starterAnimal, templates, localAnimal, localSubscriptions } from '../public/starter.js'
 
 const zooPrompt = readFileSync(new URL('../public/zoo-prompt.md', import.meta.url), 'utf8')
 const session = readFileSync(new URL('./capi-session.mjs', import.meta.url), 'utf8')
@@ -40,6 +40,7 @@ export function capiPack(base, creators = loadCreators()) {
   add('animal.json', 'application/json', json(profile))
   add('templates.json', 'application/json', json(templates))
   add('mine.js', 'text/javascript', localAnimal(starterAnimal))
+  add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'follow' }))
   add('prompt.json', 'application/json', json(prompt))
   add('capi.js', 'text/javascript', capiSketch(animal))
   add('greeting.js', 'text/javascript', starter)
