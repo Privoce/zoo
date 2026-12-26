@@ -1,6 +1,6 @@
 # Draw a character for Zoo
 
-[Visit the gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Sumi](../examples/characters/sumi.js) · [Vela](../examples/characters/vela.js)
+[Visit the gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Sumi](../examples/characters/sumi.js) · [Vela](../examples/characters/vela.js) · [Yuzu the ginger tabby](../examples/characters/yuzu.js)
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Your function defines the marks and movement inside one animal. You can change the entire silhouette.
 
@@ -22,7 +22,7 @@ function drawAnimal(p, z) {
 }
 ```
 
-- **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Use **Library → p5.js gallery** to see the two examples temporarily.
+- **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Open **Library → p5.js gallery** to see all three examples alongside your animal. Leaving the gallery removes the examples.
 - **Use your own drawing.** Select your animal and open **Appearance → Use .js**. Review the preview. **Save** changes your local animal. Back cancels. A rename preserves the drawing. Choosing a template and saving replaces it.
 - **Work in the p5 editor.** Use **Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor and edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 - **Publish.** Under **Publish**, review your author card and the public code disclosure. Submit the single [creator JSON](../animals/README.md) as a pull request to Privoce/zoo. When GitHub cannot prefill a large draft, paste the copied JSON into the indicated file. The drawing and its comments become public. Never include credentials or private notes.

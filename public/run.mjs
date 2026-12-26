@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isCreatorName } from './author.js'
 import { compileCharacter } from './character.js'
-import { localAnimal, localSubscriptions } from './starter.js'
+import { galleryIds, localAnimal, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
   console.log('node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。')
@@ -17,8 +17,7 @@ const assets = new Set([
   'acorn.js',
   'artist.js',
   'character.js',
-  'sumi.js',
-  'vela.js',
+  ...galleryIds.map((id) => id + '.js'),
   'abilities.js',
   'animals.js',
   'app.js',

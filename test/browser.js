@@ -123,7 +123,7 @@ async function canvas(width, height) {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
+      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
@@ -580,21 +580,29 @@ async function exchangeSketch() {
 async function artists() {
   const page = await canvas(1280, 800)
   await page.goto(base + '/viewer.html?gallery')
-  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela'])
+  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
   await photo(page, 'artists')
-  await click(page, 'Sumi')
-  const event = page.waitForEvent('download')
-  await click(page, 'Export .js')
-  const file = await event
-  assert.equal(file.suggestedFilename(), 'sumi.js')
-  const code = readFileSync(await file.path(), 'utf8')
-  assert.equal(code, readFileSync('examples/characters/sumi.js', 'utf8'))
+  async function exportExample(name) {
+    await click(page, name)
+    const event = page.waitForEvent('download')
+    await click(page, 'Export .js')
+    const file = await event
+    const filename = name.toLowerCase() + '.js'
+    assert.equal(file.suggestedFilename(), filename)
+    const code = readFileSync(await file.path(), 'utf8')
+    assert.equal(code, readFileSync('examples/characters/' + filename, 'utf8'))
+    await page.keyboard.press('Escape')
+    await nextPaint(page)
+    return code
+  }
+  await exportExample('Yuzu')
+  const code = await exportExample('Sumi')
   await page.goto(base + '/viewer.html')
   await home(page)
   await click(page, 'Milo')
   await click(page, 'Library')
   await click(page, 'p5.js gallery')
-  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela'])
+  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
   await click(page, 'Milo')
   await click(page, 'Library')
   await click(page, 'Leave gallery')

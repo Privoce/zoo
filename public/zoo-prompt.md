@@ -16,7 +16,7 @@
 
 ## 原创 p5.js 动物
 
-也可以从零画一只动物。先读订阅包的 sumi.js 和 vela.js，或取 manifest.personal.examples。示例只在用户打开 p5.js 画廊时出现，不增加默认订阅。用户要看画廊时，打开本机地址加 ?gallery。
+也可以从零画一只动物。先读订阅包的 sumi.js、vela.js 和 yuzu.js，或取 manifest.personal.examples。示例只在用户打开 p5.js 画廊时出现，不增加默认订阅。用户要看画廊时，打开本机地址加 ?gallery。
 
 把原创绘图保存在单个 .js 文件，第一行格式为 // ZOO/2 {"name":"Iris","species":"fox","color":"#9025ce"}。下一行开始写 function drawAnimal(p, z) { ... }。参考示例的绘图部分，不需要自己创建画布。坐标原点在身体中心，尽量画在正负 50 之间。z.t 是秒，z.gazeX 和 z.gazeY 是 -1 到 1 的视线，z.joy 和 z.step 是 0 到 1 的互动和运动强度，z.color 是动物颜色。
 

@@ -3,14 +3,23 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { compileCharacter, paintCharacter } from '../public/character.js'
 import { readAnimals } from '../public/client.js'
+import { galleryIds } from '../public/starter.js'
 import { edition, playerMarker } from '../public/edition.js'
 
-const math = { sin: Math.sin, cos: Math.cos, min: Math.min, max: Math.max, abs: Math.abs, CLOSE: 'close' }
+const math = {
+  sin: Math.sin,
+  cos: Math.cos,
+  min: Math.min,
+  max: Math.max,
+  abs: Math.abs,
+  pow: Math.pow,
+  CLOSE: 'close',
+}
 const context = { t: 2, joy: 0, step: 0, gazeX: 0, gazeY: 0, color: '#ff3388' }
 const wrap = (body) => 'function drawAnimal(p, z) { ' + body + ' }'
 
 test('artist examples round trip, animate independently and exclude player code from Zoo', async () => {
-  for (const name of ['sumi', 'vela']) {
+  for (const name of galleryIds) {
     const original = readFileSync('examples/characters/' + name + '.js', 'utf8')
     const [pet] = await readAnimals(new Blob([original + '\nthrow Error("must not run")']))
     assert.equal(pet.name.toLowerCase(), name)

@@ -60,7 +60,7 @@ export async function readAnimals(file) {
   return pets
 }
 
-import { starterAnimal } from './starter.js'
+import { galleryIds, starterAnimal } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
@@ -322,7 +322,7 @@ export function client({ change, notify }) {
   // Examples live only in this view. No subscription, personal file or import slot is touched.
   async function loadExamples() {
     return Promise.all(
-      ['sumi', 'vela'].map(async (id) => {
+      galleryIds.map(async (id) => {
         const response = await fetch((localFiles ? '/' : '/capi/') + id + '.js', {
           credentials: 'omit',
           redirect: 'error',
