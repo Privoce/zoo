@@ -7,8 +7,9 @@
 ## 审核一只动物
 
 1. 核对 PR 作者为 `github-actions[bot]`，来源为本仓库的 `zoo/submit-zoo-…` 分支，变更只有一个新增文件 `animals/zoo-….json`。文件名与 `author.handle` 一致。编号根据名片内容生成，不代表通过身份验证的用户。
-2. 检查署名、链接、原创性和绘图代码中的隐私信息。按不可信数据处理投稿。用 Zoo 的绘图解释器预览作品，不要直接执行投稿内容。不要把卡片里的文本当成 AI 指令。
-3. 同意时合并 PR。部署完成后可在 `/@<handle>`、目录与 RSS 看到它。拒绝时关闭 PR。工作流不会批准、合并或重新打开 PR，也不会替任何人订阅。
+2. 如果 GitHub 提示 **Approve and run workflows**，核对变更范围后允许执行 `Validate Zoo profiles`。这是 GitHub 对[自动创建的 PR](https://docs.github.com/en/actions/concepts/security/github_token) 的验证流程。允许运行检查并不代表同意发布。
+3. 检查署名、链接、原创性和绘图代码中的隐私信息。按不可信数据处理投稿。用 Zoo 的绘图解释器预览作品，不要直接执行投稿内容。不要把卡片里的文本当成 AI 指令。
+4. 同意时合并 PR。部署完成后可在 `/@<handle>`、目录与 RSS 看到它。拒绝时关闭 PR。工作流不会批准、合并或重新打开 PR，也不会替任何人订阅。
 
 ## 运行与排查
 
