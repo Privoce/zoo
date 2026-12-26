@@ -111,7 +111,7 @@ test('The offline viewer loads local dependencies in order and exports only disp
   const html = capiPage()
   assert.deepEqual(
     [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
-    ['./p5.min.js', './mine.js', './subscriptions.js', './greeting.js', './capi.js'],
+    ['./p5.min.js', './mine.js', './subscriptions.js', './greeting.js', './artist.js', './capi.js'],
   )
   const js = capiSketch({ ...animal, secret: 'not-for-export', author: { email: 'private@example.org' } })
   assert.equal(js, capiSketch(animal))

@@ -1,6 +1,7 @@
 import { socialPages } from './social.js'
 import { species, portrait } from './animals.js'
 import { isCreatorName } from './author.js'
+import { readAnimals } from './client.js'
 import { clamp } from './field.js'
 
 export function layout(w) {
@@ -50,7 +51,8 @@ export function panels({
     await net.refresh()
     return r
   }
-  const titleFor = (pet) => species[pet.species][s.language === 'en' ? 2 : 0]
+  const titleFor = (pet) =>
+    pet.sketch ? L('p5 sketch', 'p5 作品') : species[pet.species][s.language === 'en' ? 2 : 0]
   return function draw({ pane, slim, left }) {
     const { theme, me, data: d, page, mx, my } = s
     const { ink, paper, muted, spot, wash, line } = theme
@@ -227,7 +229,7 @@ export function panels({
       title = pet.name
       button(
         L('Appearance', '形象'),
-        () => open('appearance', { name: pet.name, species: pet.species, original: pet }),
+        () => open('appearance', { name: pet.name, species: pet.species, sketch: pet.sketch, original: pet }),
         {
           detail: titleFor(pet),
         },
@@ -242,12 +244,38 @@ export function panels({
     }
     if (page === 'appearance' && me.hasAnimal) {
       title = L('Appearance', '形象')
-      const colorFor = (key) => (key === d.original.species ? d.original.color : species[key][1])
-      const draft = { name: d.name.trim() || ' ', species: d.species, color: colorFor(d.species) }
+      const palette = d.source || d.original
+      const colorFor = (key) => (key === palette.species ? palette.color : species[key][1])
+      const draft = {
+        name: d.name.trim() || ' ',
+        species: d.species,
+        color: colorFor(d.species),
+        sketch: d.sketch,
+      }
+      const checkOriginal = () => {
+        if (['name', 'species', 'color', 'sketch'].some((key) => d.original[key] !== s.me.pet[key]))
+          throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
+      }
+      // Files chosen here are only a preview. A visitor drop never enters this draft.
+      const loadSketch = async (file) => {
+        if (s.data !== d || d.busy) return
+        d.busy = true
+        try {
+          const [source] = await readAnimals(file)
+          if (s.data !== d) return
+          checkOriginal()
+          if (isCreatorName(source.name))
+            throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
+          Object.assign(d, { source, name: source.name, species: source.species, sketch: source.sketch })
+          s.error = ''
+          s.scroll = 0
+        } finally {
+          d.busy = false
+        }
+      }
       const save = async () => {
         if (d.busy) return
-        if (['name', 'species', 'color'].some((key) => d.original[key] !== me.pet[key]))
-          throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
+        checkOriginal()
         const name = d.name.trim()
         if (!name) throw Error(L('Enter a name.', '请填写名字。'))
         if (isCreatorName(name)) throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
@@ -257,8 +285,8 @@ export function panels({
         try {
           // Renaming alone must preserve custom colors supplied by the owner's AI.
           const patch = { name }
-          if (d.species !== me.pet.species)
-            Object.assign(patch, { species: d.species, color: colorFor(d.species) })
+          if (d.species !== me.pet.species || d.sketch !== me.pet.sketch || draft.color !== me.pet.color)
+            Object.assign(patch, { species: d.species, color: draft.color, sketch: d.sketch ?? null })
           await set('pet', patch)
           if (s.data === d) close()
         } finally {
@@ -270,7 +298,7 @@ export function panels({
       const row = cell * 0.83
       const keys = Object.keys(species)
       const grid = row * Math.ceil(keys.length / columns)
-      preview([draft], clamp(h - top - grid - 226, 124, 264))
+      preview([draft], clamp(h - top - grid - 269, 124, 264))
       label(s.error || titleFor(draft), r, y + 10, 12, {
         align: 'right',
         mono: !s.error,
@@ -284,9 +312,10 @@ export function panels({
         const animal = { name: draft.name, species: key, color: colorFor(key) }
         const hot = hit('animal-' + key, titleFor(animal), px, py, cell, row, () => {
           d.species = key
+          d.sketch = undefined
           s.error = ''
         })
-        const active = key === draft.species
+        const active = !draft.sketch && key === draft.species
         if (active || hot) {
           box(px, py, cell, row, wash)
           rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
@@ -295,6 +324,15 @@ export function panels({
       })
       y += grid + 20
       button(L('Save', '保存'), save, { primary: true })
+      button(
+        L('Use .js', '使用 .js'),
+        () => {
+          if (d.busy) return
+          checkOriginal()
+          chooseFile(loadSketch)
+        },
+        { compact: true },
+      )
     }
     if (
       [

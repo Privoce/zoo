@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { species } from '../public/animals.js'
 import { publicEmail, isCreatorName, publicLink } from '../public/author.js'
+import { compileCharacter } from '../public/character.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
 const handle = z
@@ -74,6 +75,7 @@ const creator = z.strictObject({
       .regex(/^[\p{L}\p{M}\p{N} _·-]+$/u),
     species: z.enum(Object.keys(species)),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    sketch: z.string().optional(),
   }),
   ability: z
     .strictObject({
@@ -98,6 +100,16 @@ export function validateCreator(value, filenameHandle) {
   if (parsed.data.author.handle !== filenameHandle) throw new Error('文件名与 author.handle 不一致')
   if (filenameHandle !== 'suhan1996' && isCreatorName(parsed.data.animal.name)) {
     throw new Error('动物名称与 Zoo 作者或其动物重名。')
+  }
+  const { sketch } = parsed.data.animal
+  if (sketch !== undefined) {
+    if (filenameHandle.toLowerCase() === 'suhan1996') throw new Error('请检查字段 animal.sketch')
+    try {
+      // Reuse the renderer's byte, XML and drawing limits. Never run the drawing.
+      compileCharacter(sketch)
+    } catch {
+      throw new Error('请检查字段 animal.sketch，使用 Zoo 支持的 drawAnimal(p, z) 函数。')
+    }
   }
   return parsed.data
 }

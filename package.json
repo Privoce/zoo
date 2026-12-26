@@ -1,7 +1,7 @@
 {
   "name": "zoo-garden",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "engines": {
     "node": "24.x"
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
+    "acorn": "8.19.2",
     "express": "^5.2.1",
     "fflate": "^0.8.2",
     "p5": "^1.11.10",

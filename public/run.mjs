@@ -5,6 +5,7 @@ import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isCreatorName } from './author.js'
+import { compileCharacter } from './character.js'
 import { localAnimal, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
@@ -13,6 +14,11 @@ if (process.argv.includes('--help')) {
 }
 
 const assets = new Set([
+  'acorn.js',
+  'artist.js',
+  'character.js',
+  'sumi.js',
+  'vela.js',
   'abilities.js',
   'animals.js',
   'app.js',
@@ -74,7 +80,7 @@ async function pull(path, feed) {
     let size = 0
     for await (const chunk of res.body) {
       size += chunk.length
-      if (size > 512000) throw Error()
+      if (size > (path === '/feed/library.xml' ? 4194304 : 512000)) throw Error()
       chunks.push(chunk)
     }
     const xml = Buffer.concat(chunks).toString()
@@ -94,7 +100,7 @@ async function pull(path, feed) {
 }
 
 async function saveLocal(req, res, name) {
-  const limit = name === 'mine.js' ? 1024 : 65536
+  const limit = name === 'mine.js' ? 18432 : 65536
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) return 415
   if (Number(req.headers['content-length']) > limit) return 413
   let data = Buffer.alloc(0)
@@ -109,6 +115,7 @@ async function saveLocal(req, res, name) {
     return 400
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 400
+  if (name === 'mine.js' && value.sketch === undefined && data.length > 1024) return 413
   const text = name === 'mine.js' ? petFile(value) : subscriptionFile(value)
   if (!text) return 400
   const temp = file('.zoo-' + randomUUID())
@@ -135,7 +142,14 @@ function subscriptionFile(entries) {
 }
 
 function petFile(pet) {
-  if (Object.keys(pet).length !== 3) return
+  if (Object.keys(pet).some((k) => !['name', 'color', 'species', 'sketch'].includes(k))) return
+  if (pet.sketch !== undefined) {
+    try {
+      compileCharacter(pet.sketch)
+    } catch {
+      return
+    }
+  }
   const { name, species: kind, color } = pet
   if (
     typeof name !== 'string' ||
@@ -148,7 +162,7 @@ function petFile(pet) {
     !/^#[\da-f]{6}$/i.test(color)
   )
     return
-  return localAnimal({ name, species: kind, color })
+  return localAnimal({ name, species: kind, color, sketch: pet.sketch })
 }
 
 const server = createServer(async (req, res) => {

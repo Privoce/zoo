@@ -22,6 +22,6 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认订
 
 把 [sketch.js](../examples/sketch.js) 放进 [p5.js 编辑器](https://editor.p5js.org/) 即可运行。仓库开发者可以运行 `npm run examples` 从名片重新生成它。
 
-导出的草图以 `// ZOO/1` 开头。导入时只解析首行的名字、物种、颜色和兼容旧版的固定字段，跳过其余 JavaScript。导入形象不会获得作者权限。
+模板草图以 `// ZOO/1` 开头，导入时只读取首行数据。原创草图以 `// ZOO/2` 开头，Zoo 会解析作者的 `drawAnimal(p, z)`，忽略独立播放器。访客没有作者权限。可以从 [Sumi](../examples/characters/sumi.js) 或 [Vela](../examples/characters/vela.js) 开始改画。支持的绘图方法、时间与鼠标参数见[创作指南](characters.md)。
 
 早期交互研究还参考了 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。

@@ -184,6 +184,11 @@ test('viewer can replace mine.js with validated data from a same-origin PUT', as
   assert.equal((await put(pet)).status, 204)
   assert.equal(read('mine.js'), localAnimal(pet))
   assert.equal(await (await request('/mine.js')).text(), localAnimal(pet))
+  const artist = { ...pet, sketch: 'function drawAnimal(p, z) { p.fill(z.color); p.ellipse(0,0,74,41) }' }
+  assert.equal((await put(artist)).status, 204)
+  assert.equal(read('mine.js'), localAnimal(artist))
+  assert.equal((await put({ ...pet, sketch: 'function drawAnimal(p, z) { p.clear() }' })).status, 400)
+  assert.equal(read('mine.js'), localAnimal(artist))
 })
 
 test('a stale tab cannot overwrite an AI edit or restore a cancelled subscription', async (t) => {

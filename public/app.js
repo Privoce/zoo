@@ -141,12 +141,12 @@ new window.p5((p) => {
     await net.importFile(file)
     open()
   }
-  function chooseFile() {
+  function chooseFile(onFile = importFile) {
     const f = document.createElement('input')
     f.type = 'file'
     f.accept = '.js'
     f.onchange = () => {
-      if (f.files[0]) use(importFile, f.files[0])
+      if (f.files[0]) use(onFile, f.files[0])
     }
     f.click()
   }

@@ -13,6 +13,15 @@ function draw(){
   text(a.name,cx,cy+d*.58+20)
 }
 function portrait(p, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
+  if (pet.sketch) {
+    try {
+      // The file:// copy runs in global p5 mode. It receives the same painter via window.
+      const custom = typeof paintCharacter === 'function' ? paintCharacter : p.zooPaint
+      if (custom?.(p, pet, x, y, D, t, gazeX, gazeY, joy, step)) return
+    } catch {
+      // A failed frame affects only this character. Its template stays usable.
+    }
+  }
   const c = p.drawingContext
   const s = pet.species,
     ink = pet.color

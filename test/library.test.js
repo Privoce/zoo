@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creatorFeed, rss } from '../src/library.js'
+import { creatorFeed, directoryRss, rss } from '../src/library.js'
 import { loadCreators } from '../src/creators.js'
 import { capiPack } from '../src/capi.js'
 const base = 'https://zoo.example.org'
@@ -37,6 +37,31 @@ test('Capybara RSS contains only actual dated shares and a stable animal identit
   ])
     assert.ok(xml.includes(expected))
 })
+test('one escaped drawing travels with a creator and directory, never with every post', () => {
+  const sketch = 'function drawAnimal(p, z) {\r\n  /* <line> & "sky" */ p.circle(0, 0, 60)\r\n}'
+  const animal = { name: 'Kite', species: 'fox', color: '#1535ce', sketch }
+  const author = { handle: 'blue', name: 'Blue', bio: '', links: [] }
+  const post = {
+    id: 1,
+    publishedAt: '2026-03-01T08:00:00Z',
+    title: 'A line',
+    url: 'https://example.org/ink',
+    category: 'web',
+  }
+  const feed = creatorFeed({ ...animal, author, id: 'creator_blue', posts: [post] }, base)
+  assert.equal(feed.author.sketch, sketch)
+  assert.equal(feed.posts[0].author.sketch, undefined)
+  const xml = rss(feed)
+  assert.match(xml, /<zoo:sketch>function drawAnimal/)
+  assert.match(xml, /&#13;\n/)
+  assert.match(xml, /&lt;line&gt; &amp; &quot;sky&quot;/)
+  assert.doesNotMatch(xml, /<line>/)
+  const directory = directoryRss([{ animal, author }], base)
+  assert.match(directory, /&quot;sketch&quot;:&quot;function drawAnimal/)
+  assert.doesNotMatch(directory, /<line>/)
+  assert.doesNotMatch(rss(creatorFeed({ ...card, sketch }, base)), /zoo:sketch/)
+})
+
 test('Zoo Prompt accompanies the local starter and spells out who can publish', () => {
   const pack = capiPack(base)
   assert.equal(pack.files.find((f) => f.name === 'zoo-prompt.md').text, pack.instructions)

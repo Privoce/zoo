@@ -1,17 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { createZoo } from '../src/server.js'
 import { loadCreators } from '../src/creators.js'
+import { edition } from '../public/edition.js'
 
-async function serve(t, hosted = false) {
+async function serve(t, hosted = false, creatorsDir) {
   const http = createServer().listen(0, '127.0.0.1')
   await once(http, 'listening')
   const base = 'http://127.0.0.1:' + http.address().port
-  const zoo = createZoo({ base, hosted })
+  const zoo = createZoo({ base, hosted, creatorsDir })
   http.on('request', zoo.app)
   t.after(() => {
     http.close()
@@ -87,6 +91,44 @@ test('each reviewed creator has the same public data in the UI, static files and
       assert.equal((await client.readResource({ uri })).contents[0].text, await file.text())
     }
   }
+})
+
+test('artist sketches round-trip through the directory, named MCP and standalone p5 file', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'zoo-gallery-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const founder = loadCreators().find((record) => record.author.handle === 'suhan1996')
+  const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'
+  const animal = { name: 'Kite', species: 'fox', color: '#1535ce', sketch }
+  const author = { handle: 'blue', name: 'Blue', bio: '', links: [] }
+  writeFileSync(join(dir, 'suhan1996.json'), JSON.stringify(founder))
+  writeFileSync(join(dir, 'blue.json'), JSON.stringify({ author, animal }))
+  const { request, connect } = await serve(t, false, dir)
+  const parser = await request('/acorn.js')
+  assert.equal(parser.status, 200)
+  assert.match(parser.headers.get('content-type'), /javascript/)
+  assert.doesNotMatch(await parser.text(), /from ['"]acorn['"]/)
+  const directory = await (await request('/creators.json')).json()
+  assert.deepEqual(
+    directory.find((entry) => entry.author.handle === 'blue'),
+    { author, animal },
+  )
+  const manifest = await (await request('/mcp/creator_blue')).json()
+  assert.deepEqual(manifest.animal, { id: 'creator_blue', ...animal })
+  const client = await connect('/mcp/creator_blue')
+  const result = await client.callTool({ name: 'zoo_subscription', arguments: {} })
+  assert.deepEqual(result.structuredContent, manifest)
+  const resource = async (uri) => {
+    const { contents } = await client.readResource({ uri })
+    assert.equal(contents[0].text, await (await fetch(uri)).text())
+    return contents[0].text
+  }
+  assert.equal(JSON.parse(await resource(manifest.json)).author.sketch, sketch)
+  assert.ok((await resource(manifest.rss)).includes('<zoo:sketch>' + sketch + '</zoo:sketch>'))
+  const script = await resource(manifest.sketch)
+  assert.equal(script, edition([animal]))
+  assert.match(script, /^\/\/ ZOO\/2 /)
+  assert.ok(script.includes(sketch))
+  assert.equal((await (await request('/mcp')).json()).animal.sketch, undefined)
 })
 
 test('MCP rejects cross-origin requests, legacy transports and invalid bodies', async (t) => {

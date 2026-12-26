@@ -8,8 +8,12 @@ export const templates = Object.entries(species).map(([species, [name, color, en
   color,
 }))
 
-export function localAnimal({ name, species, color }) {
-  return '// My Zoo animal · local p5.js data\nwindow.zooPet = ' + JSON.stringify({ name, species, color }) + '\n'
+export function localAnimal({ name, species, color, sketch }) {
+  return (
+    '// My Zoo animal · local p5.js data\nwindow.zooPet = ' +
+    JSON.stringify({ name, species, color, sketch }) +
+    '\n'
+  )
 }
 
 // A script assignment also works when index.html is opened offline with file://.

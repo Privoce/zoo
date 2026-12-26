@@ -1,17 +1,33 @@
 import { readFileSync } from 'node:fs'
 import { zipSync } from 'fflate'
+import { createCharacterRuntime } from '../public/character.js'
+
+const parserFile = (name) => readFileSync(new URL('../node_modules/acorn/' + name, import.meta.url))
+const license = '/* Acorn\n' + parserFile('LICENSE') + '*/\n'
+export const browserParser = () => Buffer.from(license + parserFile('dist/acorn.mjs'))
 
 // The SDK distributes small, human-readable resources. The archive also contains
 // the actual canvas client, the p5 runtime and a dependency-free local launcher.
 export function capiAssets(pack) {
   const files = Object.fromEntries(pack.files.map((f) => [f.name, Buffer.from(f.text)]))
   files['p5.min.js'] = readFileSync(new URL('../node_modules/p5/lib/p5.min.js', import.meta.url))
+  // file:// cannot import ES modules. Load the exact same interpreter as a
+  // classic script there, without requesting a CDN or enabling unsafe-eval.
+  files['artist.js'] = Buffer.from(
+    license +
+      parserFile('dist/acorn.js') +
+      '\n;window.zooPaint = (' +
+      createCharacterRuntime.toString() +
+      ')(window.acorn.parse).paintCharacter\n',
+  )
   const offline = { ...files }
+  offline['acorn.js'] = browserParser()
   for (const name of [
     'abilities.js',
     'animals.js',
     'app.js',
     'author.js',
+    'character.js',
     'client.js',
     'companion.js',
     'edition.js',

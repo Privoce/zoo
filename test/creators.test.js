@@ -50,6 +50,35 @@ test('filename matches the handle and every level rejects unknown fields', () =>
   }
 })
 
+test('artist source must fit the UTF-8 budget and the bounded drawing API', () => {
+  const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'
+  const check = (source, handle = 'zoo-1') => {
+    const record = profile(handle)
+    record.animal.sketch = source
+    return validateCreator(record, handle)
+  }
+  assert.equal(check(sketch).animal.sketch, sketch)
+  const limit = sketch.padEnd(8192)
+  assert.equal(check(limit).animal.sketch, limit)
+  for (const source of [
+    '',
+    null,
+    { source: sketch },
+    limit + ' ',
+    sketch + '//' + '雾'.repeat(2800),
+    sketch + '//\u0000',
+    sketch + '//\ud800',
+    'function drawAnimal(p, z) { window.open("secret") }',
+    'function drawAnimal(p, z) { p.createCanvas(1, 1) }',
+  ]) {
+    assert.throws(
+      () => check(source),
+      (e) => e.message.includes('animal.sketch') && !e.message.includes('secret'),
+    )
+  }
+  assert.throws(() => check(sketch, 'suhan1996'), /animal.sketch/)
+})
+
 test('strict HTTPS and public field boundaries', () => {
   const check = (author = {}, animal = {}) => {
     const record = profile()

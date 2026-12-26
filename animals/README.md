@@ -32,7 +32,18 @@
 
 ## 名片格式
 
-所有示例字段都要保留。请使用 UTF-8 JSON，填写单行纯文本。可以选填 `author.email` 和 `posts`。不要添加其他字段、可执行脚本、p5 文件或图片。
+所有示例字段都要保留。请使用 UTF-8 JSON。可选字段有 `author.email`、`animal.sketch`、`ability` 和 `posts`。原创画作的函数放进同一个 JSON 文件。不要另外提交 JavaScript、图片或个人配置文件。
+
+例如，自定义动物可以这样填写。公开后订阅者通过 RSS 获得这段绘图函数，旧版客户端显示备用物种。Zoo 只解释[支持的 p5 绘图语句](../docs/characters.md)，不运行任意脚本。函数内的注释也会公开。只发布自己有权分享的作品。
+
+```json
+{
+  "name": "Iris",
+  "species": "fox",
+  "color": "#9025ce",
+  "sketch": "function drawAnimal(p, z) { p.fill(z.color); p.ellipse(0, 0, 82, 60 + 7 * p.sin(z.t)); p.fill(255); p.circle(10 * z.gazeX, 5 * z.gazeY, 15) }"
+}
+```
 
 | 字段             | 规则                                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -44,6 +55,7 @@
 | `animal.name`    | 1–12 个字符，允许汉字等文字、组合符号、数字、空格、`_`、`·` 和 `-`。                                                                                   |
 | `animal.species` | 可选 `capybara`、`cat`、`dog`、`orangutan`、`flamingo`、`deer`、`rabbit`、`fox`、`frog`、`penguin`、`panda`、`axolotl`。                               |
 | `animal.color`   | `#` 加六位十六进制数，例如 `#ef7bb3`。                                                                                                                 |
+| `animal.sketch`  | 可选。最多 8192 个 UTF-8 字节的 `function drawAnimal(p, z) { … }` 源码，不含文件头和播放器。 |
 
 如果已经在本地安装仓库依赖，在仓库根目录运行 `node scripts/verify-animals.mjs` 即可检查格式。校验程序只读取 JSON，不会访问你的链接。
 

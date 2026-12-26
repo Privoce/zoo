@@ -6,7 +6,8 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { validateCreator } from '../src/creators.js'
 import { createZoo } from '../src/server.js'
-import { creatorFeed, rss } from '../src/library.js'
+import { creatorFeed, directoryRss, rss } from '../src/library.js'
+import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
 
 mkdirSync('test-results', { recursive: true })
@@ -122,7 +123,7 @@ async function canvas(width, height) {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
+      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
@@ -576,6 +577,92 @@ async function exchangeSketch() {
   await label(reader, 'Choose a sketch.js exported by Zoo.')
 }
 
+async function artists() {
+  const page = await canvas(1280, 800)
+  await page.goto(base + '/viewer.html?gallery')
+  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela'])
+  await photo(page, 'artists')
+  await click(page, 'Sumi')
+  const event = page.waitForEvent('download')
+  await click(page, 'Export .js')
+  const file = await event
+  assert.equal(file.suggestedFilename(), 'sumi.js')
+  const code = readFileSync(await file.path(), 'utf8')
+  assert.equal(code, readFileSync('examples/characters/sumi.js', 'utf8'))
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  await click(page, 'Milo')
+  await click(page, 'Library')
+  await click(page, 'p5.js gallery')
+  await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela'])
+  await click(page, 'Milo')
+  await click(page, 'Library')
+  await click(page, 'Leave gallery')
+  await home(page)
+  const useFile = async () => {
+    const chooser = page.waitForEvent('filechooser')
+    await click(page, 'Use .js')
+    await (await chooser).setFiles('examples/characters/sumi.js')
+    await label(page, 'p5 sketch')
+  }
+  await click(page, 'Milo')
+  await click(page, 'Appearance')
+  await useFile()
+  await page.keyboard.press('Escape')
+  await label(page, 'Milo')
+  await click(page, 'Appearance')
+  await useFile()
+  await click(page, 'Save')
+  await home(page, ['Capybara', 'Sumi'])
+  await page.reload()
+  await home(page, ['Capybara', 'Sumi'])
+  await click(page, 'Sumi')
+  const saved = page.waitForEvent('download')
+  await click(page, 'Export .js')
+  assert.equal(readFileSync(await (await saved).path(), 'utf8'), code)
+
+  // A second reader discovers the artist in the directory then gets a
+  // different piece through the same animal's RSS, without re-subscribing.
+  const reader = await canvas(390, 844)
+  await reader.clock.install()
+  const [sumi] = await readAnimals(new Blob([code]))
+  const [vela] = await readAnimals(new Blob([readFileSync('examples/characters/vela.js')]))
+  const author = { handle: 'artist', name: 'Artist', links: [], bio: '' }
+  let animal = sumi
+  await reader.route('**/feed/library.xml', (r) =>
+    r.fulfill({
+      contentType: 'application/rss+xml',
+      body: directoryRss([founder, { author, animal: sumi }], base),
+    }),
+  )
+  await reader.route('**/feed/creator_artist.xml', (r) =>
+    r.fulfill({
+      contentType: 'application/rss+xml',
+      body: rss(creatorFeed({ ...animal, id: 'creator_artist', author }, base)),
+    }),
+  )
+  await reader.goto(base + '/viewer.html')
+  await home(reader)
+  await click(reader, 'Milo')
+  await click(reader, 'Library')
+  await click(reader, 'Sumi')
+  await click(reader, 'Adopt')
+  await label(reader, 'Stop adopting')
+  await reader.waitForFunction(() => localStorage.getItem('zoo:rss:creator_artist')?.includes('drawAnimal'))
+  for (let k = 0; k < 3; k++) {
+    await reader.keyboard.press('Escape')
+    await nextPaint(reader)
+  }
+  await home(reader, ['Capybara', 'Milo', 'Sumi'])
+  animal = vela
+  await reader.clock.fastForward(301000)
+  await home(reader, ['Capybara', 'Milo', 'Vela'])
+  assert.equal(
+    await reader.evaluate(() => JSON.parse(localStorage.getItem('zoo:rss:creator_artist')).animal.sketch),
+    vela.sketch,
+  )
+}
+
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
@@ -592,6 +679,7 @@ try {
   await staleAppearance()
   await dragNearCorner()
   await exchangeSketch()
+  await artists()
   await pollingAcrossResubscription()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])

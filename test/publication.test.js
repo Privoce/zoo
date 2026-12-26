@@ -107,6 +107,28 @@ test('a long draft uses a separate JSON copy action', async () => {
   assert.equal(JSON.parse(s.data.json).posts[0].url, url)
 })
 
+test('publishing an original drawing includes only its source and public appearance, with a disclosure', async () => {
+  const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'
+  for (const page of ['submit', 'publish']) {
+    const { s, use, paint } = form(page)
+    const source = page === 'submit' ? sketch : sketch.padEnd(2800)
+    Object.assign(s.me.pet, { sketch: source, id: 'mine', privateNote: 'local only' })
+    use('GitHub username', 'nori-art')
+    if (page === 'publish') use('URL', 'https://example.org/study')
+    await use('Review')
+    const { animal } = validateCreator(JSON.parse(s.data.json), 'nori-art')
+    assert.deepEqual(animal, { name: 'Nori', species: 'cat', color: '#484bf4', sketch: source })
+    assert.ok(paint().labels.includes('The p5 sketch code will be public on GitHub.'))
+    assert.doesNotMatch(s.data.json, /local only|local-only/)
+    if (page === 'submit') {
+      assert.equal(JSON.parse(new URL(s.data.path).searchParams.get('value')).animal.sketch, source)
+    } else {
+      assert.ok(paint().actions.has('Copy JSON'))
+      assert.equal(new URL(s.data.path).searchParams.has('value'), false)
+    }
+  }
+})
+
 test('local addresses and credential-bearing links stay out of both kinds of public drafts', async () => {
   for (const url of [
     'https://localhost/friends-only',

@@ -44,6 +44,16 @@ test('the PR author can add, edit and remove their own card including reviewed p
   assert.equal(verify(edit, empty), true)
 })
 
+test('a drawing can be reviewed in the same profile with no executable sidecar', (t) => {
+  const { tree, verify, empty } = fixture(t)
+  const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'
+  const artist = { ...record, animal: { ...record.animal, sketch } }
+  assert.equal(verify(empty, tree({ [own]: artist })), true)
+  assert.throws(() => verify(empty, tree({ [own]: artist, 'animals/river-7.js': sketch })))
+  artist.animal.sketch = 'function drawAnimal(p, z) { document.title = "secret" }'
+  assert.throws(() => verify(empty, tree({ [own]: artist })), /animal.sketch/)
+})
+
 test('one changed file, no renamed cards, no changed scripts, and no other account’s profile', (t) => {
   const { tree, verify, empty, card } = fixture(t)
   const other = tree({ [founder]: record })

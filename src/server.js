@@ -4,7 +4,7 @@ import { loadCreators } from './creators.js'
 import { creatorFeed, directoryRss, rss } from './library.js'
 import { handleCapiMcp, handlePublishedMcp } from './mcp.js'
 import { capiPack } from './capi.js'
-import { capiAssets } from './capi-assets.js'
+import { browserParser, capiAssets } from './capi-assets.js'
 import { edition } from '../public/edition.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
@@ -12,8 +12,8 @@ export const publicOrigin = new URL(process.env.ZOO_ORIGIN || 'https://zoo-mcp-l
 
 // Read only reviewed files. The directory never contains posts, and the same
 // feed snapshot backs MCP resource reads and downloadable files.
-export function library(base) {
-  const creators = loadCreators()
+export function library(base, creatorsDir) {
+  const creators = loadCreators(creatorsDir)
   const feeds = new Map()
   for (const { author, animal, posts, ability } of creators) {
     const id = 'creator_' + author.handle
@@ -40,17 +40,17 @@ export function staticFiles({ base, directory, feeds, pack }) {
   }
   for (const [name, bytes] of Object.entries(capiAssets(pack))) files.set('capi/' + name, bytes)
   files.set('p5.min.js', files.get('capi/p5.min.js'))
+  files.set('acorn.js', browserParser())
   return files
 }
 
-export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false } = {}) {
+export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, creatorsDir } = {}) {
   const app = express()
   app.disable('x-powered-by')
   const origin = new URL(base).origin
-  const content = library(origin)
+  const content = library(origin, creatorsDir)
   const allowed = new Set([origin])
-  if (!hosted && new URL(origin).hostname === '127.0.0.1')
-    allowed.add(origin.replace('127.0.0.1', 'localhost'))
+  if (!hosted && new URL(origin).hostname === '127.0.0.1') allowed.add(origin.replace('127.0.0.1', 'localhost'))
   app.use((req, res, next) => {
     const host = req.get('host')
     const requestOrigin = [...allowed].find((candidate) => new URL(candidate).host === host)

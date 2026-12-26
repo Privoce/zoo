@@ -1,16 +1,39 @@
 import { species } from './animals.js'
+import { compileCharacter } from './character.js'
 
 const message = (en, zh) => (globalThis.navigator?.language?.startsWith('zh') ? zh : en)
 
-// A sketch is an envelope. Read just the data header, never execute or upload its JavaScript.
+// Read a legacy data header or a bounded drawing. Never run an imported JS file.
 export async function readAnimals(file) {
   if (!file || file.size > 128 * 1024)
     throw new Error(message('Choose a Zoo file up to 128 KB.', '请选择不超过 128 KB 的 Zoo 文件。'))
   const first = (await file.slice(0, 2048).text()).split(/\r?\n/, 1)[0]
+  const invalid = message('Invalid Zoo animal data.', '无法识别 Zoo 造型数据。')
+  if (first.startsWith('// ZOO/2 ')) {
+    let pet
+    try {
+      pet = JSON.parse(first.slice(9))
+    } catch {
+      throw Error(invalid)
+    }
+    if (!validShape(pet) || Object.keys(pet).length !== 3) throw Error(invalid)
+    const body = (await file.text()).slice(first.length).replace(/^\r?\n/, '')
+    const marker = body.indexOf('\n' + playerMarker)
+    const sketch = marker === -1 ? body.trimEnd() : body.slice(0, marker)
+    try {
+      compileCharacter(sketch)
+    } catch (error) {
+      const line = error.loc?.line ?? error.message?.match(/line (\d+)/)?.[1]
+      throw Error(
+        message('Check drawAnimal(p, z)', '请检查 drawAnimal(p, z)') +
+          (line ? message(' · line ' + (+line + 1), ' · 第 ' + (+line + 1) + ' 行') : ''),
+      )
+    }
+    return [{ ...pet, sketch }]
+  }
   const prefix = '// ZOO/1 '
   if (!first.startsWith(prefix))
     throw new Error(message('Choose a sketch.js exported by Zoo.', '请选择由 Zoo 导出的 sketch.js。'))
-  const invalid = message('Invalid Zoo animal data.', '无法识别 Zoo 造型数据。')
   let pets
   try {
     pets = JSON.parse(first.slice(prefix.length))
@@ -40,11 +63,16 @@ export async function readAnimals(file) {
 import { starterAnimal } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
-import { edition } from './edition.js'
+import { edition, playerMarker } from './edition.js'
 
 const key = 'zoo:local:v1'
 const founder = 'creator_suhan1996'
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'follow' }, imports: [] })
+const sameAppearance = (a, b) =>
+  a.name === b.name &&
+  a.species === b.species &&
+  a.sketch === b.sketch &&
+  a.color.toLowerCase() === b.color.toLowerCase()
 
 // Older downloads kept opt-outs only in this browser. Carry one forward once,
 // before fetching RSS, only for the same animal and the default subscription.
@@ -55,17 +83,26 @@ export function legacyOptOut(state, stored, pet) {
     !state.subscriptions[founder] &&
     stored[founder] === 'follow' &&
     Object.keys(stored).length === 1 &&
-    ['name', 'species', 'color'].every((k) => state.pet[k] === pet?.[k])
+    ['name', 'species', 'color', 'sketch'].every((k) => state.pet[k] === pet?.[k])
   )
 }
 
 function validShape(pet) {
+  if (pet?.sketch !== undefined) {
+    try {
+      compileCharacter(pet.sketch)
+    } catch {
+      return false
+    }
+  }
   return (
     pet &&
     typeof pet.name === 'string' &&
     /^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(pet.name) &&
     pet.name.trim() &&
+    typeof pet.species === 'string' &&
     Object.hasOwn(species, pet.species) &&
+    typeof pet.color === 'string' &&
     /^#[\da-f]{6}$/i.test(pet.color)
   )
 }
@@ -77,6 +114,11 @@ export function readFeed(xml, id) {
   const shape = doc.getElementsByTagNameNS('urn:zoo:animal', 'animal')[0]
   if (doc.querySelector('parsererror') || shape?.getAttribute('id') !== id) throw Error('Unexpected feed')
   const animal = Object.fromEntries(['name', 'species', 'color'].map((k) => [k, shape.getAttribute(k)]))
+  const sketch = doc.getElementsByTagNameNS('urn:zoo:animal', 'sketch')[0]
+  if (sketch && id !== founder) {
+    compileCharacter(sketch.textContent)
+    animal.sketch = sketch.textContent
+  }
   const posts = new Map()
   for (const item of doc.querySelectorAll('channel > item')) {
     const text = (k) => item.querySelector(k)?.textContent?.trim() || ''
@@ -123,6 +165,7 @@ export function client({ change, notify }) {
   const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : location.origin
   let state = fresh(),
     directory = [],
+    examples = [],
     cards = [],
     timer,
     polling = false,
@@ -174,11 +217,19 @@ export function client({ change, notify }) {
       return item
     })
     for (const a of state.imports) animals.push({ ...a, kind: 'imported', mine: false, slot: animals.length })
+    for (const a of examples) {
+      if (!animals.some((b) => sameAppearance(a, b)))
+        animals.push({ ...a, kind: 'imported', mine: false, slot: animals.length })
+    }
     change({
       code: 'me',
       me: { pet, hasAnimal: true, ability: state.ability },
       park: { mine: true, animals, nearby: [] },
-      library: { animals: [{ ...pet, listed: false }, ...cards], posts: posts.sort((a, b) => b.at - a.at) },
+      library: {
+        animals: [{ ...pet, listed: false }, ...cards],
+        posts: posts.sort((a, b) => b.at - a.at),
+        gallery: examples.length > 0,
+      },
     })
   }
   async function updateDirectory() {
@@ -190,7 +241,7 @@ export function client({ change, notify }) {
     })
     if (!response.ok) return
     const xml = await response.text()
-    if (xml.length > 1024000 || /<!DOCTYPE/i.test(xml)) return
+    if (xml.length > 4194304 || /<!DOCTYPE/i.test(xml)) return
     const doc = new DOMParser().parseFromString(xml, 'application/xml')
     if (doc.querySelector('parsererror') || !doc.getElementsByTagNameNS('urn:zoo:animal', 'directory').length)
       return
@@ -268,8 +319,37 @@ export function client({ change, notify }) {
     render()
     schedule()
   }
+  // Examples live only in this view. No subscription, personal file or import slot is touched.
+  async function loadExamples() {
+    return Promise.all(
+      ['sumi', 'vela'].map(async (id) => {
+        const response = await fetch((localFiles ? '/' : '/capi/') + id + '.js', {
+          credentials: 'omit',
+          redirect: 'error',
+        })
+        if (!response.ok) throw Error(message('Gallery unavailable.', '暂时无法读取作品。'))
+        const [item] = await readAnimals(await response.blob())
+        return { ...item, id: 'sample_' + id }
+      }),
+    )
+  }
+  async function gallery(enabled) {
+    examples = enabled ? await loadExamples() : []
+    const url = new URL(location.href)
+    if (enabled) url.searchParams.set('gallery', '')
+    else url.searchParams.delete('gallery')
+    history.replaceState(null, '', url)
+    render()
+  }
   async function start() {
     load()
+    if (new URLSearchParams(location.search).has('gallery')) {
+      try {
+        examples = await loadExamples()
+      } catch (e) {
+        notify(e.message)
+      }
+    }
     if (localFiles && window.zooSubscriptions) {
       const stored = window.zooSubscriptions
       if (legacyOptOut(state, stored, window.zooPet)) {
@@ -281,8 +361,8 @@ export function client({ change, notify }) {
       state.folderSubscriptions = true
     }
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
-      const { name, species, color } = window.zooPet
-      state.pet = { name, species, color }
+      const { name, species, color, sketch } = window.zooPet
+      state.pet = { name, species, color, ...(sketch ? { sketch } : {}) }
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
@@ -344,10 +424,11 @@ export function client({ change, notify }) {
     }
     if (path === 'pet') {
       const pet = { ...state.pet, ...data }
+      if (pet.sketch === null) delete pet.sketch
       if (
         !validShape(pet) ||
         isCreatorName(pet.name) ||
-        Object.keys(data).some((k) => !['name', 'species', 'color'].includes(k))
+        Object.keys(data).some((k) => !['name', 'species', 'color', 'sketch'].includes(k))
       )
         throw Error('请检查动物形象。')
       await persist('mine.js', pet)
@@ -375,33 +456,26 @@ export function client({ change, notify }) {
     } else if (path === 'ability') {
       state.ability = { trigger: data.trigger, prompt: data.prompt, line: data.line }
     } else if (path === 'remove') {
+      examples = examples.filter((p) => p.id !== data.target)
       state.imports = state.imports.filter((p) => p.id !== data.target)
     } else throw Error('未知的本地操作。')
     save()
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([edition([state.pet])], { type: 'text/javascript' }))
+  function download(pet = state.pet) {
+    const url = URL.createObjectURL(new Blob([edition([pet])], { type: 'text/javascript' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'sketch.js'
+    link.download = pet.id?.startsWith('sample_') ? pet.id.slice(7) + '.js' : 'sketch.js'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 30000)
   }
   async function importFile(file) {
     const [item] = await readAnimals(file)
-    // A sketch carries no account or tracking ID. Reopening an identical
-    // appearance should leave a single visitor and consume no extra slots.
-    if (
-      state.imports.some(
-        (a) =>
-          a.name === item.name &&
-          a.species === item.species &&
-          a.color.toLowerCase() === item.color.toLowerCase(),
-      )
-    )
-      return
     if (isCreatorName(item.name))
       throw Error(message('This name belongs to the creator.', '这是创作者保留的名字。'))
+    // A sketch carries no account or tracking ID. Reopening an identical
+    // appearance should leave a single visitor and consume no extra slots.
+    if (state.imports.some((a) => sameAppearance(a, item))) return
     if (state.imports.length >= 6)
       throw Error(message('Remove an imported animal first.', '请先移除一只已导入的动物。'))
     state.imports.push({ ...item, id: 'local_' + crypto.randomUUID() })
@@ -420,5 +494,5 @@ export function client({ change, notify }) {
     nextPull = 0
     schedule()
   })
-  return { start, refresh, api, download, importFile }
+  return { start, refresh, api, download, importFile, gallery }
 }

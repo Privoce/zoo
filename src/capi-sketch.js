@@ -17,7 +17,11 @@ function install(p, animal, paint, kinds, reserved, starter) {
     /^#[0-9a-f]{6}$/i.test(other.color)
   // A standalone capi.js sketch has no personal file. The downloaded viewer does.
   const invalid = !valid && (!subscribed || p.document?.querySelector('script[src="./mine.js"]'))
-  const mine = valid ? { name: other.name, species: other.species, color: other.color } : invalid ? starter : null
+  const mine = valid
+    ? { name: other.name, species: other.species, color: other.color, sketch: other.sketch }
+    : invalid
+      ? starter
+      : null
   const warning = invalid
     ? p.navigator?.language?.startsWith('zh')
       ? '请检查 mine.js，名字限 1–12 字，不含表情'
@@ -143,6 +147,7 @@ export function capiPage() {
   <script defer src="./mine.js"></script>
   <script defer src="./subscriptions.js"></script>
   <script defer src="./greeting.js"></script>
+  <script defer src="./artist.js"></script>
   <script defer src="./capi.js"></script>
 </head>
 <body><main></main></body>

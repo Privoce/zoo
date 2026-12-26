@@ -222,7 +222,7 @@ new window.p5((p) => {
         still ? 0 : joy,
       )
       const caption =
-        author.handle === 'suhan1996'
+        author.handle === 'suhan1996' || animal.sketch
           ? animal.name
           : animal.name + '   /   ' + species[animal.species][zh ? 0 : 2]
       const capWidth = Math.min(ui.width(caption, 12, 500, true), width - 42)

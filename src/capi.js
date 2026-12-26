@@ -21,7 +21,13 @@ export function capiPack(base, creators = loadCreators()) {
   const id = 'creator_suhan1996'
   const feed = creatorFeed({ ...animal, id, author, posts }, base)
   const profile = { id, animal, author, rss: feed.author.feed }
-  const personal = { starter: starterAnimal, templates, zoo: base + '/' }
+  const personal = {
+    starter: starterAnimal,
+    templates,
+    zoo: base + '/',
+    gallery: base + '/viewer.html?gallery',
+    examples: ['sumi.js', 'vela.js'].map((name) => base + '/capi/' + name),
+  }
   const prompt = {
     prompt: template(animal).prompt,
     event: 'new_conversation',
@@ -39,6 +45,16 @@ export function capiPack(base, creators = loadCreators()) {
   add('creators.json', 'application/json', json(creators.map(({ author, animal }) => ({ author, animal }))))
   add('animal.json', 'application/json', json(profile))
   add('templates.json', 'application/json', json(templates))
+  add(
+    'sumi.js',
+    'text/javascript',
+    readFileSync(new URL('../examples/characters/sumi.js', import.meta.url), 'utf8'),
+  )
+  add(
+    'vela.js',
+    'text/javascript',
+    readFileSync(new URL('../examples/characters/vela.js', import.meta.url), 'utf8'),
+  )
   add('mine.js', 'text/javascript', localAnimal(starterAnimal))
   add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'follow' }))
   add('prompt.json', 'application/json', json(prompt))
@@ -71,7 +87,11 @@ export function capiPack(base, creators = loadCreators()) {
     directory: base + '/creators.json',
     libraryRSS: base + '/feed/library.xml',
     download: base + '/capi/capi.zip',
-    files: { ...Object.fromEntries(files.map((f) => [f.name, f.uri])), 'p5.min.js': base + '/capi/p5.min.js' },
+    files: {
+      ...Object.fromEntries(files.map((f) => [f.name, f.uri])),
+      'p5.min.js': base + '/capi/p5.min.js',
+      'artist.js': base + '/capi/artist.js',
+    },
   }
   add('manifest.json', 'application/json', json(manifest))
   return { manifest, files, instructions }

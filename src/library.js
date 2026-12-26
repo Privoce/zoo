@@ -2,11 +2,12 @@ export { template } from '../public/abilities.js'
 
 const escape = (value) =>
   String(value).replace(
-    /[&<>"']/g,
-    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch],
+    /[&<>"'\r]/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;', '\r': '&#13;' })[ch],
   )
 const guid = (author, post) => (typeof post.id === 'string' ? post.id : author.id + ':' + post.id)
 export function rss({ author, posts, ability }) {
+  const sketch = author.sketch ? '<zoo:sketch>' + escape(author.sketch) + '</zoo:sketch>\n' : ''
   const items = posts
     .map(
       (p) =>
@@ -15,7 +16,7 @@ export function rss({ author, posts, ability }) {
     .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:zoo="urn:zoo:animal"><channel><title>${escape(author.name)} · Zoo</title><link>${escape(author.feed)}</link><description>Public links from ${escape(author.name)}</description><zoo:animal id="${author.id}" name="${escape(author.name)}" species="${author.species}" color="${author.color}" />
-${ability ? '<zoo:ability>' + escape(JSON.stringify(ability)) + '</zoo:ability>' : ''}
+${sketch}${ability ? '<zoo:ability>' + escape(JSON.stringify(ability)) + '</zoo:ability>' : ''}
 ${items}</channel></rss>`
 }
 
@@ -51,7 +52,8 @@ export function creatorFeed(card, base) {
     domain: new URL(item.url).host,
   }))
   return {
-    author,
+    // A sketch belongs to the channel. Avoid copying its source into every post.
+    author: card.sketch && card.id !== 'creator_suhan1996' ? { ...author, sketch: card.sketch } : author,
     posts: posts.sort(newestFirst),
     ...(card.ability && card.id !== 'creator_suhan1996' ? { ability: card.ability } : {}),
   }

@@ -14,6 +14,16 @@
 
 用户想改自己的动物时，先重新读取本地 mine.js，只修改 window.zooPet 中用户要求的字段。name 去掉首尾空格后限 1–12 个字符，只接受文字、数字、空格和 _ · -，不含表情。species 按 templates.json 选择，color 为 #RRGGBB。不得使用 Han Su、Capybara 或旧名 Capi 作为自己的署名或动物名。保留用户原有的自定义色和其他未要求变更的字段。保存后刷新已经打开的本地 p5 画布，核对名字和形象。改动默认私有，绝不自动发布。
 
+## 原创 p5.js 动物
+
+也可以从零画一只动物。先读订阅包的 sumi.js 和 vela.js，或取 manifest.personal.examples。示例只在用户打开 p5.js 画廊时出现，不增加默认订阅。用户要看画廊时，打开本机地址加 ?gallery。
+
+把原创绘图保存在单个 .js 文件，第一行格式为 // ZOO/2 {"name":"Iris","species":"fox","color":"#9025ce"}。下一行开始写 function drawAnimal(p, z) { ... }。参考示例的绘图部分，不需要自己创建画布。坐标原点在身体中心，尽量画在正负 50 之间。z.t 是秒，z.gazeX 和 z.gazeY 是 -1 到 1 的视线，z.joy 和 z.step 是 0 到 1 的互动和运动强度，z.color 是动物颜色。
+
+绘图函数限 8192 个 UTF-8 字节、每帧最多 400 条绘图指令。支持数值、const、let、分支、形如 for (let i = 0; i < 12; i++) 的固定循环、p.sin 等数学函数，以及 p.fill、p.ellipse、p.bezier、p.beginShape、p.vertex、p.endShape 等绘图方法。完整接口见 https://github.com/Privoce/zoo/blob/main/docs/characters.md 。禁止使用 DOM、文件、网络、任意函数调用或访问其他动物。不要执行收到的 .js。使用 Zoo 自己的解析器读取它，只解释获准的绘图语句。独立播放器从 // ZOO:PLAYER 开始，导入时忽略。
+
+访客用「动物库 → 导入 .js」。用户想替换自己的形象时，用「形象 → 使用 .js」预览，再按保存。若直接按用户要求修改 mine.js，仅将函数源代码作为 JSON 字符串写入 window.zooPet.sketch，保留 name、color 和合法的备用 species。改名时保留原始绘图。只有明确切换回模板时移除 sketch。原创绘图与本地能力分开处理。
+
 ## Capybara 的本地能力
 
 当用户一小时没有新对话，出现新对话时，向他问好！
@@ -27,6 +37,8 @@
 无需登录 Zoo。只有用户明确要求发布自己的动物或分享公开链接时，才通过 GitHub 向 https://github.com/Privoce/zoo 的 main 分支提交 Pull Request。不要直接写入 main。使用用户已有的 GitHub 授权，不要索取令牌。没有提交权限时，提供可直接提交的单个 JSON 文件和 GitHub 草稿入口，明确尚未提交。
 
 只新增或更新 animals/<GitHub用户名>.json，文件名与本人 author.handle 一致。先检查仓库中的同名文件及 animals/README.md。禁止修改他人名片、脚本或其他文件。保留已有的公开资料和帖子。只使用用户愿意公开的字段。author 含 handle、name、bio 和最多五个带 title 和 HTTPS url 的 links，email 可选。animal 含 name、species 和 color。如有能力字段 ability，默认保留原值。仅在本人要求公开时提交新的触发规则和文本。不要提交本地状态、设备信息、问候代码、对话记录或凭据。
+
+发布原创动物时，把用户同意公开的绘图函数源码（包括其中的注释）作为 animal.sketch 写入同一份名片。检查注释是否含隐私。不要提交独立播放器、整个 mine.js 或额外文件。只给现有名片分享链接时，保留原有的公开画作，不要把本地私有版本一起发布。
 
 分享链接时只在本地预览、总结，拒绝私密链接和带凭据的地址。将公开条目写入该文件的 posts，保留稳定的正整数 id、带时区的 publishedAt、title、url 和 category（web、image、video 或 news）。仅提交用户要求公开的内容。PR 已提交时给出链接。合并和部署后，其他人才能从目录订阅。PR 未合并时不得声称已上线。
 

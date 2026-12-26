@@ -18,6 +18,19 @@ const pocket = [
   [0.236, 0.8, 0.57],
   [0.8, 0.482, 0.435],
 ]
+// Four figures can use the open corners without shrinking the visitors.
+const quartet = [
+  [0.18, 0.6, 1.21],
+  [0.8, 0.385, 1.2],
+  [0.404, 0.243, 1.49],
+  [0.574, 0.707, 1.5],
+]
+const tallQuartet = [
+  [0.265, 0.176, 1.17],
+  [0.704, 0.795, 1.17],
+  [0.7, 0.348, 1.48],
+  [0.292, 0.61, 1.51],
+]
 export function field(p) {
   const c = p.drawingContext
   const actors = new Map()
@@ -95,7 +108,9 @@ export function field(p) {
               : i === 0
                 ? [0.329, 0.423, 1.5]
                 : [0.678, 0.556, pet.species === 'capybara' ? 1.54 : 1.27]
-            : (slim && !flat ? pocket : positions)[k % 6]
+            : n === 4
+              ? (stacked ? tallQuartet : quartet)[i]
+              : (slim && !flat ? pocket : positions)[k % 6]
       const size = base * weight * (pet.mine && k !== 0 ? 1.13 : 1)
       const phase = 2.33 * k + 1
       const ux = o.position?.x ?? sx,

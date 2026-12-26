@@ -9,7 +9,7 @@ const repo = 'https://github.com/Privoce/zoo'
 
 const origin = () => (window.zooPet ? 'https://zoo-mcp-library.vercel.app' : location.origin)
 const reserved = (value) => isCreatorName(value.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, ''))
-const shape = ({ name, species, color }) => ({ name, species, color })
+const shape = ({ name, species, color, sketch }) => ({ name, species, color, ...(sketch ? { sketch } : {}) })
 
 // Preserve the file-local IDs, never the namespaced IDs used by the reader.
 // An unreadable or incomplete feed must not turn into a draft with empty history.
@@ -23,7 +23,8 @@ async function reviewedPosts(id, L) {
     })
     if (!response.ok || response.headers.get('X-Zoo-Feed') === 'stale') throw Error()
     const xml = await response.text()
-    const { posts, ability } = readFeed(xml, id)
+    const { posts, ability, animal } = readFeed(xml, id)
+    if (!animal || (xml.includes('<zoo:sketch') && !animal.sketch)) throw Error()
     if (posts.length !== (xml.match(/<item(?:\s|>)/g) || []).length) throw Error()
     const prefix = id + '/zoo:' + id + ':'
     const entries = posts.map((post) => {
@@ -38,7 +39,7 @@ async function reviewedPosts(id, L) {
         category: post.category,
       }
     })
-    return { posts: entries, ability }
+    return { posts: entries, ability, animal }
   } catch {
     throw Error(L('Could not verify existing posts. Try again.', '无法核对已有分享，请重试。'))
   }
@@ -124,6 +125,7 @@ export function socialPages({
   clipboard,
   ability,
   local,
+  net,
   chooseFile,
 }) {
   const { page, data: d, me, park, library } = s
@@ -175,13 +177,18 @@ export function socialPages({
       gap(72)
     }
     gap(18)
-    button(L('Import .js', '导入 .js'), chooseFile)
+    button(L('Import .js', '导入 .js'), () => chooseFile())
+    button(library.gallery ? L('Leave gallery', '退出画廊') : L('p5.js gallery', 'p5.js 画廊'), async () => {
+      await net.gallery(!library.gallery)
+      if (s.data === d) close()
+    })
     return L('Library', '动物库')
   }
   if (page === 'other') {
     const a = find(d.pet.id) || d.pet
     if (slim || park.animals.length !== 1 || park.animals[0]?.id !== a.id) preview([a], slim ? 120 : 145)
     if (a.kind === 'imported') {
+      if (a.sketch) button(L('Export .js', '导出 .js'), () => net.download(a), { icon: 'save' })
       button(L('Remove', '移除'), async () => {
         await set('remove', { target: a.id })
         close()
@@ -436,9 +443,6 @@ export function socialPages({
         (reserved(handle) && existing?.id !== 'creator_suhan1996')
       )
         throw Error(L('Check your GitHub username.', '请检查 GitHub 用户名。'))
-      const animal = shape(existing && (sharing || founder) ? existing : me.pet)
-      if (!founder && reserved(animal.name))
-        throw Error(L('Choose your own animal name.', '请使用自己的动物名。'))
       let author = existing?.author
       if (existing && (!Array.isArray(author.links) || typeof author.bio !== 'string'))
         throw Error(L('Profile unavailable.', '暂时无法读取名片。'))
@@ -467,6 +471,11 @@ export function socialPages({
         const history = existing ? await reviewedPosts(existing.id, L) : { posts: [] }
         if (s.data !== d || d.handle?.trim() !== handle) return
         const posts = history.posts
+        // Adding a link must preserve the last published drawing, even if
+        // the owner is working on a different sketch in this browser.
+        const animal = shape(existing && (sharing || founder) ? history.animal : me.pet)
+        if (!founder && reserved(animal.name))
+          throw Error(L('Choose your own animal name.', '请使用自己的动物名。'))
         // Preserve the reviewed public ability unless its owner explicitly replaces it.
         const skill = founder ? undefined : (!sharing && d.sharedAbility) || history.ability
         if (skill && (!skill.prompt.trim() || !skill.line.trim()))
@@ -502,6 +511,10 @@ export function socialPages({
     const { author, animal, ability: skill } = d.record
     preview([animal], 135)
     caption('@' + author.handle + '   /   ' + author.name)
+    if (animal.sketch)
+      block(L('The p5 sketch code will be public on GitHub.', 'p5 作品的源代码将在 GitHub 公开。'), {
+        color: ink,
+      })
     if (skill) {
       const triggers = {
         arrival: L('Open Zoo', '打开 Zoo'),
