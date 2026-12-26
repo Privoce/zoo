@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
+import * as blob from '@vercel/blob'
 import { isGuestHandle, verifyGuestCard } from './guest.js'
 
 const key = 'submissions/v1/inbox.json'
@@ -9,28 +9,37 @@ const windowMs = 15 * 60 * 1000
 
 // Production and the trusted Actions job share one small, private FIFO. No
 // browser, preview deployment or contributor receives a storage credential.
-const storage = {
-  async read() {
-    const result = await get(key, { access: 'private', useCache: false })
-    if (!result) return null
-    if (result.statusCode !== 200 || !result.blob.etag) throw Error('Missing inbox revision')
-    return { state: await new Response(result.stream).json(), etag: result.blob.etag }
-  },
-  async save(state, etag) {
-    try {
-      await put(key, JSON.stringify(state), {
+export function privateStorage({ get, put } = blob) {
+  return {
+    async read() {
+      // A compressed response carries a weak ETag. Blob conditional writes
+      // require the exact revision of the stored bytes even for large drawings.
+      const result = await get(key, {
         access: 'private',
-        contentType: 'application/json',
-        addRandomSuffix: false,
-        ...(etag ? { ifMatch: etag } : { allowOverwrite: false }),
+        useCache: false,
+        headers: { 'accept-encoding': 'identity' },
       })
-      return true
-    } catch (error) {
-      // A very first write may also race another create. Re-read the winner.
-      if (error instanceof BlobPreconditionFailedError || (!etag && (await this.read()))) return false
-      throw error
-    }
-  },
+      if (!result) return null
+      if (result.statusCode !== 200 || !result.blob.etag || result.blob.etag.startsWith('W/'))
+        throw Error('Missing inbox revision')
+      return { state: await new Response(result.stream).json(), etag: result.blob.etag }
+    },
+    async save(state, etag) {
+      try {
+        await put(key, JSON.stringify(state), {
+          access: 'private',
+          contentType: 'application/json',
+          addRandomSuffix: false,
+          ...(etag ? { ifMatch: etag } : { allowOverwrite: false }),
+        })
+        return true
+      } catch (error) {
+        // A very first write may also race another create. Re-read the winner.
+        if (error instanceof blob.BlobPreconditionFailedError || (!etag && (await this.read()))) return false
+        throw error
+      }
+    },
+  }
 }
 
 export function productionInbox() {
@@ -60,7 +69,7 @@ function admit(state, address, now) {
   return true
 }
 
-export function createInbox(store = storage, clock = Date.now) {
+export function createInbox(store = privateStorage(), clock = Date.now) {
   // Reapply each change to the latest revision on a concurrent write. Never
   // report a successful submission before the conditional save has succeeded.
   async function update(change) {

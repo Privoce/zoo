@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPair, SignJWT } from 'jose'
 import { guestCard } from '../src/guest.js'
-import { createInbox } from '../src/inbox.js'
+import { createInbox, privateStorage } from '../src/inbox.js'
 import { authenticateWorker, reviewEndpoint } from '../src/review.js'
 
 function memory() {
@@ -153,4 +153,41 @@ test('the worker endpoint validates GitHub identity, workflow, main branch, even
     ok: true,
   })
   assert.deepEqual((await request(await sign({}))).payload, { card: null })
+})
+
+test('a large sketch is acknowledged using the stored bytes’ strong ETag, even behind compression', async () => {
+  let text = null,
+    rev = 0
+  const store = privateStorage({
+    async get(key, options) {
+      assert.equal(options.access, 'private')
+      assert.equal(options.useCache, false)
+      if (!text) return null
+      const weak = text.length > 1024 && options.headers?.['accept-encoding'] !== 'identity'
+      return {
+        statusCode: 200,
+        blob: { etag: (weak ? 'W/' : '') + '"' + rev + '"' },
+        stream: new Response(text).body,
+      }
+    },
+    async put(key, value, options) {
+      assert.equal(options.access, 'private')
+      if (text) assert.equal(options.ifMatch, '"' + rev + '"')
+      else assert.equal(options.allowOverwrite, false)
+      text = value
+      rev++
+    },
+  })
+  const inbox = createInbox(store)
+  const big = guestCard({
+    author: { name: 'River' },
+    animal: {
+      ...card().animal,
+      sketch: 'function drawAnimal(p,z) { /*' + 'ink '.repeat(560) + '*/ p.circle(0,0,40) }',
+    },
+  })
+  assert.equal((await inbox.submit(big, 'client')).state, 'queued')
+  assert.equal(await inbox.ack(big.author.handle, 2), true)
+  assert.equal(await inbox.next(), null)
+  assert.equal((await inbox.submit(big, 'client')).reviewUrl, 'https://github.com/Privoce/zoo/pull/2')
 })
