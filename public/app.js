@@ -1,3 +1,4 @@
+import { L, language, toggleLanguage } from './i18n.js'
 import { companions, callAnimal } from './companion.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
@@ -13,7 +14,7 @@ new window.p5((p) => {
     drag: null,
     hover: null,
     focus: null,
-    language: navigator.language.startsWith('zh') ? 'zh' : 'en',
+    language: language(),
     sound: false,
     theme: paper,
     speed: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1,
@@ -25,7 +26,6 @@ new window.p5((p) => {
     my: null,
     loading: true,
   }
-  const L = (en, zh) => (state.language === 'zh' ? zh : en)
   let c,
     ui,
     garden,
@@ -226,12 +226,27 @@ new window.p5((p) => {
       if (state.page) drawPanel(panel)
       else {
         labels(arr)
-        ui.word(L('Library', '动物库'), w - margin, logoY + logoSize / 2, () => open('library'), {
+        const headerY = logoY + logoSize / 2
+        ui.word(L('Library', '动物库'), w - margin - 56, headerY, () => open('library'), {
           key: 'library',
           align: 'right',
           size: w < 600 ? 15 : 17,
           weight: 550,
           arrow: true,
+        })
+        const tx = w - margin - 14
+        const hot = ui.hit(
+          'language',
+          L('Switch to Chinese', '切换为英文'),
+          tx - 22,
+          headerY - 22,
+          44,
+          44,
+          toggleLanguage,
+        )
+        ui.label(L('中文', 'EN'), tx, headerY, w < 600 ? 14 : 15, {
+          align: 'center',
+          color: hot ? theme.spot : theme.muted,
         })
         ui.hit(
           'directory',

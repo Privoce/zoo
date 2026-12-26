@@ -1,10 +1,13 @@
+import { deviceLanguage } from '../public/i18n.js'
 import { portrait, species as speciesMap } from '../public/animals.js'
 import { isCreatorName } from '../public/author.js'
 import { starterAnimal } from '../public/starter.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint, kinds, reserved, starter) {
+function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
+  const lang = detectLanguage(p.navigator)
+  if (p.document?.documentElement) p.document.documentElement.lang = lang
   Object.freeze(animal)
   const subscribed = !p.zooSubscriptions || p.zooSubscriptions.creator_suhan1996 === 'follow'
   const other = p.zooPet
@@ -30,7 +33,7 @@ function install(p, animal, paint, kinds, reserved, starter) {
     .map((card) => card.animal)
   const animals = [subscribed && animal, mine, ...adopted].filter(Boolean)
   const warning = invalid
-    ? p.navigator?.language?.startsWith('zh')
+    ? lang === 'zh'
       ? '请检查 mine.js，名字限 1–12 字，不含表情'
       : 'Check mine.js · 1–12 characters, no emoji'
     : ''
@@ -153,7 +156,7 @@ function install(p, animal, paint, kinds, reserved, starter) {
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capybara / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()})
 `
 }
 

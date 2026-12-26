@@ -127,6 +127,16 @@ test('The offline viewer loads local dependencies in order and exports only disp
   assert.doesNotMatch(html + js, /https?:|fetch\(|postMessage|localStorage|sessionStorage|WebSocket/)
 })
 
+test('the file preview uses the local language list without fetching or storing preferences', () => {
+  const p = {
+    navigator: { languages: ['fr-FR', 'zh-CN', 'en-US'] },
+    document: { documentElement: {}, querySelector: () => true },
+    addEventListener() {},
+  }
+  runInNewContext(capiSketch(animal), { window: p })
+  assert.equal(p.document.documentElement.lang, 'zh')
+})
+
 test('file preview draws adopted animals with the personal pet on the same canvas, independent of following', () => {
   const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const directory = ['Sumi', 'Vela', 'Yuzu'].map((name) => ({

@@ -1,7 +1,6 @@
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
-
-const message = (en, zh) => (globalThis.navigator?.language?.startsWith('zh') ? zh : en)
+import { L as message, language } from './i18n.js'
 
 // Read a legacy data header or a bounded drawing. Never run an imported JS file.
 export async function readAnimals(file) {
@@ -110,10 +109,11 @@ function validShape(pet) {
 
 // Only read the documented RSS fields. No HTML, enclosure or script in an item is executed.
 export function readFeed(xml, id) {
-  if (xml.length > 512000 || /<!DOCTYPE/i.test(xml)) throw Error('Invalid feed')
+  if (xml.length > 512000 || /<!DOCTYPE/i.test(xml)) throw Error(message('Invalid RSS feed.', 'RSS 内容无效。'))
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
   const shape = doc.getElementsByTagNameNS('urn:zoo:animal', 'animal')[0]
-  if (doc.querySelector('parsererror') || shape?.getAttribute('id') !== id) throw Error('Unexpected feed')
+  if (doc.querySelector('parsererror') || shape?.getAttribute('id') !== id)
+    throw Error(message('Unexpected RSS feed.', 'RSS 内容与订阅不符。'))
   const animal = Object.fromEntries(['name', 'species', 'color'].map((k) => [k, shape.getAttribute(k)]))
   const sketch = doc.getElementsByTagNameNS('urn:zoo:animal', 'sketch')[0]
   if (sketch && id !== founder) {
@@ -207,6 +207,7 @@ export function client({ change, notify }) {
         mcp: origin + '/mcp/' + (id === founder ? 'capi' : id),
       }
       if (mode !== 'off') {
+        // Keep consent tied to the reviewed ability across UI language changes.
         item.revision = JSON.stringify([id, cached?.ability || template(item)])
         for (const post of cached?.posts || []) posts.push({ ...post, author: item })
         if (id === founder || mode === 'adopt')
@@ -267,7 +268,7 @@ export function client({ change, notify }) {
         !/^[a-z0-9-]{1,39}$/i.test(author.handle) ||
         author.handle !== node.getAttribute('handle')
       )
-        throw Error('Invalid profile')
+        throw Error(message('Invalid creator profile.', '作者名片无效。'))
       return { author, animal }
     })
     if (!next.some((c) => c.author.handle === 'suhan1996')) return
@@ -292,7 +293,7 @@ export function client({ change, notify }) {
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
         })
-        if (!res.ok) throw Error('RSS unavailable')
+        if (!res.ok) throw Error(message('RSS unavailable.', '暂时无法读取 RSS。'))
         const data = readFeed(await res.text(), id)
         if (!state.subscriptions[id]) return
         if (res.headers.get('X-Zoo-Feed') === 'stale') {
@@ -420,10 +421,10 @@ export function client({ change, notify }) {
   async function api(path, data) {
     if (path.startsWith('ability') && !data) {
       const id = new URLSearchParams(path.split('?')[1]).get('target')
-      if (!id) return state.ability || template(state.pet, navigator.language.startsWith('zh') ? 'zh' : 'en')
+      if (!id) return state.ability || template(state.pet, language())
       const item = cards.find((c) => c.id === id && c.mode !== 'off')
-      if (!item) throw Error('请先订阅。')
-      return { ...(feeds.get(id)?.ability || template(item)), revision: item.revision }
+      if (!item) throw Error(message('Subscribe first.', '请先订阅。'))
+      return { ...(feeds.get(id)?.ability || template(item, language())), revision: item.revision }
     }
     if (path === 'pet') {
       const pet = { ...state.pet, ...data }
@@ -433,7 +434,7 @@ export function client({ change, notify }) {
         isCreatorName(pet.name) ||
         Object.keys(data).some((k) => !['name', 'species', 'color', 'sketch'].includes(k))
       )
-        throw Error('请检查动物形象。')
+        throw Error(message('Check your animal’s appearance.', '请检查动物形象。'))
       await persist('mine.js', pet)
       state.pet = pet
     } else if (path === 'subscribe') {
@@ -443,7 +444,7 @@ export function client({ change, notify }) {
         !['follow', 'off', 'adopt'].includes(mode) ||
         (target === founder && mode === 'adopt')
       )
-        throw Error('无法订阅。')
+        throw Error(message('Could not update this subscription.', '无法更新订阅。'))
       const next = { ...state.subscriptions }
       if (mode === 'off') delete next[target]
       else next[target] = mode
@@ -463,7 +464,7 @@ export function client({ change, notify }) {
     } else if (path === 'remove') {
       if (galleryFiles.has(data.target)) hiddenPreviews.add(data.target)
       state.imports = state.imports.filter((p) => p.id !== data.target)
-    } else throw Error('未知的本地操作。')
+    } else throw Error(message('Unknown local action.', '未知的本地操作。'))
     save()
   }
   function download(pet = state.pet) {

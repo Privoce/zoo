@@ -10,6 +10,8 @@ https://zoo-mcp-library.vercel.app/mcp
 
 无需注册或登录 Zoo。在支持本地文件和命令的 AI 软件里，可以说「在本地运行这个 Zoo」。首次使用时，AI 从 Zoo Library 取回文件，再在本机启动 p5.js 画布。连接 MCP 本身不会静默安装程序。
 
+Zoo 默认按本机浏览器的语言偏好显示中文或英文。点画布右上角的 **中文** 或 **EN** 切换。选择只保存在当前浏览器，切回本机语言就恢复自动选择。
+
 ![Milo 和 Capybara](docs/screens/home.png)
 
 **Milo 是你的。** 点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。

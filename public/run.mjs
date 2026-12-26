@@ -1,4 +1,5 @@
 // Run from a downloaded Zoo folder with Node.js 24. No package install.
+import { L } from './i18n.js'
 import { createServer } from 'node:http'
 import { constants, readFileSync, renameSync } from 'node:fs'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
@@ -9,7 +10,12 @@ import { compileCharacter } from './character.js'
 import { galleryIds, localAnimal, localDirectory, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
-  console.log('node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。')
+  console.log(
+    L(
+      'node run.mjs  ·  Run Zoo locally on port 4328. Set PORT=0 for a free port. Press Ctrl+C to stop.',
+      'node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。',
+    ),
+  )
   process.exit(0)
 }
 
@@ -27,6 +33,7 @@ const assets = new Set([
   'companion.js',
   'edition.js',
   'field.js',
+  'i18n.js',
   'panels.js',
   'press.js',
   'preview.js',

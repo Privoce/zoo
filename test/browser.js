@@ -99,10 +99,10 @@ async function surface(page) {
   assert.deepEqual(others, [], 'visible controls are painted on the canvas')
 }
 
-async function canvas(width, height) {
+async function canvas(width, height, locale = 'en-US') {
   const context = await browser.newContext({
     viewport: { width, height },
-    locale: 'en-US',
+    locale,
     deviceScaleFactor: 1.5,
     reducedMotion: 'no-preference',
     isMobile: width < 600,
@@ -145,7 +145,7 @@ async function home(page, names = ['Capybara', 'Milo']) {
   await surface(page)
   assert.deepEqual(
     await page.evaluate(() => window.paintedText.map((item) => item.text).sort()),
-    [...names, 'Library'].sort(),
+    [...names, 'Library', '中文'].sort(),
   )
 }
 
@@ -301,6 +301,64 @@ async function landing(width, height, name) {
   for (const name of ['Capybara', 'Sumi', 'Vela', 'Yuzu']) await label(page, name)
   await surface(page)
   await photo(page, 'library-' + width)
+}
+
+async function languages() {
+  const page = await canvas(390, 844, 'zh-CN')
+  const check = async (locale, text, saved) => {
+    await label(page, text)
+    assert.equal(await page.locator('html').getAttribute('lang'), locale)
+    assert.equal(await page.evaluate(() => localStorage.getItem('zoo:language')), saved)
+    await surface(page)
+  }
+  const switchTo = async (text) => {
+    const { x, y } = await label(page, text)
+    await Promise.all([page.waitForEvent('load'), page.touchscreen.tap(x, y)])
+  }
+
+  await page.goto(base)
+  await check('zh', '粘贴到 Codex', null)
+  await photo(page, 'locale-home-zh')
+  await switchTo('EN')
+  await check('en', 'Paste into Codex', 'en')
+  await page.goto(base + '/@zoo-yuzu')
+  await check('en', 'Han Su', 'en')
+  await switchTo('中文')
+  await check('zh', 'Han Su', null)
+  await photo(page, 'locale-profile-zh')
+  await page.goto(base + '/viewer.html')
+  await check('zh', '动物库', null)
+  await click(page, '动物库')
+  await click(page, 'Yuzu')
+  await label(page, '作者')
+  await label(page, 'Han Su')
+  await click(page, '领养')
+  await label(page, '取消领养')
+  await photo(page, 'locale-yuzu-zh')
+  await page.keyboard.press('Escape')
+  await nextPaint(page)
+  await page.keyboard.press('Escape')
+  await label(page, 'Milo')
+  await switchTo('EN')
+  await check('en', 'Library', 'en')
+  await click(page, 'Yuzu')
+  await label(page, 'Remove from Zoo')
+  await click(page, '•••')
+  await click(page, 'Local ability')
+  await label(page, 'I found something to share.')
+  await page.goto(base + '/viewer.html')
+  await switchTo('中文')
+  await check('zh', '动物库', null)
+  await click(page, 'Yuzu')
+  await click(page, '•••')
+  await click(page, '本地能力')
+  await label(page, '我带来一条新发现。')
+  await page.goto(base + '/viewer.html')
+  await click(page, 'Milo')
+  await click(page, '形象')
+  await label(page, '猫')
+  await label(page, '保存')
+  await photo(page, 'locale-appearance-zh')
 }
 
 async function creatorPage() {
@@ -847,6 +905,7 @@ try {
   await landing(1440, 900, 'homepage')
   await landing(390, 844, 'homepage-mobile')
   await creatorPage()
+  await languages()
   await emptyFeeds()
   await readNewsletter()
   await narrowKeyboard()

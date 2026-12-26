@@ -4,11 +4,11 @@ import { portrait, species } from './animals.js'
 import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
+import { language, L, toggleLanguage } from './i18n.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
-const zh = navigator.language.startsWith('zh')
-const L = (en, cn) => (zh ? cn : en)
-document.documentElement.lang = zh ? 'zh' : 'en'
+document.documentElement.lang = language()
+document.title = L('Zoo · Creator', 'Zoo · 作者主页')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const { ink, muted, spot } = paper
 const state = { theme: paper }
@@ -28,7 +28,7 @@ fetch('/creators.json', { credentials: 'omit' })
       const saved = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
       record = saved.find(({ author }) => author.handle.toLowerCase() === handle) || record
     }
-    if (record) document.title = record.author.name + ' × ' + record.animal.name + ' — Zoo'
+    if (record) document.title = record.author.name + ' × ' + record.animal.name + L(' — Zoo', ' · Zoo 作者主页')
     else message = L('Profile not found', '未找到作者主页')
   })
   .catch(() => {
@@ -40,7 +40,7 @@ async function copy() {
     await navigator.clipboard.writeText('https://zoo-mcp-library.vercel.app/@' + record.author.handle)
     copyMessage = L('Link copied', '已复制链接')
   } catch {
-    copyMessage = L('Copy from address bar', '请从地址栏复制')
+    copyMessage = L('Use address bar', '请从地址栏复制')
   }
   clearTimeout(clearMessage)
   clearMessage = setTimeout(() => {
@@ -94,6 +94,7 @@ new window.p5((p) => {
     ui = press(p, state)
     const canvas = p.canvas
     canvas.tabIndex = 0
+    canvas.setAttribute('role', 'application')
     canvas.addEventListener('pointermove', (e) => {
       state.focus = ''
       pointer = where(e)
@@ -162,11 +163,26 @@ new window.p5((p) => {
       ? Math.min(width * 0.52, (figure - 52) * 0.66)
       : Math.min(room * 0.282, (figure - 98) * 0.67)
     p.resizeCanvas(innerWidth, Math.ceil(height), true)
-    p.canvas.setAttribute(
-      'aria-label',
-      [author.name, animal.name, author.bio, ...rows.map((r) => r.title)].join(' · '),
-    )
-    return { slim, pad, width, x, nameSize, name, bio, bioSize, type, spacing, rows, start, head, cx, cy, size }
+    const description = [author.name, animal.name, author.bio, ...rows.map((r) => r.title)].join(' · ')
+    return {
+      slim,
+      pad,
+      width,
+      x,
+      nameSize,
+      name,
+      bio,
+      bioSize,
+      type,
+      spacing,
+      rows,
+      start,
+      head,
+      cx,
+      cy,
+      size,
+      description,
+    }
   }
   p.windowResized = () => {
     layout = null
@@ -184,6 +200,25 @@ new window.p5((p) => {
     ui.reset()
     ui.logo(pad, bar - logo / 2, logo, t)
     hit('home', L('Zoo home', 'Zoo 首页'), pad, bar - 24, logo * 3.2, 48, () => location.assign('/'))
+    if (record) {
+      const copyLabel = p.width < 320 ? L('Copy link', '复制链接') : L('Copy profile link', '复制主页链接')
+      word(copyMessage || copyLabel, p.width - pad - 56, bar, copy, {
+        key: 'copy',
+        align: 'right',
+        size: slim ? 14 : 16,
+      })
+    }
+    const languageX = p.width - pad - 14
+    const active = hit(
+      'language',
+      L('Switch to Chinese', '切换为英文'),
+      languageX - 22,
+      bar - 22,
+      44,
+      44,
+      toggleLanguage,
+    )
+    label(L('中文', 'EN'), languageX, bar, slim ? 14 : 15, { align: 'center', color: active ? spot : muted })
     if (!record) {
       label(message, innerWidth / 2, innerHeight / 2, 20, { align: 'center' })
       word(L('Open Zoo', '进入 Zoo'), innerWidth / 2, innerHeight / 2 + 55, () => location.assign('/'), {
@@ -193,11 +228,6 @@ new window.p5((p) => {
     } else {
       const { author, animal } = record
       const { width, x, nameSize, name, bio, bioSize, type, spacing, rows, start, head, cx, cy, size } = layout
-      word(copyMessage || L('Copy profile link', '复制主页链接'), p.width - pad, bar, copy, {
-        key: 'copy',
-        align: 'right',
-        size: slim ? 14 : 16,
-      })
       const captionY = cy + size * (animal.species === 'capybara' ? 0.64 : 0.79) + 10
       const sound = L('Hear ', '听听') + animal.name + L('', '的叫声')
       const hot = hit(
@@ -224,7 +254,7 @@ new window.p5((p) => {
       const caption =
         author.handle === 'suhan1996' || animal.sketch
           ? animal.name
-          : animal.name + '   /   ' + species[animal.species][zh ? 0 : 2]
+          : animal.name + '   /   ' + species[animal.species][language() === 'zh' ? 0 : 2]
       const capWidth = Math.min(ui.width(caption, 12, 500, true), width - 42)
       glyph('sound', cx - capWidth / 2 - 15, captionY, 16, hot || joy ? spot : ink)
       label(caption, cx - capWidth / 2 + 4, captionY, 12, {
@@ -265,6 +295,6 @@ new window.p5((p) => {
     current = pointer && ui.find(pointer.x, pointer.y)
     state.hover = current?.key
     p.canvas.style.cursor = current ? 'pointer' : 'default'
-    ui.finish()
+    ui.finish(layout?.description || message)
   }
 })

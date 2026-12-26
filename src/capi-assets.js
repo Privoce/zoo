@@ -34,6 +34,7 @@ export function capiAssets(pack) {
     'companion.js',
     'edition.js',
     'field.js',
+    'i18n.js',
     'panels.js',
     'press.js',
     'preview.js',
