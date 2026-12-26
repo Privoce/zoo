@@ -515,6 +515,32 @@ async function staleAppearance() {
   await home(first, ['Capybara', 'Echo'])
 }
 
+async function dragNearCorner() {
+  const page = await canvas(320, 568)
+  await page.goto(base + '/viewer.html')
+  await home(page)
+  const drag = async (name, x, y) => {
+    const at = await label(page, name)
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(x, y, { steps: 16 })
+    await nextPaint(page)
+    await page.mouse.up()
+    await nextPaint(page)
+  }
+  await drag('Capybara', 30, 50)
+  const visitor = await label(page, 'Capybara')
+  assert.ok(visitor.y > 365, 'A subscriber cannot drag Capybara')
+  await drag('Milo', visitor.x - 5, visitor.y - 95)
+  await page.waitForFunction(() => {
+    const a = window.paintedText.find((l) => l.text === 'Milo')
+    const b = window.paintedText.find((l) => l.text === 'Capybara')
+    return a && b && a.y > 395 && Math.hypot(a.x - b.x, a.y - b.y) > 135
+  })
+  await drag('Milo', 20, 50)
+  await page.waitForFunction(() => window.paintedText.some((l) => l.text === 'Milo' && l.x < 120 && l.y < 266))
+}
+
 async function exchangeSketch() {
   const author = await canvas(390, 844)
   await author.goto(base + '/viewer.html')
@@ -564,6 +590,7 @@ try {
   await readNewsletter()
   await narrowKeyboard()
   await staleAppearance()
+  await dragNearCorner()
   await exchangeSketch()
   await pollingAcrossResubscription()
   assert.deepEqual(errors, [])

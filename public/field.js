@@ -41,6 +41,31 @@ export function field(p) {
     const box = bounds(p.width, p.height)
     actor.position = { x: clamp(x / box.w, 0.065, 0.935), y: clamp((y - box.y) / box.h, 0.1, 0.9) }
   }
+  function spacing(a, b, vertical) {
+    const lower = vertical < 0 ? a : b
+    const ears = lower.pet.species === 'rabbit' ? lower.size * 0.15 : 0
+    return (a.size + b.size) * 0.58 + abs(vertical) * (32 + ears)
+  }
+  // A direct push near a corner can pin a visitor over the owner's name.
+  // Slide toward the nearest free direction, leaving room for both labels.
+  function yieldSpace(owner, visitor, box, dt) {
+    const margin = visitor.size * 0.61
+    const top = box.y + visitor.size * 0.57
+    const bottom = box.y + box.h - visitor.size * 0.55 - 17
+    const angle = Math.atan2(visitor.y - owner.y, visitor.x - owner.x)
+    for (let i = 0; i < 32; i++) {
+      const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 16)
+      const space = spacing(owner, visitor, sin(a))
+      const x = owner.x + cos(a) * space
+      const y = owner.y + sin(a) * space
+      if (x < margin || x > box.w - margin || y < top || y > bottom) continue
+      const amount = i ? min(1, dt * 10) : 1
+      visitor.x += (x - visitor.x) * amount
+      visitor.y += (y - visitor.y) * amount
+      return true
+    }
+    return false
+  }
   function arrange(box, env) {
     const { t, dt, mx, my, drag } = env
     const { slim, flat, w, h, y } = box
@@ -105,8 +130,9 @@ export function field(p) {
             dx = b.x - a.x,
             dy = b.y - a.y
           const d = Math.hypot(dx, dy)
-          const overlap = (a.size + b.size) * 0.58 + (abs(dy) / (d || 1)) * 23 - d
+          const overlap = spacing(a, b, dy / (d || 1)) - d
           if (overlap <= 0) continue
+          if (a.pet.mine && yieldSpace(a, b, box, dt)) continue
           for (const [node, side] of [
             [a, -1],
             [b, 1],
