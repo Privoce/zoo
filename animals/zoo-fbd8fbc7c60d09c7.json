@@ -1,0 +1,14 @@
+{
+  "author": {
+    "handle": "zoo-fbd8fbc7c60d09c7",
+    "name": "Zoo Studio",
+    "bio": "An original p5.js sketch made with Codex to test guest submissions.",
+    "links": []
+  },
+  "animal": {
+    "name": "Orbit",
+    "species": "fox",
+    "color": "#3324da",
+    "sketch": "function drawAnimal(p, z) {\n  const t = z.t % (200 * p.PI)\n  const breath = p.sin(1.6 * t)\n  const drift = p.sin(0.9 * t)\n  const kick = z.step * p.sin(8 * t)\n  const turn = -0.38 + 0.08 * drift + 0.045 * z.gazeY + 0.11 * z.joy\n  const moon = t * 1.5 + 0.4 + 1.8 * z.joy\n  const depth = 15 + 2 * breath + 3 * z.joy\n  p.push()\n  p.translate(0, 1.4 * drift - 2.1 * z.joy)\n\n  // The two halves of each orbit pass behind and in front of the body.\n  for (let layer = 0; layer < 2; layer++) {\n    if (layer === 1) {\n      p.push()\n      p.rotate(0.07 * drift + 0.09 * z.gazeX + 0.06 * kick)\n      p.scale(1 - breath * 0.025, 1 + breath * 0.035)\n      p.noStroke()\n      p.fill(z.color)\n      p.beginShape()\n      p.vertex(4, -34)\n      p.bezierVertex(23, -34, 32, -4, 31, 10)\n      p.bezierVertex(30, 27, 13, 34, -7, 33)\n      p.bezierVertex(-24, 32, -36, 20, -31, 2)\n      p.bezierVertex(-27, -15, -13 + 2 * drift, -34, 4, -34)\n      p.endShape(p.CLOSE)\n      p.translate(-1 + 3 * z.gazeX, -8 + 2 * z.gazeY)\n      const blink = p.min(1, 14 * p.abs(p.sin(0.8 * t + 1)))\n      const gaze = 2.25 / p.max(1, p.sqrt(z.gazeX * z.gazeX + z.gazeY * z.gazeY))\n      for (let i = 0; i < 2; i++) {\n        const x = i * 17 - 8.5\n        if (z.joy > 0.28) {\n          p.noFill()\n          p.stroke(255)\n          p.strokeWeight(2.3)\n          p.bezier(x - 4, 1, x - 3, -4, x + 3, -4, x + 4, 1)\n        } else {\n          p.fill(255)\n          p.ellipse(x, 0, 11, 11 * blink + 0.25)\n          p.fill('#13112b')\n          p.ellipse(x + gaze * z.gazeX, gaze * z.gazeY * blink, 6, 6 * blink)\n        }\n      }\n      p.pop()\n    }\n    p.push()\n    p.rotate(turn)\n    const side = layer * 2 - 1\n    for (let j = 0; j < 2; j++) {\n      const r = 43 + 6 * j\n      const h = side * (depth + 5.5 * j)\n      p.noFill()\n      p.strokeWeight(j === 0 ? 4.4 : 1.2)\n      if (j === 0) p.stroke('#ff4921')\n      else p.stroke('#ff9227')\n      p.bezier(-r, 0, -r, h * 0.5523, -r * 0.5523, h, 0, h)\n      p.bezier(0, h, r * 0.5523, h, r, h * 0.5523, r, 0)\n    }\n    const phase = p.sin(moon)\n    if (side * phase >= 0) {\n      p.noStroke()\n      p.fill('#ffb821')\n      p.circle(49 * p.cos(moon), (depth + 5.5) * phase, 9 + 2 * phase)\n    }\n    p.pop()\n  }\n  p.pop()\n}"
+  }
+}
