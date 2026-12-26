@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { verifyProfilePR } from '../scripts/verify-animals.mjs'
+import { guestCard } from '../src/guest.js'
 
 const owner = 'river-7'
 const own = 'animals/river-7.json'
@@ -32,7 +33,7 @@ function fixture(t) {
     }
     return git(['write-tree'])
   }
-  const verify = (base, merge, login = owner) => verifyProfilePR({ base, merge, login }, cwd)
+  const verify = (base, merge, login = owner, head = {}) => verifyProfilePR({ base, merge, login, ...head }, cwd)
   return { tree, verify, empty: tree(), card: tree({ [own]: record }) }
 }
 
@@ -104,4 +105,56 @@ test('untrusted files are parsed as data only, with safe errors', (t) => {
       (error) => !error.message.includes('secret'),
     )
   }
+})
+
+test('only the public repository workflow can propose a new guest card on its matching branch', (t) => {
+  const { tree, verify, empty } = fixture(t)
+  const bot = 'github-actions[bot]'
+  const guest = guestCard({ author: { name: 'River' }, animal: record.animal })
+  const { handle } = guest.author
+  const file = 'animals/' + handle + '.json'
+  const proposed = tree({ [file]: guest })
+  const head = { headRepo: 'Privoce/zoo', headRef: 'zoo/submit-' + handle }
+  assert.equal(verify(empty, proposed, bot, head), true)
+  for (const login of ['suhan1996', owner, handle, 'other[bot]'])
+    assert.throws(() => verify(empty, proposed, login, head))
+  for (const patch of [
+    { headRepo: 'elsewhere/zoo' },
+    { headRepo: undefined },
+    { headRef: 'zoo/submit-river-7' },
+    { headRef: 'zoo/submit-zoo-0000000000000000' },
+    { headRef: undefined },
+  ])
+    assert.throws(() => verify(empty, proposed, bot, { ...head, ...patch }))
+  const upper = handle.toUpperCase()
+  const fake = tree({ ['animals/' + upper + '.json']: { ...guest, author: { ...guest.author, handle: upper } } })
+  assert.throws(() => verify(empty, fake, upper))
+})
+
+test('automation cannot change any existing profile, bypass content IDs, or include other files', (t) => {
+  const { tree, verify, empty } = fixture(t)
+  const guest = guestCard({ author: { name: 'River' }, animal: record.animal })
+  const { handle } = guest.author
+  const file = 'animals/' + handle + '.json'
+  const bot = (base, merge) =>
+    verify(base, merge, 'github-actions[bot]', {
+      headRepo: 'Privoce/zoo',
+      headRef: 'zoo/submit-' + handle,
+    })
+  const proposed = tree({ [file]: guest })
+  assert.throws(() => bot(proposed, empty))
+  assert.throws(() => bot(tree({ [file]: 'existing' }), proposed))
+  const variant = { ['animals/' + handle.toUpperCase() + '.json']: guest }
+  assert.throws(() => bot(tree(variant), tree({ ...variant, [file]: guest })))
+  for (const files of [
+    { [file]: guest, 'src/x.js': 'throw Error()' },
+    { [file]: guest, [own]: record },
+    { [file]: ['120000', '../src/x.js'] },
+    { [file]: ['100755', guest] },
+    { [file]: { ...guest, posts: [] } },
+    { [file]: guestCard({ author: { name: 'Other' }, animal: record.animal }) },
+    { [file]: { ...guest, author: { ...guest.author, name: 'Other' } } },
+    { [founder]: guest },
+  ])
+    assert.throws(() => bot(empty, tree(files)))
 })

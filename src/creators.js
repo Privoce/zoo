@@ -58,7 +58,7 @@ const post = z.strictObject({
   category: z.enum(['web', 'news', 'image', 'video']),
   url: postURL,
 })
-const creator = z.strictObject({
+export const creatorSchema = z.strictObject({
   author: z.strictObject({
     handle,
     name: title,
@@ -92,7 +92,7 @@ const creator = z.strictObject({
 })
 
 export function validateCreator(value, filenameHandle) {
-  const parsed = creator.safeParse(value)
+  const parsed = creatorSchema.safeParse(value)
   if (!parsed.success) {
     const fields = parsed.error.issues.map((issue) => issue.path.join('.') || 'root')
     throw new Error('请检查字段 ' + [...new Set(fields)].join(', '))
@@ -114,6 +114,21 @@ export function validateCreator(value, filenameHandle) {
   return parsed.data
 }
 
+// Apply the same attribution checks to direct contributions and guest submissions.
+export function checkIdentity(card, existing) {
+  const founder = 'suhan1996'
+  if (card.author.handle === founder) return
+  const owner = existing.find((record) => record.author.handle === founder)
+  const reserved = (name) => isCreatorName(name.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, ''))
+  if (
+    reserved(card.author.name) ||
+    reserved(card.animal.name) ||
+    reserved(card.author.handle) ||
+    (owner?.author.email && card.author.email?.toLowerCase() === owner.author.email.toLowerCase())
+  )
+    throw new Error('请使用自己的署名、动物名和联系邮箱。')
+}
+
 // Read reviewed JSON as data only. Never load a contributor module or fetch links.
 export function loadCreators(dir = directory) {
   const entries = readdirSync(dir, { withFileTypes: true })
@@ -123,7 +138,7 @@ export function loadCreators(dir = directory) {
   return entries.map((entry) => {
     const id = entry.name.slice(0, -5)
     if (!entry.isFile() || !handle.safeParse(id).success)
-      throw new Error('animals 目录下的 JSON 必须是以 GitHub 用户名命名的普通文件')
+      throw new Error('animals 目录下的 JSON 必须是以作者标识命名的普通文件')
     if (known.has(id.toLowerCase())) throw new Error('用户名重复 ' + id)
     known.add(id.toLowerCase())
     let data

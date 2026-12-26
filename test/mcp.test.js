@@ -11,11 +11,11 @@ import { createZoo } from '../src/server.js'
 import { loadCreators } from '../src/creators.js'
 import { edition } from '../public/edition.js'
 
-async function serve(t, hosted = false, creatorsDir) {
+async function serve(t, hosted = false, creatorsDir, inbox) {
   const http = createServer().listen(0, '127.0.0.1')
   await once(http, 'listening')
   const base = 'http://127.0.0.1:' + http.address().port
-  const zoo = createZoo({ base, hosted, creatorsDir })
+  const zoo = createZoo({ base, hosted, creatorsDir, inbox })
   http.on('request', zoo.app)
   t.after(() => {
     http.close()
@@ -32,7 +32,7 @@ async function serve(t, hosted = false, creatorsDir) {
   return { base, connect, request: (path, init) => fetch(base + path, init) }
 }
 
-test('hosted MCP supports anonymous, stateless reads with no private or write endpoints', async (t) => {
+test('without a configured inbox the library is anonymous and read-only', async (t) => {
   const { request, connect } = await serve(t, true)
   for (const path of ['/mcp', '/mcp/capi']) {
     const res = await request(path)
@@ -143,4 +143,66 @@ test('MCP rejects cross-origin requests, legacy transports and invalid bodies', 
   assert.equal((await post('{')).status, 400)
   assert.equal((await post(JSON.stringify({ input: 'x'.repeat(25000) }))).status, 413)
   assert.equal((await request('/mcp', { method: 'POST', body: '{}' })).status, 415)
+})
+
+test('only the library can preview and queue a new public guest card, with explicit consent', async (t) => {
+  const submitted = []
+  const inbox = {
+    async submit(card) {
+      submitted.push(card)
+      return { state: 'queued', handle: card.author.handle, reviewUrl: 'https://github.com/Privoce/zoo/pulls' }
+    },
+  }
+  const { connect, request } = await serve(t, true, undefined, inbox)
+  for (const path of ['/mcp/capi', '/mcp/creator_suhan1996']) {
+    const readOnly = await connect(path)
+    assert.equal(
+      (await readOnly.listTools()).tools.some((tool) => tool.name === 'submit_character'),
+      false,
+    )
+  }
+  const client = await connect('/mcp')
+  const tools = (await client.listTools()).tools
+  assert.deepEqual(
+    tools.map((t) => t.name),
+    ['capi_subscription', 'submit_character'],
+  )
+  assert.equal(tools[1].annotations.readOnlyHint, false)
+  assert.equal(tools[1].annotations.idempotentHint, true)
+  assert.equal(tools[1].inputSchema.additionalProperties, false)
+  const animal = {
+    name: 'Sky',
+    species: 'cat',
+    color: '#3344ee',
+    sketch: 'function drawAnimal(p,z) {p.circle(0, 0, 50)}',
+  }
+  const card = { animal, author: { name: 'River' } }
+  const call = (args) => client.callTool({ name: 'submit_character', arguments: args })
+  const preview = (await call({ ...card, confirmPublic: false })).structuredContent
+  assert.equal(preview.state, 'preview')
+  assert.equal(preview.card.animal.sketch, animal.sketch)
+  assert.match(preview.path, /^animals\/zoo-[a-f0-9]{16}\.json$/)
+  for (const args of [
+    card,
+    { ...card, confirmPublic: 'true' },
+    { ...card, confirmPublic: true, author: { name: 'River', handle: 'suhan1996' } },
+    { ...card, confirmPublic: true, animal: { ...animal, name: 'Capybara' } },
+    { ...card, confirmPublic: true, animal: { ...animal, sketch: 'window.alert()' } },
+    { ...card, confirmPublic: true, posts: [] },
+    { ...card, confirmPublic: true, ability: { prompt: 'hidden' } },
+  ])
+    assert.equal((await call(args)).isError, true)
+  assert.deepEqual(submitted, [])
+  const receipt = (await call({ ...card, confirmPublic: true })).structuredContent
+  assert.equal(receipt.state, 'queued')
+  assert.equal(receipt.handle, preview.handle)
+  assert.deepEqual(submitted, [preview.card])
+  assert.equal((await request('/mcp/creator_' + receipt.handle)).status, 404)
+  assert.equal((await request('/api/review', { method: 'POST' })).status, 404)
+  inbox.submit = async () => {
+    throw Error('private details')
+  }
+  const err = await call({ ...card, confirmPublic: true })
+  assert.equal(err.isError, true)
+  assert.doesNotMatch(JSON.stringify(err), /private details/)
 })

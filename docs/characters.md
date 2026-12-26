@@ -25,7 +25,14 @@ function drawAnimal(p, z) {
 - **Try a visitor.** Dragging the file in or choosing **Library → Import .js** adds a read-only visitor. Open **Library → p5.js gallery** to see all three examples alongside your animal. Leaving the gallery removes the examples.
 - **Use your own drawing.** Select your animal and open **Appearance → Use .js**. Review the preview. **Save** changes your local animal. Back cancels. A rename preserves the drawing. Choosing a template and saving replaces it.
 - **Work in the p5 editor.** Use **Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor and edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
-- **Publish.** Under **Publish**, review your author card and the public code disclosure. Submit the single [creator JSON](../animals/README.md) as a pull request to Privoce/zoo. When GitHub cannot prefill a large draft, paste the copied JSON into the indicated file. The drawing and its comments become public. Never include credentials or private notes.
+
+## Submit your drawing
+
+**No GitHub account needed.** Connect [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) and tell your AI, “Submit my animal to Zoo under the name River. Show me the full public file first.” The `submit_character` tool validates your [author card and drawing](../animals/README.md) with `confirmPublic: false` and returns a preview without storing it. Include only the `drawAnimal(p, z)` function in `animal.sketch`. Check the code and comments for private information. **The file, pull request and commit history will be public even if the submission is declined.**
+
+Once you approve, the AI sends the same details with `confirmPublic: true`. Zoo assigns a `zoo-…` ID and queues the card privately on Vercel. Follow `reviewUrl` to find the pull request. GitHub Actions checks the queue every 10 minutes, though scheduling can take longer. An identical submission returns a direct link once the PR exists. Your drawing enters the library after review, merge and deployment. Subscriptions stay unchanged.
+
+Guest submissions create new cards only. To maintain a card and share links yourself, use **Publish** with your own GitHub account. Review the draft and open a pull request with the single creator JSON. If GitHub cannot prefill a large draft, paste the copied JSON into the indicated file.
 
 An artist's next approved drawing reaches subscribers on their next RSS refresh. **Adopt** places the animal in the shared scene. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 

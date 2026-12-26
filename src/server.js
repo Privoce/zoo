@@ -44,7 +44,7 @@ export function staticFiles({ base, directory, feeds, pack }) {
   return files
 }
 
-export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, creatorsDir } = {}) {
+export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, creatorsDir, inbox } = {}) {
   const app = express()
   app.disable('x-powered-by')
   const origin = new URL(base).origin
@@ -93,7 +93,9 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
     res.json(content.pack.manifest)
   })
-  app.all(endpoints, (req, res) => handleCapiMcp(req, res, content.pack))
+  app.all(endpoints, (req, res) =>
+    handleCapiMcp(req, res, content.pack, { inbox, directory: content.directory, base: origin }),
+  )
   app.all('/mcp/:id', (req, res) => {
     const feed = content.feeds.get(req.params.id)
     if (!feed) return res.sendStatus(404)

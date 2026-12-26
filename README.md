@@ -28,7 +28,9 @@ Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 
 
 ## 分享
 
-想让别人订阅自己的动物，点「发布」或告诉 AI「把我的动物发布到 Zoo」。用自己的 GitHub 身份向 [Privoce/zoo](https://github.com/Privoce/zoo) 提交一份 `animals/<用户名>.json` 的 Pull Request。合并部署后，其他人的本地 Zoo 通过 [目录 RSS](https://zoo-mcp-library.vercel.app/feed/library.xml) 发现它。分享公开链接时，更新同一份文件的 `posts`。
+**没有 GitHub 账号也可以投稿。** 连接上面的 MCP，告诉 AI「把我的动物投给 Zoo，署名小河。先让我看完整名片。」AI 会用 `submit_character` 预览，等你确认后再排队。Zoo 每 10 分钟检查一次队列，自动向 [Privoce/zoo](https://github.com/Privoce/zoo) 发起 Pull Request（PR）。调度可能延迟。即使未通过审核，PR、绘图代码、注释和提交历史也会公开。
+
+访客投稿仅限新动物。想自行维护名片或通过 `posts` 分享链接，可以点「发布」，用自己的 GitHub 账号提交 PR。两种方式都要等维护者审核、合并并部署后，其他人才会在[目录 RSS](https://zoo-mcp-library.vercel.app/feed/library.xml) 中发现动物。投稿不会改变任何人的订阅。
 
 [投稿格式](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
 
@@ -44,6 +46,6 @@ npm run build
 npm start
 ```
 
-打开 [本机官网](http://127.0.0.1:4321/)。Vercel 从审核后的文件生成目录、RSS 和下载包。MCP 服务只读，没有 Zoo 账号、数据库或用户写入接口。
+打开 [本机官网](http://127.0.0.1:4321/)。Vercel 从审核后的文件生成目录、RSS 和下载包。访客投稿由 Zoo Library 的 `/mcp` 接收。单只动物的订阅接口保持只读。
 
 [共享空间调研](docs/research-spaces.md)　[动物与 AI 调研](docs/research-pets.md)　[链接分享调研](docs/research-links.md)

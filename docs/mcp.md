@@ -27,9 +27,17 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的订阅信息。客户端还可以单独读取资源。
-- `/mcp/creator_<用户名>` 返回对应名片、p5 草图和 RSS。只有已合并的动物可见。
+- Zoo Library 的 `/mcp` 还提供 `submit_character`，可以[投稿新动物](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
+- `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供订阅。动物库里只显示已经合并并部署的名片。
 - 本地浏览器约每五分钟按需拉取目录和订阅的 RSS。订阅清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
-- 对话修改、问候和生成 GitHub PR 文件都由用户自己的 AI 完成。提交 PR 时才使用 GitHub 授权。没有发布到 Zoo 服务器的接口。
+
+## 访客投稿
+
+在 AI 客户端说「把我的新动物投稿到 Zoo，署名小河，先让我看完整名片」。AI 以 `confirmPublic=false` 调用 `submit_character`，MCP 校验署名和动物资料后返回预览，不会保存。请检查名片、绘图代码和注释。即使 PR 被拒绝，文件和提交历史也会公开。
+
+确认后，AI 将同一份资料以 `confirmPublic=true` 送入 Vercel 私有队列。GitHub Actions 每 10 分钟检查一次队列，自动创建公开 PR，调度可能延迟。`reviewUrl` 先指向对应的 PR 搜索结果，建好 PR 后用相同参数再提交会得到直达链接。只有维护者合并并部署后，动物才会进入目录。若想自行维护资料或分享链接，仍可用自己的 GitHub 账号提交 PR。
+
+[投稿队列运维说明](submissions.md)
 
 ## 可选的本地问候
 

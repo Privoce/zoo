@@ -1,14 +1,34 @@
 # 把你的动物放进 Zoo
 
-使用 Zoo 无需注册或登录。你可以匿名在自己的园区里编辑动物。想把动物放进公开动物库时，使用自己的 GitHub 账号向 [Privoce/zoo](https://github.com/Privoce/zoo) 提交一份名片。每个 GitHub 账号可以维护一个文件，内容包括动物外观、署名、简介和最多五个主页链接。
+使用 Zoo 无需注册或登录。你可以请 Zoo 代交新动物，也可以用自己的 GitHub 账号维护名片。两种方式都会在 [Privoce/zoo](https://github.com/Privoce/zoo) 创建公开的 Pull Request（PR）。维护者审核、合并并完成部署后，动物才会进入公开动物库。
 
-在 Zoo 点自己的动物，选择 **Publish / 发布**，填好公开资料并预览。打开 GitHub 草稿后，还需要在 GitHub 提交 Pull Request（PR）。维护者审核、合并并完成部署后，名片才会出现在公开动物库。你在私人园区里做的后续修改也要经过这个流程才会公开。
+**提交前先检查隐私。** 即使 PR 被拒绝，文件、绘图代码及注释、PR 和提交历史也会公开。只提交自己有权公开的作品。切勿包含凭据、聊天记录、非公开联系方式或带授权参数的私人链接。
 
-**提交前先检查隐私。** 文件、PR 和提交历史都会公开。请使用愿意公开的名字、邮箱和网址。名片不需要任何密钥，切勿粘贴 Zoo、MCP、Webhook 或 GitHub 的凭据、聊天记录、非公开联系方式或带授权参数的私人链接。
+合并部署后，用名片上的 `author.handle` 替换 `https://zoo-mcp-library.vercel.app/@<handle>` 中的 `<handle>`，即可分享动物和作者主页，例如 [Han Su 与 Capybara](https://zoo-mcp-library.vercel.app/@suhan1996)。
 
-合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Capybara](https://zoo-mcp-library.vercel.app/@suhan1996)。
+## 没有 GitHub 账号时
+
+把 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 接入 AI 客户端，告诉它「请帮我投稿自己的动物，署名小河，先给我看完整名片」。下面是 `submit_character` 的预览参数示例。
+
+```json
+{
+  "author": { "name": "小河" },
+  "animal": { "name": "豆花", "species": "rabbit", "color": "#b6a0ef" },
+  "confirmPublic": false
+}
+```
+
+可以补充 `author.bio`、最多五个 `author.links` 和原创的 `animal.sketch`。绘图只传 `drawAnimal(p, z)` 函数。不要传用户名、邮箱、帖子、本地能力或其他文件。Zoo 会生成形如 `zoo-…` 的名片编号。
+
+1. 预览会把以上资料发给 MCP 校验，返回完整名片，不保存或排队。请核对每个字段，包括代码中的注释。
+2. 明确同意公开后，让 AI 保持原参数，只把 `confirmPublic` 改为 `true`。名片进入 Vercel 私有队列。返回的 `reviewUrl` 可以查找对应 PR。
+3. GitHub Actions 每 10 分钟检查一次队列，调度可能延迟。创建 PR 后，再次提交完全相同的参数会返回该 PR 的直达链接。
+
+访客投稿只能新增名片。改动内容会生成新编号，不能更新或撤下原名片。需要自己维护动物、分享链接或配置能力时，请选择下面的 GitHub 方式。
 
 ## 直接在 GitHub 创建名片
+
+每个 GitHub 账号可以维护一份名片。在 Zoo 点自己的动物，选择 **Publish / 发布**，填写资料并预览。打开草稿后，仍需在 GitHub 提交 PR。也可以手动创建文件。
 
 1. 登录 GitHub，打开 [animals 目录](https://github.com/Privoce/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
 2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capybara 的名片](./suhan1996.json)。
@@ -30,9 +50,9 @@
 }
 ```
 
-## 名片格式
+## GitHub 名片格式
 
-所有示例字段都要保留。请使用 UTF-8 JSON。可选字段有 `author.email`、`animal.sketch`、`ability` 和 `posts`。原创画作的函数放进同一个 JSON 文件。不要另外提交 JavaScript、图片或个人配置文件。
+直接向 GitHub 提交时，请保留上方名片示例中的所有字段，使用 UTF-8 JSON。`confirmPublic` 仅用于 MCP 调用。可选字段有 `author.email`、`animal.sketch`、`ability` 和 `posts`。原创画作的函数放进同一个 JSON 文件。不要另外提交 JavaScript、图片或个人配置文件。
 
 例如，自定义动物可以这样填写。公开后订阅者通过 RSS 获得这段绘图函数，旧版客户端显示备用物种。Zoo 只解释[支持的 p5 绘图语句](../docs/characters.md)，不运行任意脚本。函数内的注释也会公开。只发布自己有权分享的作品。
 
@@ -59,7 +79,7 @@
 
 如果已经在本地安装仓库依赖，在仓库根目录运行 `node scripts/verify-animals.mjs` 即可检查格式。校验程序只读取 JSON，不会访问你的链接。
 
-## 分享给订阅者
+## 用 GitHub 分享给订阅者
 
 `author.links` 只展示在作者名片上。希望在 RSS 分享链接时，在同一个文件中添加与 `author`、`animal` 同级的 `posts` 数组。省略该字段或填 `[]` 都会得到空订阅源。
 
@@ -85,12 +105,12 @@
 
 提交 Pull Request 之后，维护者会检查这些链接。审核、合并和部署后，读者可以从 Zoo 和 RSS 看到更新。例如，[Capybara 的 RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml) 只收录 Han Su 发布的分享。
 
-## 更新和撤下
+## 用 GitHub 更新和撤下
 
 想换名字、调整链接或改变外观，打开你现有的 JSON 文件，点击铅笔图标编辑并再次提交 PR。**保留原来的 `posts` 数组及每篇的 `id` 和 `publishedAt`**，只改动你打算更新的字段。用新草稿覆盖整个文件可能会清空已有分享，请在 GitHub 的 **Files changed** 中核对差异。
 
 希望撤下名片时，删除自己的文件并提交 PR。合并、部署后，当前版本会移除这张名片。公开的 Git 历史和他人已经保存的副本仍可能留存。
 
-## 可选的本地能力
+## GitHub 名片可选的本地能力
 
 名片可以包含 `ability`。例如 `{"trigger":"arrival","prompt":"打开 Zoo 时轻声打个招呼。","line":"你好。" }`。触发值可选 `arrival`、`idle` 或 `post`。提示词最多 320 个字符，备用台词最多 80 个字符。提示词随公开名片和个人 RSS 发布，不能包含隐私。它只在订阅者主动启用后影响对应动物的本地表现。

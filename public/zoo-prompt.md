@@ -1,6 +1,6 @@
 # Zoo Prompt
 
-你在用户本地照看 Zoo。运营方只提供公开只读的 Zoo Library MCP。Zoo 不需要登录、注册或密钥。不要创建账号、收集凭据、连接数据库、上传用户的聊天内容或在后台保持连接。
+你在用户本地照看 Zoo。Zoo Library MCP 提供公开订阅和新动物投稿。Zoo 不需要登录、注册或密钥。不要创建账号、收集凭据、连接数据库、上传用户的聊天内容或在后台保持连接。
 
 ## 首次使用
 
@@ -32,9 +32,19 @@
 
 只有用户明确选择启用时，才能配置新对话事件。Codex 可审阅 session.mjs，运行 node session.mjs --init，将 hooks.json 示例中的占位路径改为脚本绝对路径，保留现有配置并由用户审阅和信任钩子。宿主不支持时不要声称问候会自动出现。
 
-## 发布与分享
+## 投稿新动物，无需 GitHub 账号
 
-无需登录 Zoo。只有用户明确要求发布自己的动物或分享公开链接时，才通过 GitHub 向 https://github.com/Privoce/zoo 的 main 分支提交 Pull Request。不要直接写入 main。使用用户已有的 GitHub 授权，不要索取令牌。没有提交权限时，提供可直接提交的单个 JSON 文件和 GitHub 草稿入口，明确尚未提交。
+仅当用户明确要求投稿自己的新动物时，使用 https://zoo-mcp-library.vercel.app/mcp 的 submit_character。单只动物的 MCP 只读。若客户端无法调用工具，说明尚未投稿，提供连接 Zoo Library 的方法。不要要求用户注册 GitHub。
+
+1. 先在本地核对作品归属和隐私。只传 author、animal 和 confirmPublic。author 需要用户愿意公开的署名 name，可附 bio 和最多五个含 title、HTTPS url 的 links。animal 包含 name、species 和 color。原创绘图可附 animal.sketch，只含 drawAnimal(p, z) 函数。检查注释。不要传 handle、邮箱、posts、ability、本地路径、整个文件、播放器、聊天记录、设备信息或凭据。
+2. 先以 confirmPublic=false 发送给 MCP 校验。预览不会保存或排队。向用户展示返回的完整名片，包括生成的 zoo-… 编号、绘图源码和注释。说明文件、PR 和提交历史即使审核未通过也会公开。等待用户明确同意公开这份名片。内容有变化就重新预览和确认。
+3. 只把原参数中的 confirmPublic 改为 true，提交到 Vercel 私有队列。不要把返回的编号加进参数。将 reviewUrl 交给用户。刚排队时这是 PR 搜索链接，尚未创建 PR。GitHub Actions 每 10 分钟检查一次队列，调度可能延迟。PR 创建后，同样的请求会返回直达链接。准确报告结果，未合并部署前不得声称已上线。不要自动订阅。
+
+访客投稿只新增名片。改动内容会生成新编号，不能更新原名片。不要用投稿工具更新、撤下或代发。
+
+## 通过自己的 GitHub 账号发布与分享
+
+如果用户选择用自己的 GitHub 账号发布、维护本人名片或分享公开链接，按用户明确授权的范围向 https://github.com/Privoce/zoo 的 main 分支提交 Pull Request。不要直接写入 main。使用用户已有的 GitHub 授权，不要索取令牌。没有提交权限时，提供可直接提交的单个 JSON 文件和 GitHub 草稿入口，明确尚未提交。
 
 只新增或更新 animals/<GitHub用户名>.json，文件名与本人 author.handle 一致。先检查仓库中的同名文件及 animals/README.md。禁止修改他人名片、脚本或其他文件。保留已有的公开资料和帖子。只使用用户愿意公开的字段。author 含 handle、name、bio 和最多五个带 title 和 HTTPS url 的 links，email 可选。animal 含 name、species 和 color。如有能力字段 ability，默认保留原值。仅在本人要求公开时提交新的触发规则和文本。不要提交本地状态、设备信息、问候代码、对话记录或凭据。
 

@@ -1,26 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { loadCreators, validateCreator } from '../src/creators.js'
-import { isCreatorName } from '../public/author.js'
-
-const founder = 'suhan1996'
-function checkIdentity(card, existing) {
-  if (card.author.handle === founder) return
-  const owner = existing.find((record) => record.author.handle === founder)
-  const reserved = (name) => isCreatorName(name.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, ''))
-  if (
-    reserved(card.author.name) ||
-    reserved(card.animal.name) ||
-    reserved(card.author.handle) ||
-    (owner?.author.email && card.author.email?.toLowerCase() === owner.author.email.toLowerCase())
-  )
-    throw new Error('请使用自己的署名、动物名和联系邮箱。')
-}
+import { checkIdentity, loadCreators, validateCreator } from '../src/creators.js'
+import { isGuestHandle, verifyGuestCard } from '../src/guest.js'
 
 // The working tree stays on the trusted base. Read only the proposed JSON blob
 // from Git, without checking out the merge commit or executing any PR files.
-export function verifyProfilePR({ base, merge, login }, cwd = process.cwd()) {
+export function verifyProfilePR({ base, merge, login, headRef, headRepo }, cwd = process.cwd()) {
   if (![base, merge].every((value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)))
     throw new Error('缺少有效的 GitHub 提交编号。')
   const git = (...args) =>
@@ -40,14 +26,26 @@ export function verifyProfilePR({ base, merge, login }, cwd = process.cwd()) {
     .toString()
     .split('\0')
     .filter(Boolean)
-  if (!files.some((file) => /^animals\/.*\.json$/is.test(file))) return false
-  if (typeof login !== 'string' || login.length > 39 || !/^[a-z\d]+(?:-[a-z\d]+)*$/i.test(login))
+  const guest = login === 'github-actions[bot]' && headRef?.startsWith('zoo/submit-')
+  if (!guest && !files.some((file) => /^animals\/.*\.json$/is.test(file))) return false
+  const handle = guest ? headRef.slice('zoo/submit-'.length) : login
+  if (guest) {
+    if (headRepo !== 'Privoce/zoo' || !isGuestHandle(handle)) throw new Error('访客名片来源无效。')
+  } else if (
+    typeof login !== 'string' ||
+    login.length > 39 ||
+    !/^[a-z\d]+(?:-[a-z\d]+)*$/i.test(login) ||
+    isGuestHandle(login)
+  )
     throw new Error('需要有效的 GitHub 用户名。')
-  const file = 'animals/' + login + '.json'
-  if (files.length !== 1 || files[0] !== file)
-    throw new Error('名片 PR 只能更改 animals/你的GitHub用户名.json 一个文件。')
+  const file = 'animals/' + handle + '.json'
+  if (files.length !== 1 || files[0] !== file) throw new Error('名片 PR 只能更改对应的一个 JSON 文件。')
+  if (guest) {
+    const names = git('ls-tree', '-r', '--name-only', '-z', base, '--', 'animals').toString().split('\0')
+    if (names.some((name) => name.toLowerCase() === file.toLowerCase())) throw new Error('访客只能新增名片。')
+  }
   const entry = git('ls-tree', '-z', merge, '--', file).toString()
-  if (!entry) return true // The PR author deleted their own profile.
+  if (!entry && !guest) return true // The GitHub author deleted their own profile.
   const oid = /^100644 blob ([a-f0-9]{40})\t/.exec(entry)?.[1]
   if (!oid) throw new Error('请提交普通 JSON 文件。')
   let data
@@ -57,8 +55,13 @@ export function verifyProfilePR({ base, merge, login }, cwd = process.cwd()) {
   } catch {
     throw new Error('请提交 UTF-8 编码的有效 JSON。')
   }
-  const card = validateCreator(data, login)
   const existing = loadCreators()
+  if (guest) {
+    const card = verifyGuestCard(data, existing)
+    if (card.author.handle !== handle) throw new Error('访客名片与分支标识不符。')
+    return true
+  }
+  const card = validateCreator(data, login)
   if (
     existing.some(({ author }) => author.handle !== login && author.handle.toLowerCase() === login.toLowerCase())
   )
@@ -71,11 +74,20 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   try {
     if (process.argv.includes('--pull-request')) {
       const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
-      const checked = verifyProfilePR({ base: pr.base.sha, merge: process.env.GITHUB_SHA, login: pr.user.login })
+      const checked = verifyProfilePR({
+        base: pr.base.sha,
+        merge: process.env.GITHUB_SHA,
+        login: pr.user.login,
+        headRef: pr.head.ref,
+        headRepo: pr.head.repo?.full_name,
+      })
       console.log(checked ? 'Zoo · 名片和作者已验证' : 'Zoo · 本次没有名片更改')
     } else {
       const creators = loadCreators()
-      for (const card of creators) checkIdentity(card, creators)
+      for (const card of creators) {
+        if (isGuestHandle(card.author.handle)) verifyGuestCard(card)
+        else checkIdentity(card, creators)
+      }
       console.log('Zoo · 已验证 ' + creators.length + ' 份动物名片')
     }
   } catch (error) {

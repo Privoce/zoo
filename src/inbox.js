@@ -1,0 +1,110 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
+import { isGuestHandle, verifyGuestCard } from './guest.js'
+
+const key = 'submissions/v1/inbox.json'
+const repo = 'https://github.com/Privoce/zoo'
+const maxPending = 40
+const windowMs = 15 * 60 * 1000
+
+// Production and the trusted Actions job share one small, private FIFO. No
+// browser, preview deployment or contributor receives a storage credential.
+const storage = {
+  async read() {
+    const result = await get(key, { access: 'private', useCache: false })
+    if (!result) return null
+    if (result.statusCode !== 200 || !result.blob.etag) throw Error('Missing inbox revision')
+    return { state: await new Response(result.stream).json(), etag: result.blob.etag }
+  },
+  async save(state, etag) {
+    try {
+      await put(key, JSON.stringify(state), {
+        access: 'private',
+        contentType: 'application/json',
+        addRandomSuffix: false,
+        ...(etag ? { ifMatch: etag } : { allowOverwrite: false }),
+      })
+      return true
+    } catch (error) {
+      // A very first write may also race another create. Re-read the winner.
+      if (error instanceof BlobPreconditionFailedError || (!etag && (await this.read()))) return false
+      throw error
+    }
+  },
+}
+
+export function productionInbox() {
+  if (process.env.VERCEL_ENV === 'production' && process.env.BLOB_READ_WRITE_TOKEN) return createInbox()
+}
+
+// The network address never goes into the queue. Rotate the salt and discard
+// the previous window's counters on the next write. Duplicate retries are free.
+function admit(state, address, now) {
+  const day = Math.floor(now / 86400000)
+  const bucket = Math.floor(now / windowMs)
+  if (state.day !== day) {
+    state.day = day
+    state.count = 0
+  }
+  if (state.bucket !== bucket) {
+    state.bucket = bucket
+    state.salt = randomUUID()
+    state.networks = {}
+  }
+  const id = createHash('sha256')
+    .update(state.salt + ':' + address)
+    .digest('hex')
+  if (state.count >= 40 || state.pending.length >= maxPending || state.networks[id] >= 4) return false
+  state.count++
+  state.networks[id] = (state.networks[id] || 0) + 1
+  return true
+}
+
+export function createInbox(store = storage, clock = Date.now) {
+  // Reapply each change to the latest revision on a concurrent write. Never
+  // report a successful submission before the conditional save has succeeded.
+  async function update(change) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const record = await store.read()
+      const state = record?.state ?? { pending: [], receipts: [] }
+      const { value, write } = change(state)
+      if (!write || (await store.save(state, record?.etag))) return value
+    }
+    throw Error('Busy inbox')
+  }
+  return {
+    submit(input, address) {
+      const card = verifyGuestCard(input)
+      const { handle } = card.author
+      return update((state) => {
+        const receipt = state.receipts.find((r) => r.handle === handle)
+        if (receipt) {
+          return { value: { state: 'review', handle, reviewUrl: repo + '/pull/' + receipt.number } }
+        }
+        const query = encodeURIComponent('is:pr head:zoo/submit-' + handle)
+        const value = { state: 'queued', handle, reviewUrl: repo + '/pulls?q=' + query }
+        if (state.pending.some((c) => c.author.handle === handle)) return { value }
+        if (!admit(state, address, clock())) return { value: { state: 'limited' } }
+        state.pending.push(card)
+        return { value, write: true }
+      })
+    },
+    async next() {
+      const record = await store.read()
+      return record?.state.pending[0] ?? null
+    },
+    ack(handle, number) {
+      if (!isGuestHandle(handle) || !Number.isSafeInteger(number) || number < 1) throw Error('Bad receipt')
+      return update((state) => {
+        const receipt = state.receipts.find((r) => r.handle === handle)
+        if (receipt) return { value: receipt.number === number }
+        if (state.pending[0]?.author.handle !== handle) return { value: false }
+        state.pending.shift()
+        // Only the generated handle and the public PR number remain. The
+        // worker also checks closed PRs before creating any branch.
+        state.receipts = [{ handle, number }, ...state.receipts.slice(0, 511)]
+        return { value: true, write: true }
+      })
+    },
+  }
+}
