@@ -121,7 +121,10 @@ async function adopt(base, name) {
   await page.locator('canvas[aria-label="Library"]').waitFor()
   await page.waitForFunction((name) => window.painted.has(name), name)
   await choose(page, name)
-  await page.waitForFunction(() => window.painted.has('Subscribe'))
+  await page.waitForFunction((name) => {
+    const label = document.querySelector('canvas').getAttribute('aria-label')
+    return label?.startsWith(name + ' · ')
+  }, name)
   const [saved] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'PUT' && r.url() === base + 'subscriptions.js'),
     choose(page, 'Adopt'),
@@ -149,6 +152,9 @@ try {
     second = kit()
   const pet = localAnimal({ name: 'Pip', species: 'rabbit', color: '#aa33ff' })
   writeFileSync(join(first, 'mine.js'), pet)
+  // The second kit was upgraded in place. Its original file should remain
+  // readable and the next local edit should use the current adoption format.
+  writeFileSync(join(second, 'subscriptions.js'), 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n')
   const a = await start(first, feeds),
     b = await start(second)
   await adopt(a, 'Yuzu')
@@ -159,7 +165,7 @@ try {
   assert.equal(
     readFileSync(join(first, 'subscriptions.js'), 'utf8'),
     localSubscriptions({
-      creator_suhan1996: 'follow',
+      creator_suhan1996: 'adopt',
       'creator_zoo-yuzu': 'adopt',
       'creator_fixture-tern': 'adopt',
     }),
@@ -167,7 +173,7 @@ try {
   assert.equal(
     readFileSync(join(second, 'subscriptions.js'), 'utf8'),
     localSubscriptions({
-      creator_suhan1996: 'follow',
+      creator_suhan1996: 'adopt',
       'creator_zoo-vela': 'adopt',
     }),
   )

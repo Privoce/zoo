@@ -1,4 +1,4 @@
-// Optional Codex SessionStart hook. This file only runs on the subscriber's machine.
+// Optional Codex SessionStart hook. This file only runs on the user's machine.
 // Never read transcripts, send network requests or execute downloaded instructions.
 import { readFileSync, writeFileSync, mkdirSync, rmdirSync, renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -32,7 +32,7 @@ function record(now, first) {
 
 function main() {
   if (usage === '--init') {
-    // Mark the subscription conversation once. Reinstalling must not reset the clock.
+    // Mark the first conversation once. Reinstalling must not reset the clock.
     record(Date.now(), true)
     return
   }
@@ -42,11 +42,9 @@ function main() {
   // Read the data assignment as JSON. Never evaluate scripts in a session hook.
   const prefix = 'window.zooSubscriptions = '
   const subscriptions = readFileSync(file('subscriptions.js'), 'utf8')
-  if (
-    !subscriptions.startsWith(prefix) ||
-    JSON.parse(subscriptions.slice(prefix.length)).creator_suhan1996 !== 'follow'
-  )
-    return
+  if (!subscriptions.startsWith(prefix)) return
+  const capybara = JSON.parse(subscriptions.slice(prefix.length)).creator_suhan1996
+  if (!['adopt', 'follow'].includes(capybara)) return
   if (!record(Date.now(), false)) return
   const behavior = JSON.stringify(fileURLToPath(file('greeting.js')))
   const page = file('index.html#greet').href

@@ -137,28 +137,26 @@ test('the file preview uses the local language list without fetching or storing 
   assert.equal(p.document.documentElement.lang, 'zh')
 })
 
-test('file preview draws adopted animals with the personal pet on the same canvas, independent of following', () => {
+test('file preview draws all adoptions, including legacy follows, once on the same canvas', () => {
   const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const directory = ['Sumi', 'Vela', 'Yuzu'].map((name) => ({
     author: { handle: 'zoo-' + name.toLowerCase() },
     animal: { ...mine, name },
   }))
   const selected = { 'creator_zoo-sumi': 'follow', 'creator_zoo-vela': 'adopt', 'creator_zoo-yuzu': 'adopt' }
-  const alone = sketch('', undefined, mine, selected, directory)
-  assert.deepEqual(alone.draw(500).labels, ['Milo', 'Vela', 'Yuzu'])
-  const viewer = sketch(
-    '#greet',
-    () => ({ tilt: 0.25 }),
-    mine,
-    { ...selected, creator_suhan1996: 'follow' },
-    directory,
-  )
-  const first = viewer.draw(700)
-  assert.deepEqual(first.labels, ['Capybara', 'Milo', 'Vela', 'Yuzu'])
-  assert.equal(first.angles[0], 0.25)
-  viewer.p.windowWidth = 320
-  viewer.p.windowResized()
-  assert.deepEqual(viewer.draw(1000).labels, first.labels)
+  directory.push({ author: { handle: 'suhan1996' }, animal })
+  const withoutCapybara = sketch('', undefined, mine, selected, directory)
+  assert.deepEqual(withoutCapybara.draw(500).labels, ['Milo', 'Sumi', 'Vela', 'Yuzu'])
+  for (const mode of ['adopt', 'follow']) {
+    const choices = Object.freeze({ ...selected, creator_suhan1996: mode })
+    const viewer = sketch('#greet', () => ({ tilt: 0.25 }), mine, choices, directory)
+    const first = viewer.draw(700)
+    assert.deepEqual(first.labels, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
+    assert.equal(first.angles[0], 0.25)
+    viewer.p.windowWidth = 320
+    viewer.p.windowResized()
+    assert.deepEqual(viewer.draw(1000).labels, first.labels)
+  }
   assert.deepEqual(sketch('', undefined, mine, {}, directory).draw(500).labels, ['Milo'])
 })
 

@@ -220,9 +220,9 @@ async function saveLocal(req, res, name) {
 }
 
 function subscriptionFile(entries) {
+  // Older clients may submit 'follow'. Save every retained entry as 'adopt'.
   for (const [id, mode] of Object.entries(entries)) {
     if (!/^creator_[a-zA-Z0-9-]{1,39}$/.test(id) || !['follow', 'adopt'].includes(mode)) return
-    if (id === 'creator_suhan1996' && mode !== 'follow') return
   }
   return localSubscriptions(entries)
 }

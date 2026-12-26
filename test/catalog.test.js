@@ -16,7 +16,7 @@ function fixture(t) {
   return dir
 }
 
-test('the reviewed gallery, direct cards and merged guest cards ship in one directory with no extra follows', (t) => {
+test('the reviewed gallery, direct cards and merged guest cards ship in one directory with no extra adoptions', (t) => {
   const dir = fixture(t)
   const base = 'https://example.org'
   const add = (card) => writeFileSync(join(dir, card.author.handle + '.json'), JSON.stringify(card))
@@ -61,7 +61,7 @@ test('the reviewed gallery, direct cards and merged guest cards ship in one dire
   assert.deepEqual(JSON.parse(files.get('capi/creators.json')), directory)
   assert.equal(
     Buffer.from(archive['subscriptions.js']).toString(),
-    localSubscriptions({ creator_suhan1996: 'follow' }),
+    localSubscriptions({ creator_suhan1996: 'adopt' }),
   )
   for (const handle of handles) {
     const id = 'creator_' + handle

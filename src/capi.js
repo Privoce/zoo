@@ -42,7 +42,7 @@ export function capiPack(base, creators = loadCatalog()) {
     event: 'new_conversation',
     minimumGapSeconds: 3600,
     action:
-      '由订阅者的 AI 在本地修改 greeting.js 中的 p5 动作，打开 index.html#greet 问好一次。只改变动作，保持 Capybara 的名字和外观。不要上传对话、时间或文件。',
+      '由用户的 AI 在本地修改 greeting.js 中的 p5 动作，打开 index.html#greet 问好一次。只改变动作，保持 Capybara 的名字和外观。不要上传对话、时间或文件。',
     gesture: 'window.capiGreeting(p, seconds) → {lift, tilt, joy, gazeX, gazeY}. 0 ≤ seconds < 3.',
   }
   const instructions = zooPrompt
@@ -59,7 +59,7 @@ export function capiPack(base, creators = loadCatalog()) {
     add(id + '.js', 'text/javascript', edition([card.animal]))
   }
   add('mine.js', 'text/javascript', localAnimal(starterAnimal))
-  add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'follow' }))
+  add('subscriptions.js', 'text/javascript', localSubscriptions({ [id]: 'adopt' }))
   add('prompt.json', 'application/json', json(prompt))
   add('capi.js', 'text/javascript', capiSketch(animal))
   add('greeting.js', 'text/javascript', starter)

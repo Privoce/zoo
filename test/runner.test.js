@@ -188,16 +188,16 @@ test('only subscribed directory feeds use the fixed host, bundled Capybara works
   )
 })
 
-test('folder remembers an explicit empty subscription list and accepts only valid local changes', async (t) => {
-  const { base, request, read } = await start(t)
+test('the folder saves one adoption mode for every animal and preserves opt-outs', async (t) => {
+  const { base, dir, request, read } = await start(t)
   const headers = { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json' }
   const save = (data, h = headers) =>
     request('/subscriptions.js', { method: 'PUT', headers: h, body: JSON.stringify(data) })
   const original = read('subscriptions.js')
-  assert.match(original, /"creator_suhan1996":"follow"/)
+  assert.equal(original, 'window.zooSubscriptions = {"creator_suhan1996":"adopt"}\n')
   assert.equal((await save({}, { ...headers, Origin: 'null' })).status, 403)
   assert.equal((await save({}, { ...headers, 'X-Zoo-Local': '' })).status, 403)
-  for (const invalid of [null, [], { creator_suhan1996: 'adopt' }, { person: 'follow' }, { creator_a: false }]) {
+  for (const invalid of [null, [], { creator_suhan1996: 'off' }, { person: 'adopt' }, { creator_a: false }]) {
     assert.equal((await save(invalid)).status, 400)
   }
   assert.equal(read('subscriptions.js'), original)
@@ -207,6 +207,20 @@ test('folder remembers an explicit empty subscription list and accepts only vali
   assert.equal(
     await (await request('/subscriptions.js')).text(),
     'window.zooSubscriptions = {"creator_sample":"adopt"}\n',
+  )
+  assert.equal((await save({ creator_suhan1996: 'adopt' })).status, 204)
+  assert.equal(read('subscriptions.js'), original)
+  const legacy = { creator_suhan1996: 'follow', creator_sample: 'follow' }
+  const before = 'window.zooSubscriptions = ' + JSON.stringify(legacy) + '\n'
+  writeFileSync(join(dir, 'subscriptions.js'), before)
+  const prior = await request('/subscriptions.js')
+  assert.equal(await prior.text(), before)
+  assert.ok((await (await request('/subscriptions.js?edit')).text()).endsWith(before))
+  assert.equal(read('subscriptions.js'), before)
+  assert.equal((await save(legacy, { ...headers, 'If-Match': prior.headers.get('etag') })).status, 204)
+  assert.equal(
+    read('subscriptions.js'),
+    'window.zooSubscriptions = {"creator_suhan1996":"adopt","creator_sample":"adopt"}\n',
   )
 })
 
@@ -274,6 +288,7 @@ test('a stale tab cannot overwrite an AI edit or restore a cancelled subscriptio
   const old = (await request('/subscriptions.js')).headers.get('etag')
   const result = await Promise.all([change('subscriptions.js', {}, old), change('subscriptions.js', {}, old)])
   assert.deepEqual(result.map((r) => r.status).sort(), [204, 412])
-  assert.equal((await change('subscriptions.js', { creator_suhan1996: 'follow' }, old)).status, 412)
+  for (const mode of ['adopt', 'follow'])
+    assert.equal((await change('subscriptions.js', { creator_suhan1996: mode }, old)).status, 412)
   assert.equal(read('subscriptions.js'), 'window.zooSubscriptions = {}\n')
 })

@@ -59,7 +59,7 @@ export async function readAnimals(file) {
   return pets
 }
 
-import { galleryHandle, galleryIds, starterAnimal } from './starter.js'
+import { adoptions, galleryHandle, galleryIds, starterAnimal } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
@@ -67,7 +67,7 @@ import { edition, playerMarker } from './edition.js'
 const key = 'zoo:local:v1'
 const founder = 'creator_suhan1996'
 const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
-const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'follow' }, imports: [] })
+const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
 const sameAppearance = (a, b) =>
   a.name === b.name &&
   a.species === b.species &&
@@ -75,13 +75,13 @@ const sameAppearance = (a, b) =>
   a.color.toLowerCase() === b.color.toLowerCase()
 
 // Older downloads kept opt-outs only in this browser. Carry one forward once,
-// before fetching RSS, only for the same animal and the default subscription.
-// Do not add follows from a different installation that used the same port.
+// before fetching RSS, only for the same animal and the default adoption.
+// Do not add animals from a different installation that used the same port.
 export function legacyOptOut(state, stored, pet) {
   return (
     !state.folderSubscriptions &&
     !state.subscriptions[founder] &&
-    stored[founder] === 'follow' &&
+    adoptions(stored)[founder] === 'adopt' &&
     Object.keys(stored).length === 1 &&
     ['name', 'species', 'color', 'sketch'].every((k) => state.pet[k] === pet?.[k])
   )
@@ -193,30 +193,29 @@ export function client({ change, notify }) {
     const posts = []
     cards = directory.map(({ author, animal }) => {
       const id = 'creator_' + author.handle
-      const mode = state.subscriptions[id] || 'off'
-      const cached = mode === 'off' ? null : feeds.get(id)
+      const adopted = state.subscriptions[id] === 'adopt'
+      const cached = adopted ? feeds.get(id) : null
       const item = {
         ...(cached?.animal || animal),
         id,
         author,
-        mode,
+        adopted,
         feedState: failed.has(id) ? 'stale' : cached ? 'ready' : 'pending',
         listed: true,
         galleryFile: galleryFiles.get(id),
         feed: origin + '/feed/' + id + '.xml',
         mcp: origin + '/mcp/' + (id === founder ? 'capi' : id),
       }
-      if (mode !== 'off') {
+      if (adopted) {
         // Keep consent tied to the reviewed ability across UI language changes.
         item.revision = JSON.stringify([id, cached?.ability || template(item)])
         for (const post of cached?.posts || []) posts.push({ ...post, author: item })
-        if (id === founder || mode === 'adopt')
-          animals.push({
-            ...item,
-            kind: id === founder ? 'creator' : 'adopted',
-            slot: animals.length,
-            mine: false,
-          })
+        animals.push({
+          ...item,
+          kind: id === founder ? 'creator' : 'adopted',
+          slot: animals.length,
+          mine: false,
+        })
       }
       return item
     })
@@ -232,7 +231,7 @@ export function client({ change, notify }) {
       if (matches.length === 1) return matches[0].author
     }
     for (const a of state.imports) visitor({ ...a, author: sketchAuthor(a) }, 'imported')
-    // Gallery previews share the catalog ID. Following or adopting a drawing
+    // Gallery previews share the catalog ID. Adopting a drawing
     // can never add a second copy, and closing the gallery keeps adoptions.
     if (showingGallery) {
       for (const card of cards) if (card.galleryFile && !hiddenPreviews.has(card.id)) visitor(card, 'gallery')
@@ -282,11 +281,11 @@ export function client({ change, notify }) {
   // Wait for that registration before requesting a newly discovered feed.
   async function pull() {
     await updateDirectory().catch(() => {})
-    const subscribed = directory
+    const adopted = directory
       .map(({ author }) => 'creator_' + author.handle)
       .filter((id) => state.subscriptions[id])
     const results = await Promise.allSettled(
-      subscribed.map(async (id) => {
+      adopted.map(async (id) => {
         const res = await fetch('/feed/' + id + '.xml', {
           cache: 'no-cache',
           credentials: 'omit',
@@ -311,12 +310,12 @@ export function client({ change, notify }) {
       }),
     )
     results.forEach((result, i) => {
-      const id = subscribed[i]
+      const id = adopted[i]
       if (result.status === 'rejected' && state.subscriptions[id]) failed.add(id)
     })
     render()
   }
-  // A new subscription can arrive mid-refresh. Finish the current read, then
+  // A new adoption can arrive mid-refresh. Finish the current read, then
   // honour the pending change instead of missing the next five-minute window.
   function schedule() {
     clearTimeout(timer)
@@ -360,6 +359,8 @@ export function client({ change, notify }) {
       }
       state.folderSubscriptions = true
     }
+    // Migrate in memory. A local folder is written only when its owner makes a change.
+    state.subscriptions = adoptions(state.subscriptions)
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
       const { name, species, color, sketch } = window.zooPet
       state.pet = { name, species, color, ...(sketch ? { sketch } : {}) }
@@ -422,8 +423,8 @@ export function client({ change, notify }) {
     if (path.startsWith('ability') && !data) {
       const id = new URLSearchParams(path.split('?')[1]).get('target')
       if (!id) return state.ability || template(state.pet, language())
-      const item = cards.find((c) => c.id === id && c.mode !== 'off')
-      if (!item) throw Error(message('Subscribe first.', '请先订阅。'))
+      const item = cards.find((c) => c.id === id && c.adopted)
+      if (!item) throw Error(message('Adopt this animal first.', '请先领养这只动物。'))
       return { ...(feeds.get(id)?.ability || template(item, language())), revision: item.revision }
     }
     if (path === 'pet') {
@@ -437,22 +438,17 @@ export function client({ change, notify }) {
         throw Error(message('Check your animal’s appearance.', '请检查动物形象。'))
       await persist('mine.js', pet)
       state.pet = pet
-    } else if (path === 'subscribe') {
-      const { target, mode } = data
-      if (
-        !cards.some((c) => c.id === target) ||
-        !['follow', 'off', 'adopt'].includes(mode) ||
-        (target === founder && mode === 'adopt')
-      )
-        throw Error(message('Could not update this subscription.', '无法更新订阅。'))
+    } else if (path === 'adoption') {
+      const { target, adopted } = data
+      if (!cards.some((c) => c.id === target) || typeof adopted !== 'boolean')
+        throw Error(message('Could not update this adoption.', '无法更新领养状态。'))
       const next = { ...state.subscriptions }
-      if (mode === 'off') delete next[target]
-      else next[target] = mode
+      if (adopted) next[target] = 'adopt'
+      else delete next[target]
       await persist('subscriptions.js', next)
-      if (showingGallery && state.subscriptions[target] === 'adopt' && mode !== 'adopt')
-        hiddenPreviews.add(target)
       state.subscriptions = next
-      if (mode === 'off') {
+      if (!adopted) {
+        if (showingGallery) hiddenPreviews.add(target)
         feeds.delete(target)
         failed.delete(target)
         localStorage.removeItem('zoo:rss:' + target)

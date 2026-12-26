@@ -162,12 +162,12 @@ export function socialPages({
     }
     return data
   }
-  async function subscribe(a, mode) {
+  async function setAdopted(a, adopted) {
     if (d.busy) return
     d.busy = true
     try {
-      await set('subscribe', { target: a.id, mode })
-      if (mode === 'off') local.set(a, null, false)
+      await set('adoption', { target: a.id, adopted })
+      if (!adopted) local.set(a, null, false)
     } finally {
       d.busy = false
     }
@@ -177,28 +177,21 @@ export function socialPages({
       if (!a.listed) continue
       const y = getY()
       const cy = y + 41
-      const founder = a.id === 'creator_suhan1996'
-      const present = founder ? a.mode === 'follow' : a.mode === 'adopt'
-      const action = founder ? L('Subscribe', '订阅') : L('Adopt', '领养')
-      const hot = hit('who' + a.id, a.name, x, y, l - (present ? 0 : 94), 82, () =>
+      const action = L('Adopt', '领养')
+      const hot = hit('who' + a.id, a.name, x, y, l - (a.adopted ? 0 : 94), 82, () =>
         select({ ...a, kind: 'library' }),
       )
       const ready =
-        !present &&
-        hit('adopt' + a.id, action + ' ' + a.name, r - 94, y, 94, 82, () =>
-          subscribe(a, founder ? 'follow' : 'adopt'),
-        )
+        !a.adopted && hit('adopt' + a.id, action + ' ' + a.name, r - 94, y, 94, 82, () => setAdopted(a, true))
       if (y + 82 > top && y < h) {
         const size = slim ? 47 : 53
         const textX = x + (slim ? 60 : 70)
         const max = r - textX - 98
         portrait(p, a, x + size * 0.54, cy, size, s.t, 0, 0, hot ? 0.5 : 0)
         label(a.name, textX, cy - 10, 17, { max, color: hot ? spot : ink, weight: 550 })
-        const owner =
-          !founder && a.mode === 'follow' ? a.author.name + L(' · Following', ' · 已订阅') : a.author.name
-        label(owner, textX, cy + 12, 13, { max, color: muted })
-        if (present) {
-          const status = founder ? L('Following', '已订阅') : L('Adopted', '已领养')
+        label(a.author.name, textX, cy + 12, 13, { max, color: muted })
+        if (a.adopted) {
+          const status = L('Adopted', '已领养')
           label(status, r - 19, cy, 13, { align: 'right', color: hot ? spot : muted })
           glyph('right', r - 6, cy, 13, hot ? spot : muted)
         } else {
@@ -258,45 +251,24 @@ export function socialPages({
     if (a.kind === 'imported') {
       actions.push({ title: L('Remove', '移除'), icon: 'minus', run: remove })
       if (a.sketch) more.push(exportSketch)
-    } else if (a.mode) {
-      const founder = a.id === 'creator_suhan1996'
-      const followed = a.mode !== 'off'
-      const unsubscribe = {
-        title: L('Unsubscribe', '取消订阅'),
-        icon: 'minus',
-        run: async () => {
-          await subscribe(a, 'off')
-          close()
-        },
-      }
-      if (!founder) {
-        const adopted = a.mode === 'adopt'
+    } else if (a.listed) {
+      if (a.adopted) {
         actions.push(
-          adopted
-            ? { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => subscribe(a, 'follow') }
-            : { title: L('Adopt', '领养'), icon: 'plus', run: () => subscribe(a, 'adopt') },
+          { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => setAdopted(a, false) },
+          { title: 'RSS', icon: 'right', run: () => open('journal', { author: a.id }) },
         )
-      }
-      if (followed) {
-        actions.push({ title: 'RSS', icon: 'right', run: () => open('journal', { author: a.id }) })
-        if (founder) {
-          actions.push(unsubscribe)
+        if (a.id === 'creator_suhan1996') {
           more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
         } else {
           more.push({ title: L('Local ability', '本地能力'), run: () => ability(a) })
           if (a.mcp) more.push({ title: L('Copy MCP link', '复制 MCP 链接'), run: () => clipboard(a.mcp) })
         }
       } else {
-        actions.push({
-          title: L('Subscribe', '订阅'),
-          icon: founder ? 'plus' : 'right',
-          run: () => subscribe(a, 'follow'),
-        })
+        actions.push({ title: L('Adopt', '领养'), icon: 'plus', run: () => setAdopted(a, true) })
       }
       if (a.galleryFile) more.push(exportSketch)
-      if (d.pet.kind === 'gallery' && a.mode !== 'adopt')
+      if (!a.adopted && s.park.animals.some((pet) => pet.id === a.id && pet.kind === 'gallery'))
         more.push({ title: L('Remove preview', '移除预览'), icon: 'minus', run: remove })
-      if (!founder && followed) more.push(unsubscribe)
     }
     animalDetail(a, actions, more, profileLink(a.author))
     return a.name
@@ -310,7 +282,7 @@ export function socialPages({
       gap(17)
     }
     const posts = d.author ? library.posts.filter((p) => p.author.id === d.author) : library.posts
-    const feeds = library.animals.filter((a) => a.mode && a.mode !== 'off' && (!d.author || a.id === d.author))
+    const feeds = library.animals.filter((a) => a.adopted && (!d.author || a.id === d.author))
     if (feeds.some((a) => a.feedState === 'stale')) {
       block(
         posts.length
@@ -319,7 +291,7 @@ export function socialPages({
       )
     } else if (!posts.length) {
       if (feeds.some((a) => a.feedState === 'pending')) block(L('Loading…', '正在读取…'))
-      else if (!feeds.length) block(L('No subscriptions yet.', '还没有订阅。'))
+      else if (!feeds.length) block(L('No animals adopted yet.', '还没有领养动物。'))
       else if (source) block(L('No links from ' + source.name + ' yet.', source.name + ' 还没有分享链接。'))
       else block(L('No shared links yet.', '还没有分享的链接。'))
     }

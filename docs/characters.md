@@ -30,11 +30,13 @@ function drawAnimal(p, z) {
 
 **No GitHub account needed.** Connect [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) and tell your AI, “Submit my animal to Zoo under the name River. Show me the full public file first.” The `submit_character` tool validates your [author card and drawing](../animals/README.md) with `confirmPublic: false` and returns a preview without storing it. Include only the `drawAnimal(p, z)` function in `animal.sketch`. Check the code and comments for private information. **The file, pull request and commit history will be public even if the submission is declined.**
 
-Once you approve, the AI sends the same details with `confirmPublic: true`. Zoo assigns a `zoo-…` ID and queues the card privately on Vercel. Follow `reviewUrl` to find the pull request. GitHub Actions checks the queue every 10 minutes, though scheduling can take longer. An identical submission returns a direct link once the PR exists. Your drawing enters the library after review, merge and deployment. Subscriptions stay unchanged.
+Once you approve, the AI sends the same details with `confirmPublic: true`. Zoo assigns a `zoo-…` ID and queues the card privately on Vercel. Follow `reviewUrl` to find the pull request. GitHub Actions checks the queue every 10 minutes, though scheduling can take longer. An identical submission returns a direct link once the PR exists. Your drawing enters the library after review, merge and deployment. Publishing leaves everyone’s adoption choices unchanged.
 
 Guest submissions create new cards only. To maintain a card and share links yourself, choose **••• → Publish** on your animal with your own GitHub account. Review the draft and open a pull request with the single creator JSON. If GitHub cannot prefill a large draft, paste the copied JSON into the indicated file.
 
-An artist's next approved drawing reaches subscribers on their next RSS refresh. In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds that animal to your canvas and subscribes to its RSS feed. **Remove from Zoo** keeps the feed. Choose **Unsubscribe** in the **•••** menu to remove both. Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
+In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
+
+Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 
 ## The drawing space
 
@@ -67,7 +69,7 @@ The function may contain up to 8,192 UTF-8 bytes. Zoo checks up to 400 drawing c
 
 ## One public file
 
-The `animal.sketch` field in `animals/<handle>.json` contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Your subscribers get this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
+The `animal.sketch` field in `animals/<handle>.json` contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Zoo distributes this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
 
 To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `millis()/1000` with `z.t`, and scale its coordinates around the origin. Leave out setup, canvas creation, background clearing and event handlers. A regular unrestricted p5.js program cannot be dropped directly into Zoo.
 

@@ -72,6 +72,10 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
     assert.equal(await (await fetch(r.uri)).text(), file)
   }
   assert.ok(files['p5.min.js'].length > 100000)
+  assert.equal(
+    Buffer.from(files['subscriptions.js']).toString(),
+    'window.zooSubscriptions = {"creator_suhan1996":"adopt"}\n',
+  )
   assert.deepEqual(JSON.parse(Buffer.from(files['prompt.json'])), manifest.prompt)
   const rss = await (await fetch(manifest.rss)).text()
   assert.equal(Buffer.from(files['feed.xml']).toString(), rss)
@@ -124,7 +128,12 @@ test('a fresh Codex conversation can request a local p5 gesture only after one f
   rmSync(state)
   assert.equal(run(start), '')
   assert.deepEqual(last(), { startedAt: 7200000 })
-  writeFileSync(join(dir, 'subscriptions.js'), 'window.zooSubscriptions = {}\n')
+  const adoptions = join(dir, 'subscriptions.js')
+  writeFileSync(adoptions, 'window.zooSubscriptions = {}\n')
   assert.equal(run(start, false, 10800000), '')
   assert.deepEqual(last(), { startedAt: 7200000 })
+  const legacy = 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n'
+  writeFileSync(adoptions, legacy)
+  assert.equal(JSON.parse(run(start, false, 10800000)).hookSpecificOutput.hookEventName, 'SessionStart')
+  assert.equal(readFileSync(adoptions, 'utf8'), legacy)
 })

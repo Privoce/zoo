@@ -149,13 +149,19 @@ async function home(page, names = ['Capybara', 'Milo']) {
   )
 }
 
+async function singleAdoptionChoice(page) {
+  const text = await page.evaluate(() => window.paintedText.map((item) => item.text).join('\n'))
+  assert.doesNotMatch(text, /\b(?:follow|following|subscribe|unsubscribe)\b|订阅/i)
+}
+
 async function start(width, height, screenshot) {
   const page = await canvas(width, height)
   await page.goto(base + '/viewer.html')
   await home(page)
   await photo(page, screenshot)
   await click(page, 'Capybara')
-  for (const item of ['by', 'Han Su', 'RSS', 'Unsubscribe']) await label(page, item)
+  for (const item of ['by', 'Han Su', 'RSS', 'Remove from Zoo']) await label(page, item)
+  await singleAdoptionChoice(page)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Local ability', 'Share link', 'Publish'])
     assert.ok(!labels.includes(action), 'readers must not see ' + action)
@@ -171,9 +177,12 @@ async function start(width, height, screenshot) {
   return page
 }
 
-async function resubscribe(a, b) {
-  await click(a, 'Unsubscribe')
-  await label(a, 'Milo')
+async function readopt(a, b) {
+  await click(a, 'Remove from Zoo')
+  await label(a, 'Adopt')
+  await singleAdoptionChoice(a)
+  await a.keyboard.press('Escape')
+  await home(a, ['Milo'])
   await a.reload()
   await home(a, ['Milo'])
   await b.reload()
@@ -182,8 +191,9 @@ async function resubscribe(a, b) {
   await click(a, '•••')
   await click(a, 'Library')
   await click(a, 'Capybara')
-  await click(a, 'Subscribe')
-  await label(a, 'Unsubscribe')
+  await click(a, 'Adopt')
+  await label(a, 'Remove from Zoo')
+  await label(a, 'RSS')
   await a.reload()
   await home(a)
 }
@@ -331,9 +341,11 @@ async function languages() {
   await click(page, '动物库')
   await click(page, 'Yuzu')
   await label(page, '作者')
+  await singleAdoptionChoice(page)
   await label(page, 'Han Su')
   await click(page, '领养')
   await label(page, '取消领养')
+  await singleAdoptionChoice(page)
   await photo(page, 'locale-yuzu-zh')
   await page.keyboard.press('Escape')
   await nextPaint(page)
@@ -397,7 +409,7 @@ async function creatorPage() {
   await photo(page, 'creator')
   const meet = await label(page, 'Meet Capybara in Zoo')
   await page.mouse.click(meet.x, meet.y)
-  await label(page, 'Unsubscribe')
+  await label(page, 'Remove from Zoo')
   await label(page, 'Han Su')
   assert.equal(new URL(page.url()).hash, '#creator=' + founder.author.handle)
   await page.goto(base + '/viewer.html#creator=zoo-yuzu')
@@ -417,7 +429,7 @@ async function emptyFeeds() {
   await label(page, 'No links from Capybara yet.')
   await photo(page, 'empty-rss')
   await page.keyboard.press('Escape')
-  await label(page, 'Unsubscribe')
+  await label(page, 'Remove from Zoo')
   await page.keyboard.press('Escape')
   await home(page)
   await click(page, 'Milo')
@@ -508,7 +520,7 @@ async function readNewsletter() {
   await label(page, 'Local preview')
 }
 
-async function pollingAcrossResubscription() {
+async function pollingAcrossReadoption() {
   const page = await canvas(390, 844)
   await page.clock.install()
   const id = 'creator_suhan1996'
@@ -550,14 +562,18 @@ async function pollingAcrossResubscription() {
   await click(page, 'RSS')
   await label(page, 'Edition 1')
   await page.keyboard.press('Escape')
-  await click(page, 'Unsubscribe')
+  await click(page, 'Remove from Zoo')
+  await label(page, 'Adopt')
+  await page.keyboard.press('Escape')
   await home(page, ['Milo'])
-  await page.clock.fastForward(15000)
+  await page.clock.fastForward(315000)
+  await nextPaint(page)
+  assert.equal(count, 1, 'removing an animal stops RSS polling')
   await click(page, 'Milo')
   await click(page, '•••')
   await click(page, 'Library')
   await click(page, 'Capybara')
-  await click(page, 'Subscribe')
+  await click(page, 'Adopt')
   await click(page, 'RSS')
   await label(page, 'Edition 2')
   await page.clock.fastForward(288000)
@@ -723,7 +739,10 @@ async function adoption() {
   for (const page of [a, b]) {
     for (const name of ['Capybara', 'Yuzu', 'Sumi', 'Vela']) await label(page, name)
     await surface(page)
-    await label(page, 'Following')
+    await label(page, 'Adopted')
+    await singleAdoptionChoice(page)
+    const initial = await page.evaluate(() => window.paintedText.filter((t) => t.text === 'Adopted').length)
+    assert.equal(initial, 1, 'only the founder starts adopted')
   }
   // The action at the end of a library row adopts without opening a profile.
   const yuzu = await label(a, 'Yuzu')
@@ -732,13 +751,17 @@ async function adoption() {
     yuzu.y,
   )
   await a.mouse.click(adopt.x, adopt.y)
-  await label(a, 'Adopted')
+  await a.waitForFunction(
+    (row) => window.paintedText.some((t) => t.text === 'Adopted' && Math.abs(t.y - row) < 25),
+    yuzu.y,
+  )
   await photo(a, 'library-adopted')
   await a.keyboard.press('Escape')
   await home(a, ['Capybara', 'Milo', 'Yuzu'])
   await a.reload()
   await home(a, ['Capybara', 'Milo', 'Yuzu'])
   await click(b, 'Vela')
+  await singleAdoptionChoice(b)
   await click(b, 'Adopt')
   await label(b, 'Remove from Zoo')
   for (let i = 0; i < 2; i++) {
@@ -771,16 +794,60 @@ async function adoption() {
   await click(a, 'RSS')
   await label(a, 'Remove from Zoo')
   await click(a, '•••')
-  for (const item of ['Export .js', 'Copy MCP link', 'Unsubscribe', 'Local ability']) await label(a, item)
+  for (const item of ['Export .js', 'Copy MCP link', 'Local ability']) await label(a, item)
+  await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
   await nextPaint(a)
   await click(a, 'Remove from Zoo')
   await label(a, 'Adopt')
+  await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
   await home(a, ['Capybara', 'Milo', 'Sumi'])
   await a.reload()
   await home(a, ['Capybara', 'Milo', 'Sumi'])
   await home(b, ['Capybara', 'Milo', 'Vela'])
+}
+
+async function legacyAdoption() {
+  const page = await canvas(390, 844)
+  await page.addInitScript(() => {
+    // This browser opted out of Capybara and previously followed only Yuzu's feed.
+    if (localStorage.getItem('zoo:local:v1')) return
+    localStorage.setItem(
+      'zoo:local:v1',
+      JSON.stringify({
+        pet: { name: 'Pip', species: 'rabbit', color: '#aa33ff' },
+        subscriptions: { 'creator_zoo-yuzu': 'follow' },
+        imports: [],
+      }),
+    )
+  })
+  await page.goto(base + '/viewer.html')
+  await home(page, ['Pip', 'Yuzu'])
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')).subscriptions)
+  assert.deepEqual(await stored(), { 'creator_zoo-yuzu': 'adopt' })
+  await page.waitForFunction(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu'))
+  await click(page, 'Yuzu')
+  await label(page, 'RSS')
+  await click(page, '•••')
+  await click(page, 'Local ability')
+  await click(page, 'Enable here')
+  await label(page, 'Disable here')
+  await page.keyboard.press('Escape')
+  await click(page, 'Remove from Zoo')
+  await label(page, 'Adopt')
+  assert.deepEqual(await stored(), {})
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu')), null)
+  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'RSS')))
+  await page.reload()
+  await home(page, ['Pip'])
+  await click(page, 'Library')
+  await click(page, 'Yuzu')
+  await click(page, 'Adopt')
+  await label(page, 'RSS')
+  await click(page, '•••')
+  await click(page, 'Local ability')
+  await label(page, 'Enable here')
 }
 
 async function lateArrival() {
@@ -918,8 +985,9 @@ try {
   assert.equal(founder.animal.species, 'capybara')
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
-  await resubscribe(desktop, mobile)
+  await readopt(desktop, mobile)
   await adoption()
+  await legacyAdoption()
   await lateArrival()
   await publication(desktop, mobile)
   await landing(1440, 900, 'homepage')
@@ -933,7 +1001,7 @@ try {
   await dragNearCorner()
   await exchangeSketch()
   await artists()
-  await pollingAcrossResubscription()
+  await pollingAcrossReadoption()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])
   assert.ok(reads.has('/creators.json'))

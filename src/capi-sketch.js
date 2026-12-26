@@ -9,7 +9,9 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
   const lang = detectLanguage(p.navigator)
   if (p.document?.documentElement) p.document.documentElement.lang = lang
   Object.freeze(animal)
-  const subscribed = !p.zooSubscriptions || p.zooSubscriptions.creator_suhan1996 === 'follow'
+  // Older folders used 'follow' for Capybara and for RSS-only animals.
+  const hasAnimal = (handle) => ['adopt', 'follow'].includes(p.zooSubscriptions?.['creator_' + handle])
+  const hasCapybara = !p.zooSubscriptions || hasAnimal('suhan1996')
   const other = p.zooPet
   const valid =
     typeof other?.name === 'string' &&
@@ -19,19 +21,16 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
     kinds.includes(other.species) &&
     /^#[0-9a-f]{6}$/i.test(other.color)
   // A standalone capi.js sketch has no personal file. The downloaded viewer does.
-  const invalid = !valid && (!subscribed || p.document?.querySelector('script[src="./mine.js"]'))
+  const invalid = !valid && (!hasCapybara || p.document?.querySelector('script[src="./mine.js"]'))
   const mine = valid
     ? { name: other.name, species: other.species, color: other.color, sketch: other.sketch }
     : invalid
       ? starter
       : null
   const adopted = (p.zooDirectory || [])
-    .filter(
-      ({ author }) =>
-        author.handle !== 'suhan1996' && p.zooSubscriptions?.['creator_' + author.handle] === 'adopt',
-    )
+    .filter(({ author }) => author.handle !== 'suhan1996' && hasAnimal(author.handle))
     .map((card) => card.animal)
-  const animals = [subscribed && animal, mine, ...adopted].filter(Boolean)
+  const animals = [hasCapybara && animal, mine, ...adopted].filter(Boolean)
   const warning = invalid
     ? lang === 'zh'
       ? '请检查 mine.js，名字限 1–12 字，不含表情'
@@ -39,7 +38,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
     : ''
   let greetedAt = -Infinity
   p.greetCapi = () => {
-    if (subscribed) greetedAt = p.performance.now()
+    if (hasCapybara) greetedAt = p.performance.now()
   }
   function checkHash() {
     if (p.location.hash === '#greet') p.greetCapi()
@@ -49,7 +48,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
     p.pixelDensity(Math.min(p.devicePixelRatio || 1, 2))
     p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute(
       'aria-label',
-      [mine?.name, subscribed && animal.name, ...adopted.map((a) => a.name), warning]
+      [mine?.name, hasCapybara && animal.name, ...adopted.map((a) => a.name), warning]
         .filter(Boolean)
         .join(' / ') || 'Zoo',
     )
@@ -93,7 +92,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
     const { lift = 0, tilt = 0, joy = 0, gazeX, gazeY } = pose((now - greetedAt) / 1000)
     const vertical = p.height > p.width * 1.18
     const size =
-      mine && subscribed
+      mine && hasCapybara
         ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
         : Math.min(p.width * 0.44, p.height * 0.32, 350)
     const tracking = p.mouseX > 0 && p.mouseX < p.width && p.mouseY > 0 && p.mouseY < p.height
@@ -138,7 +137,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
       })
       return
     }
-    if (!subscribed) {
+    if (!hasCapybara) {
       if (mine) drawPet(mine, p.width * 0.5, p.height * 0.47, size)
       return
     }

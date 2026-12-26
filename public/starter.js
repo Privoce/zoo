@@ -18,9 +18,19 @@ export function localAnimal({ name, species, color, sketch }) {
   )
 }
 
+// Older Zoos stored feed-only choices as 'follow'. Both values represent
+// the same adoption now. Absent IDs stay absent, including a removed Capybara.
+export function adoptions(entries) {
+  const selected = {}
+  for (const [id, value] of Object.entries(entries))
+    if (/^creator_[a-zA-Z0-9-]{1,39}$/.test(id) && (value === 'adopt' || value === 'follow'))
+      selected[id] = 'adopt'
+  return selected
+}
+
 // A script assignment also works when index.html is opened offline with file://.
 export function localSubscriptions(subscriptions) {
-  return 'window.zooSubscriptions = ' + JSON.stringify(subscriptions) + '\n'
+  return 'window.zooSubscriptions = ' + JSON.stringify(adoptions(subscriptions)) + '\n'
 }
 
 // Keep the payload on its own JSON line. The launcher can re-read it as

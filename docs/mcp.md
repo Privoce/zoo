@@ -11,9 +11,9 @@ https://zoo-mcp-library.vercel.app/mcp
 1. AI 读取 [Zoo Prompt](../public/zoo-prompt.md)，把清单中的 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 下载到独立目录。已有副本时保留个人文件和状态。
 2. 检查文件后，在解压目录中运行 `node run.mjs`。使用 Node.js 24。无需安装 npm 依赖。
 3. 在 Codex 内置浏览器里打开命令输出的本机网址。默认使用 `127.0.0.1:4328`，端口被占用时会使用其他端口。关闭进程即可停止。没有 Node.js 时可以直接打开 `index.html` 离线预览。
-4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。画布可在同一来源保存个人形象 `mine.js` 和订阅清单 `subscriptions.js`。两份文件都只写在本地。
+4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。画布可在同一来源保存个人形象 `mine.js` 和领养清单 `subscriptions.js`。两份文件都只写在本地。
 
-更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样才能从旧浏览器找回对 Capybara 的退订记录。若 AI 在编辑期间改过文件，请重新加载画布再保存。
+更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样可以保留此前在浏览器里移除 Capybara 的选择。若 AI 在编辑期间改过文件，请重新加载画布再保存。
 
 也可按 [Codex MCP 文档](https://developers.openai.com/codex/mcp/)添加长期连接。
 
@@ -27,17 +27,19 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 打开本机画布右上角的「动物库」，也可直接访问 [网页版动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
 
-每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」会订阅它的 RSS，并让动物出现在同一张 p5 画布上。点动物名字可只订阅动态。「取消领养」保留 RSS。「取消订阅」同时移出画布。Capybara 是唯一默认订阅，仍然可以退订。
+每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「取消领养」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
 
-本地版把最新的公开目录缓存在 `directory.js`，把个人选择保存在 `subscriptions.js`。离线打开 `index.html` 能看到已领养的动物。需要更改选择时请运行 `node run.mjs`。旧版本可以通过 RSS 发现新名片，更新本地包即可获得新版领养界面和离线预览。
+本地版把最新的公开目录缓存在 `directory.js`，把个人选择保存在 `subscriptions.js`。每只已领养的动物都使用 `"adopt"`，包括 `creator_suhan1996`（Capybara）。旧版的 `"follow"` 也视为已领养。取消领养时删除对应条目，空对象表示没有领养任何动物。
+
+离线打开 `index.html` 能看到已领养的动物。需要更改选择时请运行 `node run.mjs`。旧版本可以通过 RSS 发现新名片，更新本地包即可获得新版领养界面和离线预览。
 
 ## MCP 提供什么
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
-- `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的订阅信息。客户端还可以单独读取资源。
+- `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。
 - Zoo Library 的 `/mcp` 还提供 `submit_character`，可以[投稿新动物](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
-- `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供订阅。动物库里只显示已经合并并部署的名片。
-- 本地浏览器约每五分钟按需拉取目录和订阅的 RSS。订阅清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
+- `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供公开数据，领养操作在本地完成。动物库里只显示已经合并并部署的名片。
+- 本地浏览器约每五分钟按需拉取目录和已领养动物的 RSS。领养清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
 
 ## 访客投稿
 
@@ -53,4 +55,4 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 在 Codex 中启用需用户审阅和信任 [SessionStart 钩子](https://developers.openai.com/codex/hooks/)。先检查 `session.mjs`，在解压目录运行 `node session.mjs --init`，再将 `hooks.json` 的示例路径换成该脚本绝对路径，合并到所需范围的配置。保留已有钩子。用户配置默认位于 `~/.codex/hooks.json`。可在 Codex 中停用该条目。
 
-取消订阅后，离线预览和新对话问候都不再显示 Capybara。只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capybara 的名字、颜色和物种不变。
+取消领养 Capybara 后，离线预览中不再显示它，新对话也不会触发它的问候。只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capybara 的名字、颜色和物种不变。
