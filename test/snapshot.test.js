@@ -81,10 +81,7 @@ test('health needs no storage, all data needs Blob, and host and origin are chec
   assert.equal((await call('/api/session', {})).status, 503)
   assert.equal((await call('/catalog.json')).status, 503)
   assert.equal((await call('/health', undefined, null, { host: host + '.attacker.invalid' })).status, 403)
-  assert.equal(
-    (await call('/health', undefined, null, { origin: 'https://different.vercel.app' })).status,
-    403,
-  )
+  assert.equal((await call('/health', undefined, null, { origin: 'https://different.vercel.app' })).status, 403)
   const custom = client(db, { ...env, ZOO_ORIGIN: 'https://my-zoo.example.com' })
   assert.equal((await custom('/health')).status, 403)
   assert.equal((await custom('/health', undefined, null, { host: 'my-zoo.example.com' })).status, 200)
@@ -99,10 +96,7 @@ test('private, uncached snapshots persist across instances, including JSON webho
   const session = await call('/api/session', Readable.from(['{', '}']))
   assert.equal(session.status, 201)
   const { id, token } = session.json
-  assert.equal(
-    (await call('/api/animal', { name: '风', species: 'cat', color: '#00aaff' }, token)).status,
-    200,
-  )
+  assert.equal((await call('/api/animal', { name: '风', species: 'cat', color: '#00aaff' }, token)).status, 200)
   const hook = (await call('/api/credential', { scope: 'hook' }, token)).json.token
   const mcp = (await call('/api/credential', { scope: 'mcp' }, token)).json.token
   const event = { type: 'publish', url: 'https://example.org/', eventId: 'test.1' }
@@ -306,4 +300,17 @@ test('OAuth pending consent, redirects, form submissions and replay revocation s
   assert.equal(replay.status, 400)
   assert.equal(replay.json.error, 'invalid_grant')
   assert.equal((await list()).status, 401)
+})
+
+test('public Capi MCP neither depends on Blob nor creates an account', async () => {
+  const db = storage()
+  const call = client(db, {})
+  const get = await call('/mcp/capi', undefined, null, { accept: 'application/json' })
+  assert.equal(get.status, 200)
+  assert.equal(get.json.mcp, 'https://' + host + '/mcp/capi')
+  const rpc = (name) =>
+    call('/mcp/capi', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } })
+  assert.deepEqual((await rpc('capi_subscription')).json.result.structuredContent, get.json)
+  assert.equal((await rpc('zoo_appearance')).json.result.isError, true)
+  assert.equal(db.reads.length + db.writes.length, 0)
 })

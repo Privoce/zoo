@@ -148,12 +148,12 @@ export function socialPages({
       if (!founder && a.mode === 'adopt') button(L('Stop adopting', '取消领养'), () => subscribe('follow'))
       else if (!founder) button(L('Adopt', '领养'), () => subscribe('adopt'))
       if (followed) {
-        button(L('Local ability', '本地能力'), () => ability(a), {
-          detail: local.enabled(a) ? L('On', '开') : L('Off', '关'),
-        })
         if (founder) {
-          button(L('Library', '动物库'), () => open('library'))
-          button('MCP', () => open('connect'))
+          button('MCP', () => open('connect', { capi: true }))
+        } else {
+          button(L('Local ability', '本地能力'), () => ability(a), {
+            detail: local.enabled(a) ? L('On', '开') : L('Off', '关'),
+          })
         }
         button(L('Unsubscribe', '取消订阅'), async () => {
           await subscribe('off')
@@ -348,9 +348,20 @@ export function socialPages({
     return title
   }
   if (page === 'connect') {
-    const endpoint = location.origin + '/mcp'
+    const capi = d.capi || !me.hasAnimal
+    const endpoint = location.origin + (capi ? '/mcp/capi' : '/mcp')
     block(endpoint, { color: ink, size: 16, mono: true })
     button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(endpoint), { primary: true, icon: 'out' })
+    if (capi) {
+      gap(16)
+      block(
+        L(
+          'After an hour without a new conversation, Capi greets you in the next one.',
+          '当用户一小时没有新对话，出现新对话时，向他问好！',
+        ),
+      )
+      return 'Capi / MCP'
+    }
     if (me.hasAnimal) button('Webhook', () => (d.webhook = !d.webhook))
     if (me.hasAnimal && d.webhook) {
       gap()

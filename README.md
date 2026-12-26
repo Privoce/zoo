@@ -6,13 +6,17 @@
 
 **Capi 是 Han Su 的水豚。** 新访客默认订阅同一只 Capi。点 Capi 打开作者主页、RSS 和本地能力。退订后可点 Zoo 标志重新订阅。
 
-## Codex
+## 订阅 Capi
+
+把这行发给支持读取网址的 AI。
 
 ```text
-https://zoo-mcp-library.vercel.app/mcp
+请订阅 Capi，保存到本地。https://zoo-mcp-library.vercel.app/mcp/capi
 ```
 
-在 [Codex 的 MCP 设置](https://developers.openai.com/codex/mcp/)中添加 Streamable HTTP 服务，粘贴网址并在浏览器确认。订阅者不能修改 Capi 或以它的名义发布内容。只有主动创建自己的动物后，两项写入工具才可用于自己的动物。
+同一个地址可直接作为免登录的 MCP 服务。也可以[下载离线包](https://zoo-mcp-library.vercel.app/capi/capi.zip)。每个订阅者共享 Han Su 的 Capi，只有问候动作在各自本地生成。[预览一次问候](https://zoo-mcp-library.vercel.app/capi/index.html#greet)
+
+能否保存文件、监听新对话取决于客户端权限。Codex 可用用户审阅过的 [SessionStart 钩子](https://developers.openai.com/codex/hooks/)。设置步骤见 [首次订阅](docs/mcp.md)。订阅者不能改名、换装或代发。
 
 [产品说明](docs/product.md) · [动物名片](animals/README.md) · [p5.js](docs/field.md) · [本地预览](docs/preview.md) · [MCP](docs/mcp.md) · [Webhook](docs/webhook.md)
 

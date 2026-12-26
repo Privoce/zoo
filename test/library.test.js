@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createGame } from '../src/game.js'
-import { rss } from '../src/library.js'
+import { creatorFeed, rss, template } from '../src/library.js'
+import { loadCreators } from '../src/creators.js'
 
 const base = 'https://zoo.example.org'
 const day = 86_400_000
@@ -292,4 +293,76 @@ test('The six adoption and 100 subscription limits also allow downgrades and rep
   subscription(reader, authors[100], 'adopt')
   subscription(reader, authors[6], 'adopt')
   assert.equal(reader.park().animals.filter((p) => p.kind === 'adopted').length, 6)
+})
+
+test('creator contact links never become posts and profiles without posts have empty RSS', () => {
+  const { author, animal } = loadCreators().find((card) => card.author.handle === 'suhan1996')
+  const card = { ...animal, author, id: 'creator_suhan1996' }
+  const feed = creatorFeed(card, base)
+  assert.equal(feed.author.author.name, 'Han Su')
+  assert.deepEqual(feed.author.author.links, author.links)
+  assert.ok(feed.author.author.email)
+  assert.equal(feed.author.name, 'Capi')
+  assert.equal(feed.author.mcp, base + '/mcp/capi')
+  assert.deepEqual(feed.posts, [])
+  assert.deepEqual(creatorFeed({ ...card, posts: [] }, base), feed)
+  assert.equal(template(card).trigger, 'idle')
+  assert.doesNotMatch(rss(feed), /<item>|<pubDate>|LinkedIn|github\.com/)
+})
+
+test('reviewed creator shares keep their own dates and IDs across feed, RSS and reader order changes', (t) => {
+  const { author, animal } = loadCreators().find((card) => card.author.handle === 'suhan1996')
+  const old = {
+    id: 10,
+    publishedAt: '2026-01-02T05:00:00+08:00',
+    url: 'https://example.org/old',
+    title: 'Old',
+    category: 'web',
+  }
+  const latest = {
+    id: 2,
+    publishedAt: '2026-01-01T22:00:00Z',
+    url: 'https://example.org/new?a=1&b=2',
+    title: 'New & <now>',
+    category: 'news',
+  }
+  const posts = [old, latest]
+  const reviewed = { author, animal, posts }
+  const second = {
+    author: { handle: 'other', name: 'Another', links: [], bio: '' },
+    animal: { name: '云', species: 'cat', color: '#00aaff' },
+    posts: [old],
+  }
+  const game = createGame(':memory:', base, undefined, Date.now, { creators: [second, reviewed] })
+  t.after(() => game.close())
+  const reader = game.forUser(game.register().id)
+  const id = 'creator_suhan1996'
+  const feed = game.feed(id)
+  assert.equal(feed.author.mcp, base + '/mcp/capi')
+  assert.equal(game.feed('creator_other').author.mcp, null)
+  assert.deepEqual(feed, creatorFeed({ ...animal, id, author, posts: [latest, old] }, base))
+  assert.deepEqual(posts, [old, latest])
+  assert.deepEqual(
+    feed.posts.map((p) => p.id),
+    [id + ':2', id + ':10'],
+  )
+  assert.equal(feed.posts[0].domain, 'example.org')
+  assert.equal(feed.posts[0].at, Date.parse(latest.publishedAt))
+  assert.equal(feed.posts[0].category, 'news')
+  assert.deepEqual(reader.library().posts, feed.posts)
+  assert.equal(reader.library().animals.find((a) => a.id === id).posts, undefined)
+  const xml = rss(feed)
+  assert.ok(xml.includes('<guid isPermaLink="false">zoo:creator_suhan1996:2</guid>'))
+  assert.ok(xml.includes('<pubDate>Thu, 01 Jan 2026 22:00:00 GMT</pubDate>'))
+  assert.ok(xml.includes('<title>New &amp; &lt;now&gt;</title>'))
+  assert.ok(xml.includes('<link>https://example.org/new?a=1&amp;b=2</link>'))
+  assert.ok(xml.indexOf('new?a=1') < xml.indexOf('old</link>'))
+  reader.subscribe({ target: 'creator_other', mode: 'follow' })
+  reader.createAnimal({ name: '豆', species: 'frog', color: '#228844' })
+  reader.publish({ url: 'https://example.org/mine' })
+  const ids = reader.library().posts.map((p) => p.id)
+  assert.equal(new Set(ids).size, 4)
+  assert.ok(ids.includes('creator_other:10') && ids.includes('creator_suhan1996:10'))
+  reader.subscribe({ target: id, mode: 'off' })
+  assert.ok(reader.library().posts.every((p) => p.author.id !== id))
 })

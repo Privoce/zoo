@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
@@ -24,6 +25,44 @@ const url = z
     const parsed = URL.parse(value)
     return parsed?.protocol === 'https:' && !parsed.username && !parsed.password
   })
+
+// Keep validation offline. A reviewer still checks that the destination is public.
+const privateHosts = new BlockList()
+for (const [ip, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16],
+  ['224.0.0.0', 3],
+  ['::', 128],
+  ['::1', 128],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+])
+  privateHosts.addSubnet(ip, prefix, isIP(ip) === 6 ? 'ipv6' : 'ipv4')
+const postURL = z
+  .string()
+  .max(2048)
+  .refine((value) => {
+    if (!/^https?:\/\/[^/]/i.test(value) || /[\s\p{Cc}\p{Cf}\\]/u.test(value)) return false
+    const parsed = URL.parse(value)
+    if (!parsed || parsed.username || parsed.password || parsed.href.length > 2048) return false
+    const host = parsed.hostname.replace(/^\[|\]$|\.$/g, '')
+    const version = isIP(host)
+    if (version) return !privateHosts.check(host, version === 6 ? 'ipv6' : 'ipv4')
+    return host.includes('.') && !/\.(localhost|local|internal|lan|home|localdomain)$/.test(host)
+  })
+const post = z.strictObject({
+  id: z.int().positive(),
+  publishedAt: z.iso.datetime({ offset: true }).refine((value) => Number.isFinite(Date.parse(value))),
+  title: singleLine.min(1).max(68),
+  category: z.enum(['web', 'news', 'image', 'video']),
+  url: postURL,
+})
 const creator = z.strictObject({
   author: z.strictObject({
     handle,
@@ -42,6 +81,11 @@ const creator = z.strictObject({
     species: z.enum(Object.keys(species)),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
+  posts: z
+    .array(post)
+    .max(60)
+    .refine((items) => new Set(items.map((item) => item.id)).size === items.length)
+    .optional(),
 })
 
 export function validateCreator(value, filenameHandle) {

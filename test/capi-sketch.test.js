@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { capiPage, capiSketch } from '../src/capi-sketch.js'
+
+const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', import.meta.url)))
+
+// Exercise the distributed script itself, with a controllable clock and a
+// canvas that records Capi's transforms, pigment and visible text.
+function sketch(hash = '', behavior) {
+  let now = 0,
+    frame,
+    hashchange
+  const context = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    closePath() {},
+    ellipse() {},
+    scale() {},
+    lineTo() {},
+    fillRect() {
+      frame.paper = this.fillStyle
+    },
+    fill() {
+      frame.colors.add(this.fillStyle)
+    },
+    translate(x, y) {
+      frame.positions.push([x, y])
+    },
+    rotate(angle) {
+      frame.angles.push(angle)
+    },
+    stroke() {
+      frame.strokes++
+    },
+    fillText(name) {
+      frame.labels.push(name)
+    },
+  }
+  const p = {
+    windowWidth: 900,
+    windowHeight: 600,
+    location: { hash },
+    performance: { now: () => now },
+    drawingContext: context,
+    addEventListener(type, fn) {
+      assert.equal(type, 'hashchange')
+      hashchange = fn
+    },
+    pixelDensity() {},
+    frameRate() {},
+    createCanvas(w, h) {
+      this.resizeCanvas(w, h)
+      return { elt: { setAttribute() {} } }
+    },
+    resizeCanvas(w, h) {
+      this.width = w
+      this.height = h
+    },
+    capiGreeting: behavior,
+  }
+  runInNewContext(capiSketch(animal), { window: p, Path2D: class {} })
+  p.setup()
+  return {
+    p,
+    hash(value) {
+      p.location.hash = value
+      hashchange()
+    },
+    draw(ms) {
+      now = ms
+      frame = { positions: [], angles: [], colors: new Set(), labels: [], strokes: 0 }
+      p.draw()
+      return frame
+    },
+  }
+}
+
+test('The offline viewer loads local dependencies in order and exports only display data', () => {
+  const html = capiPage()
+  assert.deepEqual(
+    [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
+    ['./p5.min.js', './greeting.js', './capi.js'],
+  )
+  const js = capiSketch({ ...animal, secret: 'not-for-export', author: { email: 'private@example.org' } })
+  assert.equal(js, capiSketch(animal))
+  assert.doesNotMatch(html + js, /https?:|fetch\(|postMessage|localStorage|sessionStorage|WebSocket/)
+})
+
+test('Ordinary loads stay quiet and every explicit trigger starts its own three-second interval', () => {
+  const calls = []
+  const viewer = sketch('', (p, elapsed) => {
+    assert.equal(p, viewer.p)
+    calls.push(elapsed)
+    return { joy: 1 }
+  })
+  viewer.draw(0)
+  viewer.hash('#not-greet')
+  viewer.draw(500)
+  assert.deepEqual(calls, [])
+  viewer.hash('#greet')
+  viewer.draw(500)
+  viewer.draw(1000)
+  viewer.draw(3499)
+  viewer.draw(3500)
+  assert.deepEqual(calls, [0, 0.5, 2.999])
+  viewer.p.greetCapi()
+  viewer.draw(4000)
+  viewer.p.greetCapi()
+  viewer.draw(4100)
+  assert.deepEqual(calls.slice(3), [0.5, 0.1])
+})
+
+test('Initial #greet uses only motion fields and returns to the same idle rendering', () => {
+  const idle = sketch()
+  const viewer = sketch('#greet', () => ({
+    lift: 0.1,
+    tilt: 0.25,
+    joy: 1,
+    gazeX: 0.5,
+    gazeY: -0.5,
+    name: 'Changed',
+    color: '#000001',
+    species: 'cat',
+    text: 'hello',
+  }))
+  const before = idle.draw(500)
+  const active = viewer.draw(500)
+  assert.equal(active.paper, '#f6f5ef')
+  assert.deepEqual(active.labels, ['Capi'])
+  assert.ok(active.colors.has(animal.color))
+  assert.ok(!active.colors.has('#000001'))
+  assert.equal(active.angles[0], 0.25)
+  assert.ok(active.positions[0][1] < before.positions[0][1])
+  assert.ok(active.strokes > before.strokes)
+  assert.deepEqual(viewer.draw(3000), idle.draw(3000))
+})
+
+test('A bad local gesture cannot break later frames, and the standalone sketch works without it', () => {
+  const viewer = sketch('#greet', () => {
+    throw Error('unfinished edit')
+  })
+  const idle = sketch()
+  assert.deepEqual(viewer.draw(400), idle.draw(400))
+  viewer.p.capiGreeting = () => ({ lift: Infinity, tilt: NaN, gazeX: '1', joy: -4 })
+  assert.deepEqual(viewer.draw(500), idle.draw(500))
+  viewer.p.capiGreeting = () => ({ lift: 1e6, tilt: -1e6, joy: 50 })
+  const bounded = viewer.draw(600)
+  assert.ok(bounded.positions[0][1] > 0)
+  assert.ok(Math.abs(bounded.angles[0]) < 1)
+  delete viewer.p.capiGreeting
+  assert.notDeepEqual(viewer.draw(750), idle.draw(750))
+  viewer.p.windowWidth = 375
+  viewer.p.windowResized()
+  assert.equal(viewer.p.width, 375)
+})

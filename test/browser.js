@@ -149,11 +149,18 @@ async function start(width, height, screenshot) {
   await checkCapi(page, reader)
   await photo(page, screenshot)
   await click(page, 'Capi')
-  for (const item of ['Han Su', 'RSS', 'Library', 'Local ability', 'MCP', 'Unsubscribe']) await label(page, item)
+  for (const item of ['Han Su', 'RSS', 'MCP', 'Unsubscribe']) await label(page, item)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Share link', 'Publish'])
+  for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Local ability', 'Share link', 'Publish'])
     assert.ok(!labels.includes(action), 'readers must not see ' + action)
   await surface(page)
+  if (width < 600) {
+    await click(page, 'MCP')
+    await label(page, 'Copy MCP link')
+    const text = await page.evaluate(() => window.paintedText.map((p) => p.text).join(''))
+    assert.ok(text.includes('/mcp/capi'), text)
+    assert.doesNotMatch(text, /Webhook|Disconnect apps/)
+  }
   return { page, id: reader.id }
 }
 

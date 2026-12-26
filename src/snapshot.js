@@ -4,7 +4,7 @@ import { IncomingMessage, ServerResponse } from 'node:http'
 import { isIP, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createZoo } from './server.js'
+import { capiApp, createZoo } from './server.js'
 
 const key = 'zoo/state.sqlite'
 const maxBody = 24 * 1024
@@ -187,7 +187,6 @@ export function createSnapshotHandler(store, env = process.env) {
       const route = req.url.split('?')[0].replace(/\/$/, '').toLowerCase()
       if (req.method === 'GET' && route === '/health') return json(200, { ok: true, service: 'zoo' })
       const options = { access: 'private', token: env.BLOB_READ_WRITE_TOKEN }
-      if (!options.token) throw new Error()
       const ip = clientIp(req, env)
       if (Date.now() >= reset) {
         registrations.clear()
@@ -206,6 +205,10 @@ export function createSnapshotHandler(store, env = process.env) {
       } catch (error) {
         return json(error instanceof RangeError ? 413 : 400, { error: '请求体过大或无效。' })
       }
+      if (route === '/mcp/capi') {
+        return send(res, await dispatch(capiApp(base), req, body, ip))
+      }
+      if (!options.token) throw new Error()
       for (let attempt = 0; attempt < 3; attempt++) {
         const snapshot = await load(store, options)
         const { response, updated } = await run(snapshot, req, body, route, ip, base)

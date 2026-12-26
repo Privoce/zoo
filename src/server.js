@@ -5,9 +5,39 @@ import { createGame, GameError } from './game.js'
 import { loadCreators } from './creators.js'
 import { installOAuth } from './oauth.js'
 import { rss } from './library.js'
-import { handleMcp } from './mcp.js'
+import { handleCapiMcp, handleMcp } from './mcp.js'
+import { capiPack } from './capi.js'
+import { capiAssets } from './capi-assets.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
+// A plain link and a Streamable HTTP client can use the same public URL.
+// The public route has no session, database or path into the writer server.
+export function capiApp(base, local = false) {
+  const app = express()
+  app.disable('x-powered-by')
+  let pack, assets
+  app.use('/mcp/capi', (req, res, next) => {
+    res.locals.zooOrigin ??= base
+    res.set('X-Content-Type-Options', 'nosniff')
+    pack ??= capiPack(base)
+    next()
+  })
+  app.get('/mcp/capi', (req, res) => {
+    if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
+    res.json(pack.manifest)
+  })
+  app.all('/mcp/capi', express.json({ limit: '24kb' }), (req, res) => handleCapiMcp(req, res, pack))
+  if (local)
+    app.get('/capi/:name', (req, res) => {
+      pack ??= capiPack(base)
+      assets ??= capiAssets(pack)
+      const name = req.params.name
+      if (!Object.hasOwn(assets, name)) return res.sendStatus(404)
+      res.type(name.split('.').pop()).send(assets[name])
+    })
+  return app
+}
+
 export function createZoo({ path = ':memory:', base = 'http://127.0.0.1:4321', hosted = false } = {}) {
   const app = express(),
     limits = new Map()
@@ -58,6 +88,7 @@ export function createZoo({ path = ':memory:', base = 'http://127.0.0.1:4321', h
     next()
   })
   app.get('/health', (req, res) => res.json({ ok: true, service: 'zoo' }))
+  app.use(capiApp(origin, !hosted))
   app.post('/api/session', (req, res) => {
     limit('new:' + req.ip, 30)
     res.status(201).json(game.register())

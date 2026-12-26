@@ -175,7 +175,12 @@ export function createGame(path, base, _notify, clock = Date.now, { hosted = fal
     return row.id
   }
   if (!creators.some((c) => c.author.handle === 'suhan1996')) creators = [founderCard, ...creators]
-  const cards = creators.map(({ author, animal }) => ({ ...animal, author, id: 'creator_' + author.handle }))
+  const cards = creators.map(({ author, animal, posts = [] }) => ({
+    ...animal,
+    author,
+    posts,
+    id: 'creator_' + author.handle,
+  }))
   const shared = {
     db,
     base,

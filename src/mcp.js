@@ -98,14 +98,54 @@ function createServer(api) {
   return server
 }
 
-// The outer route checks both the bearer credential and any animal ID in the URL.
-export async function handleMcp(req, res, api) {
+// The public server can only read the supplied snapshot. Resource URLs identify
+// the bundled content and are never fetched or executed.
+function createCapiServer({ instructions, files, manifest }) {
+  const server = new McpServer({ name: 'capi', version: '0.3.0' }, { instructions })
+  for (const { name, uri, mimeType, text } of files) {
+    server.registerResource(name, uri, { mimeType }, () => ({ contents: [{ uri, mimeType, text }] }))
+  }
+  server.registerPrompt('capi', { description: '读取 Han Su 的 Capi 订阅说明。' }, () => ({
+    messages: [{ role: 'user', content: { type: 'text', text: instructions } }],
+  }))
+  server.registerTool(
+    'capi_subscription',
+    {
+      description:
+        '订阅 Han Su 的水豚 Capi。读取公开的 p5 草图、本地问候提示和 RSS 快照。无需参数，不会创建账号或修改动物。',
+      inputSchema: z.strictObject({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    () => ({
+      content: [
+        { type: 'text', text: JSON.stringify(manifest) },
+        // Send the sketch and feed in the first result even on clients without resources/read.
+        ...files
+          .filter((f) => ['capi.js', 'greeting.js', 'feed.xml'].includes(f.name))
+          .map(({ uri, mimeType, text }) => ({ type: 'resource', resource: { uri, mimeType, text } })),
+      ],
+      structuredContent: manifest,
+    }),
+  )
+  return server
+}
+
+// The outer authenticated route checks both the bearer credential and animal ID.
+export function handleMcp(req, res, api) {
+  return serve(req, res, () => createServer(api))
+}
+
+export function handleCapiMcp(req, res, pack) {
+  return serve(req, res, () => createCapiServer(pack))
+}
+
+async function serve(req, res, create) {
   res.set('Cache-Control', 'no-store')
   const origin = req.get('Origin')
   if (origin !== undefined && origin !== (res.locals.zooOrigin || req.protocol + '://' + req.get('Host')))
     return res.sendStatus(403)
   if (req.method !== 'POST') return res.set('Allow', 'POST').sendStatus(405)
-  const server = createServer(api)
+  const server = create()
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

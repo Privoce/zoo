@@ -44,7 +44,8 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
   const key = (id) => 'zoo:local:' + me + ':' + id
   const current = (a) => !!a?.revision && cards.get(a.id)?.revision === a.revision
   function enabled(a) {
-    return current(a) && storage.getItem(key(a.id)) === a.revision
+    // Capi's prompt belongs to the subscriber's local p5 copy, never the old text generator.
+    return a?.id !== 'creator_suhan1996' && current(a) && storage.getItem(key(a.id)) === a.revision
   }
   function set(a, skill, on) {
     if (!on) {
@@ -74,7 +75,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     const now = clock(),
       last = storage.getItem(key('last-chat'))
     storage.setItem(key('last-chat'), String(now))
-    if (last === null || now - Number(last) >= 3600000) return trigger('idle')
+    if (last !== null && now - Number(last) >= 3600000) return trigger('idle')
   }
   async function update(data, load) {
     const first = me !== data.me.pet.id
@@ -96,7 +97,8 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     language = data.language
     posts.clear()
     for (const p of data.library.posts) {
-      if (p.id > (posts.get(p.author.id) || 0)) posts.set(p.author.id, p.id)
+      const marker = typeof p.id === 'number' ? p.id : p.at
+      if (marker > (posts.get(p.author.id) || 0)) posts.set(p.author.id, marker)
     }
     if (first) for (const card of animals) if (enabled(card)) arrivals.add(card.id)
     for (const [id, entry] of active) {

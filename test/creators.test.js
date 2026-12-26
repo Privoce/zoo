@@ -106,3 +106,49 @@ test('invalid JSON and links to files outside the animal directory fail closed',
   symlinkSync('missing-file', filename)
   assert.throws(() => loadCreators(dir), /普通文件/)
 })
+
+test('reviewed creator posts are optional and strictly validated separately from contact links', (t) => {
+  const post = {
+    id: 1,
+    publishedAt: '2026-01-24T17:29:00+08:00',
+    title: 'A public story',
+    category: 'news',
+    url: 'http://example.org/article',
+  }
+  const validate = (posts) => validateCreator({ ...profile(), posts }, 'zoo-1')
+  assert.deepEqual(validate([]).posts, [])
+  const posts = Array.from({ length: 60 }, (_, i) => ({ ...post, id: i + 1 }))
+  assert.deepEqual(validate(posts).posts, posts)
+  assert.throws(() => validate([...posts, { ...post, id: 61 }]), /posts/)
+  assert.throws(() => validate([post, { ...post, title: 'Repeated id' }]), /posts/)
+  for (const value of [
+    { id: 0 },
+    { id: 1.1 },
+    { id: Number.MAX_SAFE_INTEGER + 1 },
+    { id: '1' },
+    { eventId: 'ignored' },
+    { publishedAt: undefined },
+    { publishedAt: '2026-02-30T00:00:00Z' },
+    { publishedAt: '2026-04-01T00:00:00' },
+    { category: 'text' },
+    { title: '' },
+    { title: 'x'.repeat(69) },
+    { title: 'a\nb' },
+  ])
+    assert.throws(() => validate([{ ...post, ...value }]), /posts/)
+  for (const url of [
+    'ftp://example.org/file',
+    'https://me:pw@example.org/',
+    'https://user@example.org/',
+    'http://localhost/private',
+    'http://127.0.0.1/',
+    'https://[::1]/',
+    'https://[::ffff:10.0.0.1]/',
+    'https://192.168.1.2/',
+    'https://example.org/\nunsafe',
+  ])
+    assert.throws(() => validate([{ ...post, url }]), /posts/)
+  const dir = fixture(t)
+  writeFileSync(join(dir, 'zoo-1.json'), JSON.stringify({ ...profile(), posts: [post] }))
+  assert.deepEqual(loadCreators(dir), [{ ...profile(), posts: [post] }])
+})

@@ -21,7 +21,7 @@ const skill = z.strictObject({
   prompt: words(320).min(1),
   line: words(80).min(1),
 })
-function template(pet) {
+export function template(pet) {
   if (['frog', 'cat', 'fox', 'deer'].includes(pet.species))
     return {
       trigger: 'post',
@@ -45,16 +45,51 @@ const escape = (value) =>
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch],
   )
+const guid = (author, post) => (typeof post.id === 'string' ? post.id : author.id + ':' + post.id)
 export function rss({ author, posts }) {
   const items = posts
     .map(
       (p) =>
-        `<item><guid isPermaLink="false">zoo:${author.id}:${p.id}</guid><title>${escape(p.title)}</title><link>${escape(p.url)}</link><description>${escape(p.domain)}</description><category>${p.category}</category><pubDate>${new Date(p.at).toUTCString()}</pubDate></item>`,
+        `<item><guid isPermaLink="false">zoo:${escape(guid(author, p))}</guid><title>${escape(p.title)}</title><link>${escape(p.url)}</link><description>${escape(p.domain)}</description><category>${p.category}</category><pubDate>${new Date(p.at).toUTCString()}</pubDate></item>`,
     )
     .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:zoo="urn:zoo:animal"><channel><title>${escape(author.name)} · Zoo</title><link>${escape(author.feed)}</link><description>Public links from ${escape(author.name)}</description><zoo:animal id="${author.id}" species="${author.species}" color="${author.color}" />
 ${items}</channel></rss>`
+}
+
+function newestFirst(a, b) {
+  return b.at - a.at || String(b.id).localeCompare(String(a.id), 'en', { numeric: true })
+}
+
+function publicAnimal(pet, base) {
+  const { id, name, species, color, author } = pet
+  return {
+    id,
+    ...(author ? { author } : {}),
+    name,
+    species,
+    color,
+    feed: base + '/feed/' + id + '.xml',
+    json: base + '/feed/' + id + '.json',
+    mcp: id === 'creator_suhan1996' ? base + '/mcp/capi' : author ? null : base + '/mcp/' + id,
+  }
+}
+
+export function creatorFeed(card, base) {
+  const author = publicAnimal(card, base)
+  // IDs are local to one reviewed file. Namespace them so a combined
+  // reader cannot open a different creator's or a SQLite post.
+  const posts = (card.posts ?? []).map((item) => ({
+    id: card.id + ':' + item.id,
+    at: Date.parse(item.publishedAt),
+    author,
+    url: item.url,
+    title: item.title,
+    category: item.category,
+    domain: new URL(item.url).host,
+  }))
+  return { author, posts: posts.sort(newestFirst) }
 }
 
 // Each tenant owns its own feed. The central reader joins subscriptions at read time,
@@ -99,35 +134,12 @@ export function createLibrary({
   // deployments that change a species template without editing a profile.
   const revision = (sub, p, pet) =>
     digest(JSON.stringify([sub.grantId, p?.version || 0, pet.species, p?.ability || template(pet)]))
-  const avatar = (id) => {
-    const pet = creator(id) || animal(user(id))
-    return {
-      id,
-      ...(pet.author ? { author: pet.author } : {}),
-      name: pet.name,
-      species: pet.species,
-      color: pet.color,
-      feed: base + '/feed/' + id + '.xml',
-      json: base + '/feed/' + id + '.json',
-      mcp: creator(id) ? null : base + '/mcp/' + id,
-    }
-  }
+  const avatar = (id) => publicAnimal(creator(id) || animal(user(id)), base)
   function feed(id, internal = false) {
-    check(creator(id) || (hasAnimal(id) && (profile(id)?.listed || internal)), '未找到这份公开订阅源。', 404)
+    const reviewed = creator(id)
+    if (reviewed) return creatorFeed(reviewed, base)
+    check(hasAnimal(id) && (profile(id)?.listed || internal), '未找到这份公开订阅源。', 404)
     const author = avatar(id)
-    if (author.author)
-      return {
-        author,
-        posts: author.author.links.map((item, i) => ({
-          id: -1000 - cards.findIndex((a) => a.id === id) * 10 - i,
-          at: Date.UTC(2026, 0, 1),
-          author,
-          url: item.url,
-          title: item.title,
-          category: 'web',
-          domain: new URL(item.url).host,
-        })),
-      }
     const posts = all(
       'SELECT id,at,url,title,category,domain FROM posts WHERE owner=? ORDER BY id DESC LIMIT 60',
       id,
@@ -184,7 +196,7 @@ export function createLibrary({
         animals.push(item)
         if (author === id || (sub && item.listed)) posts.push(...feed(author, true).posts)
       }
-      posts.sort((a, b) => b.at - a.at || b.id - a.id)
+      posts.sort(newestFirst)
       return { animals, posts }
     }
     function ability(target = id) {
