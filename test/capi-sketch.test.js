@@ -29,6 +29,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     fill() {
       frame.colors.add(this.fillStyle)
       if (this.fillStyle === '#321a16') frame.faceFills++
+      if (this.fillStyle === '#fff') frame.glints++
     },
     translate(x, y) {
       frame.positions.push([x, y])
@@ -93,6 +94,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
         ellipses: [],
         strokes: 0,
         faceFills: 0,
+        glints: 0,
         ariaLabel,
       }
       p.draw()
@@ -101,7 +103,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
   }
 }
 
-test('Capybara tracks a nearby pointer with two small black dots and ignores a distant one', () => {
+test('Capybara tracks a nearby pointer with two highlighted black pupils and ignores a distant one', () => {
   const viewer = sketch()
   const rest = viewer.draw(350)
   assert.deepEqual(rest.labels, [])
@@ -114,10 +116,12 @@ test('Capybara tracks a nearby pointer with two small black dots and ignores a d
     assert.deepEqual(frame.labels, ['Capybara'])
     const dots = frame.ellipses
     assert.equal(dots.length, 2)
+    assert.equal(frame.glints, 2)
     for (const dot of dots) {
       assert.equal(dot.color, '#000')
-      assert.ok(dot.rx > 0 && dot.rx <= 2.5)
-      assert.equal(dot.ry, dot.rx)
+      // Each eye spans about one tenth of the 100-unit body.
+      assert.ok(dot.rx >= 4.5 && dot.rx <= 5.5)
+      assert.ok(dot.ry >= dot.rx * 0.9 && dot.ry < dot.rx)
     }
     return dots
   }
@@ -144,6 +148,7 @@ test('Capybara rests with two closed lids and wakes for a nearby pointer or gree
   for (const t of [1600, 2600, 3600, 12000]) {
     const rest = viewer.draw(t)
     assert.equal(rest.ellipses.length, 0)
+    assert.equal(rest.glints, 0)
     assert.equal(rest.faceFills, open.faceFills + 2)
     assert.equal(rest.strokes, open.strokes)
   }
@@ -155,6 +160,7 @@ test('Capybara rests with two closed lids and wakes for a nearby pointer or gree
   assert.equal(viewer.draw(2600).ellipses.length, 2)
   const hello = sketch('#greet', () => ({ joy: 1 })).draw(2600)
   assert.equal(hello.ellipses.length, 0)
+  assert.equal(hello.glints, 0)
   assert.equal(hello.faceFills, open.faceFills)
   assert.equal(hello.strokes, open.strokes + 2)
 })

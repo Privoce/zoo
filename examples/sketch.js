@@ -102,7 +102,7 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     const offset = (seed % 1000) / 10
     const squish = 0.85 + ((seed >>> 6) % 30) / 100
     const gap = 50 * (0.3 + ((seed >>> 9) % 14) / 100)
-    const pupil = 2 + ((seed >>> 12) % 8) * 0.125
+    const pupil = 4.85 + ((seed >>> 12) % 8) * 0.125
     const breath = sin(t * 1.4 + offset)
     const scale = (D / 100) * (1 + 0.02 * breath + 0.064 * joy)
     const wobble = step * 0.045 * sin(t * 8.6) + joy * 0.038 * sin(t * 12)
@@ -154,10 +154,10 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     const espresso = dark ? '#fffbef' : '#321a16'
     both((k) => {
       c.translate(gap + k * lx, -4 + ly)
-      if (joy > 0.43) stroke('M-3.2 0.8 Q0 -2.6 3.2 0.8', 1.65, espresso)
+      if (joy > 0.43) stroke('M-4.1 1 Q0 -3.6 4.1 1', 1.9, espresso)
       else if (open <= 0.25) {
         // A shallow crescent with rounded tips and more weight in the middle.
-        c.scale(0.66, 0.66)
+        c.scale(0.84, 0.84)
         c.fillStyle = espresso
         c.fill(
           new Path2D(
@@ -166,7 +166,20 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
           ),
         )
       } else {
-        disk(k * lx * 0.56, ly * 0.42 * open, pupil, pupil * open, '#000')
+        const px = k * lx * 0.46
+        const py = ly * 0.36 * open
+        disk(px, py, pupil, pupil * 0.94 * open, '#000')
+        // A tilted glint follows the pupil and flattens with the blink.
+        c.translate(px, py)
+        c.scale(pupil / 5, (pupil / 5) * open)
+        c.rotate(0.32)
+        c.fillStyle = '#fff'
+        c.fill(
+          new Path2D(
+            'M-3.55 -1.1 C-2.9 -4.2 2.9 -4.2 3.55 -1.1 ' +
+              'Q3.7 -0.3 2.9 -0.4 Q0 -0.65 -2.9 -0.4 Q-3.7 -0.3 -3.55 -1.1Z',
+          ),
+        )
       }
     })
     c.translate(lx * 0.54, 14 + ly * 0.34)
