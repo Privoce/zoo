@@ -1,0 +1,13 @@
+import { species } from './animals.js'
+
+export const starterAnimal = Object.freeze({ name: 'Milo', species: 'cat', color: species.cat[1] })
+export const templates = Object.entries(species).map(([species, [name, color, english]]) => ({
+  species,
+  name,
+  english,
+  color,
+}))
+
+export function localAnimal({ name, species, color }) {
+  return '// My Zoo animal · local p5.js data\nwindow.zooPet = ' + JSON.stringify({ name, species, color }) + '\n'
+}

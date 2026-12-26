@@ -3,7 +3,7 @@
 import { portrait, species } from './animals.js'
 import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
-import { mailHref, profileURL } from './author.js'
+import { mailHref } from './author.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
 const zh = navigator.language.startsWith('zh')
@@ -20,10 +20,14 @@ let record,
   clearMessage
 let message = L('Loading…', '正在读取…')
 
-fetch('/creators.json')
+fetch('/creators.json', { credentials: 'omit' })
   .then((r) => r.json())
   .then((creators) => {
     record = creators.find(({ author }) => author.handle.toLowerCase() === handle)
+    if (location.hostname === '127.0.0.1') {
+      const saved = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
+      record = saved.find(({ author }) => author.handle.toLowerCase() === handle) || record
+    }
     if (record) document.title = record.author.name + ' × ' + record.animal.name + ' — Zoo'
     else message = L('Profile not found', '未找到作者主页')
   })
@@ -33,7 +37,7 @@ fetch('/creators.json')
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(profileURL(record.author))
+    await navigator.clipboard.writeText('https://zoo-mcp-library.vercel.app/@' + record.author.handle)
     copyMessage = L('Link copied', '已复制链接')
   } catch {
     copyMessage = L('Copy from address bar', '请从地址栏复制')
@@ -248,7 +252,9 @@ new window.p5((p) => {
       }
       y += slim ? 20 : 26
       const meet = L('Meet ' + animal.name + ' in Zoo', '去 Zoo 见 ' + animal.name)
-      const enter = hit('meet', meet, x, y, width, spacing, () => location.assign('/#creator=' + author.handle))
+      const enter = hit('meet', meet, x, y, width, spacing, () =>
+        location.assign('/viewer.html#creator=' + author.handle),
+      )
       box(x, y, width, spacing, enter ? spot : ink)
       label(meet, x + 18, y + spacing / 2, type - 1, { max: width - 68, color: paper.paper })
       glyph('right', x + width - 28, y + spacing / 2, 24, paper.paper)

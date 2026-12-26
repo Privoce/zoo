@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer, get } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { unzipSync } from 'fflate'
+import { localAnimal } from '../public/starter.js'
+import { capiPack } from '../src/capi.js'
+import { capiAssets } from '../src/capi-assets.js'
+
+const bundle = unzipSync(capiAssets(capiPack('https://example.test'))['capi.zip'])
+
+async function start(t, port = 0) {
+  const dir = mkdtempSync(join(tmpdir(), 'Zoo runner-'))
+  const file = (name) => join(dir, name)
+  const read = (name) => readFileSync(file(name), 'utf8')
+  for (const [name, bytes] of Object.entries(bundle)) writeFileSync(file(name), bytes)
+  const creators = JSON.parse(read('creators.json'))
+  creators.push({ author: { handle: 'sample' } })
+  writeFileSync(file('creators.json'), JSON.stringify(creators))
+  // Replace fetch before the extracted runner starts. No live network calls.
+  writeFileSync(
+    file('stub.mjs'),
+    `
+    import { appendFileSync } from 'node:fs'
+    globalThis.fetch=async(url,{redirect,credentials})=>{
+      appendFileSync('requests',JSON.stringify({url,redirect,credentials})+'\\n')
+      if(url.endsWith('/creator_sample.xml'))return new Response('<rss><zoo:animal id="creator_sample" /></rss>')
+      throw Error('offline')
+    }`,
+  )
+  const run = spawn(process.execPath, ['--import', './stub.mjs', 'run.mjs'], {
+    cwd: dir,
+    env: { PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  t.after(async () => {
+    if (run.exitCode === null && run.signalCode === null) {
+      const exit = once(run, 'exit')
+      run.kill()
+      await exit
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const [chunk] = await once(run.stdout, 'data', { signal: AbortSignal.timeout(5000) })
+  const base = new URL(chunk.toString().trim()).origin
+  assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
+  return { base, dir, read, request: (path, init) => fetch(base + path, init) }
+}
+
+test('extracted Zoo runs without dependencies, serves local modules, rejects unrelated files and origins', async (t) => {
+  const occupied = createServer().listen(0, '127.0.0.1')
+  await once(occupied, 'listening')
+  t.after(() => occupied.close())
+  const { dir, base, read, request } = await start(t, occupied.address().port)
+  assert.notEqual(new URL(base).port, String(occupied.address().port))
+  const help = spawnSync(process.execPath, ['run.mjs', '--help'], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 3000,
+  })
+  assert.equal(help.status, 0)
+  assert.match(help.stdout, /node run\.mjs/)
+  assert.equal(await (await request('/')).text(), read('viewer.html'))
+  assert.equal(await (await request('/@suhan1996')).text(), read('profile.html'))
+  const modules = new Set(['app.js', 'profile.js', 'mine.js', 'greeting.js', 'capi.js', 'p5.min.js'])
+  for (const name of modules) {
+    const res = await request('/' + name + '?v=1')
+    assert.equal(res.status, 200, name)
+    assert.match(res.headers.get('content-type'), /javascript/)
+    assert.match(res.headers.get('cache-control'), /no-store/)
+    const text = await res.text()
+    assert.equal(text, read(name))
+    for (const [_, dep] of text.matchAll(/from ['"]\.\/([\w.-]+\.js)['"]/g)) modules.add(dep)
+  }
+  for (const path of [
+    '/run.mjs',
+    '/session.mjs',
+    '/stub.mjs',
+    '/requests',
+    '/hooks.json',
+    '/mcp',
+    '/api/session',
+    '/%2e%2e%2frun.mjs',
+    '//mine.js',
+  ]) {
+    assert.equal((await request(path)).status, 404, path)
+  }
+  assert.equal((await request('/', { headers: { origin: 'https://example.com' } })).status, 403)
+  const wrongHost = await new Promise((resolve, reject) => {
+    get(base, { headers: { Host: 'other.test' } }, (res) => {
+      res.resume()
+      resolve(res.statusCode)
+    }).on('error', reject)
+  })
+  assert.equal(wrongHost, 403)
+})
+
+test('only subscribed directory feeds use the fixed host, bundled Capi works offline and requests are cached', async (t) => {
+  const { read, request } = await start(t)
+  for (const path of [
+    '/feed/creator_other.xml',
+    '/feed/creator_sample.json',
+    '/feed/creator_%2Fexample.xml',
+  ]) {
+    assert.equal((await request(path)).status, 404)
+  }
+  const expected = []
+  for (const handle of ['suhan1996', 'sample']) {
+    const path = '/feed/creator_' + handle + '.xml'
+    const first = await request(path + '?url=https://example.com')
+    assert.equal(first.status, 200)
+    assert.match(first.headers.get('content-type'), /rss\+xml/)
+    const xml = await first.text()
+    assert.equal(
+      xml,
+      handle === 'sample' ? '<rss><zoo:animal id="creator_sample" /></rss>' : read('feed.xml'),
+    )
+    assert.equal(await (await request(path)).text(), xml)
+    expected.push({
+      url: 'https://zoo-mcp-library.vercel.app' + path,
+      redirect: 'error',
+      credentials: 'omit',
+    })
+  }
+  assert.deepEqual(
+    read('requests')
+      .trim()
+      .split('\n')
+      .map((row) => JSON.parse(row)),
+    expected,
+  )
+})
+
+test('viewer can replace only mine.js with validated data from a same-origin PUT', async (t) => {
+  const { base, request, read } = await start(t)
+  const pet = { name: '橘子', species: 'cat', color: '#fed123' }
+  const headers = { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json' }
+  const put = (data, options = {}, path = '/mine.js') =>
+    request(path, { method: 'PUT', headers: options.headers || headers, body: JSON.stringify(data) })
+  const original = read('mine.js')
+  assert.equal((await put(pet, { headers: { ...headers, Origin: 'null' } })).status, 403)
+  assert.equal(
+    (await put(pet, { headers: { 'X-Zoo-Local': '1', 'Content-Type': 'application/json' } })).status,
+    403,
+  )
+  assert.equal(
+    (await put(pet, { headers: { Origin: base, 'Content-Type': 'application/json' } })).status,
+    403,
+  )
+  assert.equal((await put(pet, { headers: { ...headers, 'Content-Type': 'text/plain' } })).status, 415)
+  assert.equal((await put(pet, {}, '/greeting.js')).status, 405)
+  assert.equal((await put({ name: 'a'.repeat(1024) })).status, 413)
+  for (const patch of [
+    { name: 'Capi' },
+    { name: 'Han Su' },
+    { name: '      ' },
+    { species: 'abc' },
+    { name: '";alert(1)' },
+    { color: 'white' },
+    { js: 'anything' },
+    { color: ['#000000'] },
+  ]) {
+    assert.equal((await put({ ...pet, ...patch })).status, 400)
+  }
+  assert.equal(read('mine.js'), original)
+  assert.equal((await put(pet)).status, 204)
+  assert.equal(read('mine.js'), localAnimal(pet))
+  assert.equal(await (await request('/mine.js')).text(), localAnimal(pet))
+})

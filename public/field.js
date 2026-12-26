@@ -21,12 +21,7 @@ const pocket = [
 export function field(p) {
   const c = p.drawingContext
   const actors = new Map()
-  let previous = ''
-  function update(park, key) {
-    if (previous !== key) {
-      actors.clear()
-      previous = key
-    }
+  function update(park) {
     const next = park.animals.map((a) => a.id)
     for (const id of actors.keys()) if (!next.includes(id)) actors.delete(id)
     for (const a of park.animals) {
@@ -42,14 +37,15 @@ export function field(p) {
       floor = top
     return { slim, flat, x: 0, y: top, w, h: max(120, h - top - floor) }
   }
-  function walkTo(x, y) {
+  function place(actor, x, y) {
     const box = bounds(p.width, p.height)
-    return { x: clamp(x / box.w, 0.065, 0.935), y: clamp((y - box.y) / box.h, 0.1, 0.9) }
+    actor.position = { x: clamp(x / box.w, 0.065, 0.935), y: clamp((y - box.y) / box.h, 0.1, 0.9) }
   }
   function arrange(box, env) {
     const { t, dt, mx, my, drag } = env
     const { slim, flat, w, h, y } = box
     const n = actors.size
+    const stacked = w < h * 1.03
     const dense = n > 6
     const cols = Math.max(1, Math.ceil(sqrt(((n * w) / h) * 0.72)))
     const rows = Math.ceil(n / cols)
@@ -67,18 +63,18 @@ export function field(p) {
         : n === 1
           ? [0.5, 0.48, slim ? 1.72 : 1.57]
           : n === 2
-            ? slim && !flat
+            ? stacked
               ? i === 0
-                ? [0.39, 0.36, 1.28]
-                : [0.68, 0.704, 0.93]
+                ? [0.345, 0.303, 1.48]
+                : [0.672, 0.69, 1.24]
               : i === 0
-                ? [0.337, 0.47, 1.39]
-                : [0.66, 0.55, 1.04]
+                ? [0.329, 0.423, 1.5]
+                : [0.678, 0.556, 1.27]
             : (slim && !flat ? pocket : positions)[k % 6]
       const size = base * weight * (pet.mine && k !== 0 ? 1.13 : 1)
       const phase = 2.33 * k + 1
-      const ux = pet.x ?? sx,
-        uy = pet.y ?? sy
+      const ux = o.position?.x ?? sx,
+        uy = o.position?.y ?? sy
       const ix = w * ux + min(32, w * 0.024) * sin(t * 0.34 + phase) + w * 0.005 * sin(t * 0.91 + k)
       const iy = y + uy * h + min(18, h * 0.025) * cos(t * 0.38 - phase)
       const targetX = clamp(ix, size * 0.69, w - size * 0.69)
@@ -142,9 +138,21 @@ export function field(p) {
     const arr = arrange(bounds(w, h), env)
     for (const o of arr) {
       const { pet, x, y, size } = o
-      portrait(c, pet, x, y, size, env.t, o.gx, o.gy, o.joy, o.walk)
+      const elapsed = (performance.now() - o.greeting) / 1000
+      if (pet.id === 'creator_suhan1996' && elapsed >= 0 && elapsed < 3) {
+        let gesture
+        try {
+          gesture = window.capiGreeting(p, elapsed)
+        } catch {}
+        const value = (k, min, max) => (Number.isFinite(gesture?.[k]) ? clamp(gesture[k], min, max) : 0)
+        c.save()
+        c.translate(x, y - size * value('lift', -0.04, 0.24))
+        c.rotate(value('tilt', -0.45, 0.45))
+        portrait(c, pet, 0, 0, size, env.t, value('gazeX', -1, 1), value('gazeY', -1, 1), value('joy', 0, 1))
+        c.restore()
+      } else portrait(c, pet, x, y, size, env.t, o.gx, o.gy, o.joy, o.walk)
     }
     return arr
   }
-  return { update, draw, walkTo, actors }
+  return { update, draw, place, actors }
 }

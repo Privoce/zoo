@@ -50,62 +50,40 @@ new window.p5((p) => {
     },
   })
   function newConversation() {
-    if (location.hash !== '#new-chat' || !state.me) return
+    if (!state.me) return
+    if (location.hash === '#greet' && typeof window.capiGreeting === 'function') {
+      history.replaceState(null, '', location.pathname + location.search)
+      const capi = garden.actors.get('creator_suhan1996')
+      if (capi) capi.greeting = performance.now()
+      return
+    }
+    if (location.hash !== '#new-chat') return
     history.replaceState(null, '', location.pathname + location.search)
     local.conversation()
   }
   window.addEventListener('hashchange', newConversation)
   function change(data) {
-    const prev = state.code === data.code ? state.park?.nearby || [] : []
     Object.assign(state, data)
-    const current = data.park.nearby
-    const selected = state.data?.pet?.id
-    if (
-      state.page === 'chat' &&
-      prev.some((v) => v.target === selected && v.active) &&
-      !current.some((v) => v.target === selected && v.active)
-    ) {
-      state.data.message = ''
-      textEntry.end()
-    }
+    garden.update(data.park)
     local
       .update({ ...data, language: state.language }, (id) => net.api('ability?target=' + encodeURIComponent(id)))
-      .then(() => {
-        newConversation()
-        if (current.some((v) => v.active && !prev.some((q) => q.target === v.target && q.active)))
-          local.conversation()
-      })
+      .then(newConversation)
       .catch(error)
-    const pending = current.find(
-      (v) => v.theirs && !v.mine && !prev.some((q) => q.target === v.target && q.theirs),
-    )
-    if (pending) {
-      const other = data.park.animals.find((a) => a.id === pending.target)
-      if (other) notify(other.name + L(' wants to talk', ' 想和你聊聊'))
-    }
-    garden.update(data.park, data.code)
-    if (state.page === 'chat' && state.code !== 'plaza') open()
   }
   function deepLink() {
     if (!state.library) return
-    const params = new URLSearchParams(location.hash.slice(1))
-    if (params.has('authorize')) {
-      const request = params.get('authorize')
-      history.replaceState(null, '', location.pathname + location.search)
-      if (/^[a-z0-9_-]{43}$/i.test(request)) open('authorize', { request })
-    } else if (params.has('creator')) {
-      const pet = state.library.animals.find((a) => a.author?.handle === params.get('creator'))
-      if (pet) select({ ...pet, kind: 'library' })
-    }
+    const handle = new URLSearchParams(location.hash.slice(1)).get('creator')
+    if (!handle) return
+    const pet = state.library.animals.find((a) => a.author?.handle === handle)
+    if (pet) select({ ...pet, kind: 'library' })
   }
   window.addEventListener('hashchange', deepLink)
-  async function start(reset = false) {
+  async function start() {
     try {
       state.loading = true
-      await net.start(reset)
+      await net.start()
       deepLink()
     } catch (e) {
-      state.problem = e.status === 401 ? 'invalid' : 'offline'
       notify(e.message)
     } finally {
       state.loading = false
@@ -136,10 +114,6 @@ new window.p5((p) => {
     } catch (e) {
       error(e)
     }
-  }
-  async function space(joined) {
-    await net.space(joined)
-    open()
   }
   function select(pet) {
     if (pet.mine && state.me.hasAnimal && pet.id === state.me.pet.id) open('menu')
@@ -185,25 +159,11 @@ new window.p5((p) => {
       const y1 = y + size * (pet.species === 'frog' ? 0.64 : 0.58) + 15
       const active = state.hover === pet.id
       const col = active ? theme.spot : theme.ink
-      const pair = state.park.nearby.find((a) => a.target === pet.id)
       const ax = clamp(x - tw / 2, 8, p.width - tw - 8)
       label(name, ax, y1, fs, { mono: true, color: col, max: maxW })
-      if (pair?.theirs && !pair.mine) ui.point(ax - 8, y1, 3, theme.spot)
       const a = Math.min(x - r, ax - 3),
         b = Math.max(x + r, ax + tw + 3)
-      hit(
-        pet.id,
-        name,
-        a,
-        y - r,
-        b - a,
-        y1 - y + r + 14,
-        () => {
-          if (pair) open('chat', { pet })
-          else select(pet)
-        },
-        { actor: o },
-      )
+      hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, () => select(pet), { actor: o })
     }
   }
   function render() {
@@ -221,18 +181,10 @@ new window.p5((p) => {
     c.fillRect(0, 0, w, h)
     if (!state.me) {
       ui.logo(w / 2 - 72, h / 2 - 50, 46, state.t)
-      if (!state.loading)
-        ui.word(
-          state.problem === 'invalid' ? L('New identity', '重新进入') : L('Reconnect', '重新连接'),
-          w / 2,
-          h / 2 + 45,
-          () => start(state.problem === 'invalid'),
-          { align: 'center', arrow: true },
-        )
+      if (!state.loading) ui.word(L('Retry', '重试'), w / 2, h / 2 + 45, start, { align: 'center', arrow: true })
     } else {
       const panel = layout(w)
-      const solo = state.park.animals.length === 1
-      const width = state.page && panel.left && solo ? panel.left : w
+      const width = state.page && panel.left ? panel.left : w
       const arr = garden.draw(state, width, h)
       const margin = clamp(w * 0.04, 20, 56)
       const logoSize = clamp(Math.min(w * 0.043, h * 0.057), 24, 45)
@@ -250,12 +202,6 @@ new window.p5((p) => {
           logoSize + 16,
           () => open('library'),
         )
-        if (state.code === 'plaza') {
-          const x = w - margin - 10,
-            y = Math.min(margin, h * 0.043) + logoSize / 2
-          const hot = ui.hit('leave', L('Leave', '离开'), x - 23, y - 23, 46, 46, () => space(false))
-          ui.glyph('cross', x, y, 24, hot ? theme.spot : theme.ink)
-        }
       }
     }
     if (toast && now < toast.until) {
@@ -323,13 +269,7 @@ new window.p5((p) => {
         use(start.hit.fn, e.clientX, e.clientY)
         return
       }
-      if (state.page || !state.me || !state.park.joined || !start.moved || !how?.pet.mine) return
-      const x = e.clientX,
-        y = e.clientY
-      use(async () => {
-        await net.api('move', { code: state.code, ...garden.walkTo(x, y) })
-        await net.refresh()
-      })
+      if (!state.page && start.moved && how?.pet.mine) garden.place(how, e.clientX, e.clientY)
     })
     canvas.addEventListener('pointercancel', () => {
       state.drag = pressing = null
@@ -356,8 +296,7 @@ new window.p5((p) => {
       const list = ui.regions
       const selected = list.findIndex((item) => item.key === state.focus)
       if (e.key === 'Escape') {
-        if (!state.page && state.code === 'plaza') use(space, false)
-        else open()
+        open()
       } else if (e.key === 'Tab') {
         e.preventDefault()
         const direction = e.shiftKey ? -1 : 1
@@ -391,7 +330,6 @@ new window.p5((p) => {
       textEntry,
       open,
       select,
-      space,
       notify,
       chooseFile,
       L,

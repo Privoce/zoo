@@ -4,19 +4,22 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
+import { validateCreator } from '../src/creators.js'
 import { createZoo } from '../src/server.js'
+import { species } from '../public/animals.js'
 
 mkdirSync('test-results', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
 const server = createServer().listen(0, '127.0.0.1')
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port
-const zoo = createZoo({ base, path: ':memory:' })
+const zoo = createZoo({ base })
 server.on('request', zoo.app)
 const founder = JSON.parse(readFileSync('animals/suhan1996.json', 'utf8'))
 const pages = [],
   errors = [],
-  external = []
+  forbidden = [],
+  reads = new Set()
 
 // Observe the strings the app actually paints. A p5 draw is synchronous, so a microtask
 // publishes one complete frame. Account for canvas transforms, alignment and HiDPI scaling.
@@ -74,9 +77,6 @@ async function click(page, name) {
 }
 const photo = (page, name) => page.screenshot({ path: 'test-results/' + name + '.png' })
 
-const responseFor = (page, path) =>
-  page.waitForResponse((r) => r.ok() && new URL(r.url()).pathname === '/api/' + path)
-
 async function surface(page) {
   assert.equal(await page.locator('canvas:visible').count(), 1)
   const box = await page.locator('canvas:visible').boundingBox()
@@ -107,46 +107,46 @@ async function canvas(width, height) {
     hasTouch: width < 600,
   })
   await context.addInitScript(observePaint)
+  // Capture draft URLs only. No pop-up, account, clipboard or remote requests.
+  await context.addInitScript(() => {
+    window.open = (url) => {
+      window.draft = url
+    }
+  })
   const page = await context.newPage()
   pages.push(page)
   page.on('pageerror', (e) => errors.push(e))
   page.setDefaultTimeout(12000)
-  await page.route('**/*', (route) => {
-    const url = route.request().url()
-    if (!url.startsWith(base + '/') && !url.startsWith('blob:')) {
-      external.push(url)
+  await context.route('**/*', (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const asset =
+      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|library)\.xml)$/
+    if (
+      url.origin !== base ||
+      request.method() !== 'GET' ||
+      request.headers().authorization ||
+      !asset.test(url.pathname)
+    ) {
+      forbidden.push(request.method() + ' ' + url.pathname)
       return route.abort()
     }
+    reads.add(url.pathname)
     return route.continue()
   })
   return page
 }
 
-async function loadReader(page, navigate) {
-  const [account, park] = await Promise.all([responseFor(page, 'me'), responseFor(page, 'park'), navigate()])
-  const me = await account.json()
-  assert.equal(me.hasAnimal, false)
-  assert.deepEqual(Object.keys(me.pet), ['id'])
-  assert.ok(me.pet.id && me.pet.id !== 'creator_suhan1996')
-  return { id: me.pet.id, animals: (await park.json()).animals }
-}
-
-async function checkCapi(page, reader) {
-  assert.equal(reader.animals.length, 1)
-  const { id, name, species, color, mine, author } = reader.animals[0]
-  assert.equal(id, 'creator_suhan1996')
-  assert.equal(mine, false)
-  assert.equal(author.name, 'Han Su')
-  assert.deepEqual({ name, species, color }, founder.animal)
-  await label(page, 'Capi')
+async function home(page, names = ['Capi', 'Milo']) {
+  for (const name of names) await label(page, name)
   await surface(page)
-  assert.deepEqual(await page.evaluate(() => window.paintedText.map((item) => item.text)), ['Capi'])
+  assert.deepEqual(await page.evaluate(() => window.paintedText.map((item) => item.text).sort()), names)
 }
 
 async function start(width, height, screenshot) {
   const page = await canvas(width, height)
-  const reader = await loadReader(page, () => page.goto(base))
-  await checkCapi(page, reader)
+  await page.goto(base + '/viewer.html')
+  await home(page)
   await photo(page, screenshot)
   await click(page, 'Capi')
   for (const item of ['Han Su', 'RSS', 'MCP', 'Unsubscribe']) await label(page, item)
@@ -158,41 +158,122 @@ async function start(width, height, screenshot) {
     await click(page, 'MCP')
     await label(page, 'Copy MCP link')
     const text = await page.evaluate(() => window.paintedText.map((p) => p.text).join(''))
-    assert.ok(text.includes('/mcp/capi'), text)
+    assert.ok(text.includes('/mcp'), text)
     assert.doesNotMatch(text, /Webhook|Disconnect apps/)
   }
-  return { page, id: reader.id }
+  return page
 }
 
-async function resubscribe(desktop, mobile) {
-  const page = desktop.page
-  const { x, y } = await label(page, 'Unsubscribe')
-  const removed = await loadReader(page, () => page.mouse.click(x, y))
-  assert.deepEqual(removed.animals, [])
-  const empty = await loadReader(page, () => page.reload())
-  assert.equal(empty.id, desktop.id)
-  assert.deepEqual(empty.animals, [])
-  // The other reader still subscribes to the same public animal.
-  const other = await loadReader(mobile.page, () => mobile.page.reload())
-  assert.equal(other.id, mobile.id)
-  await checkCapi(mobile.page, other)
-  await page.mouse.click(90, 58) // Canvas logo opens the library even when there are no animals.
-  await label(page, 'Library')
-  await label(page, 'Create my animal')
-  await click(page, 'Capi')
-  await Promise.all([responseFor(page, 'subscribe'), click(page, 'Subscribe')])
-  await label(page, 'Unsubscribe')
-  const restored = await loadReader(page, () => page.reload())
-  assert.equal(restored.id, desktop.id)
-  await checkCapi(page, restored)
+async function resubscribe(a, b) {
+  await click(a, 'Unsubscribe')
+  await label(a, 'Milo')
+  await a.reload()
+  await home(a, ['Milo'])
+  await b.reload()
+  await home(b)
+  await click(a, 'Milo')
+  await click(a, 'Library')
+  await click(a, 'Capi')
+  await click(a, 'Subscribe')
+  await label(a, 'Unsubscribe')
+  await a.reload()
+  await home(a)
+}
+
+async function appearance(page, screenshot) {
+  await click(page, 'Milo')
+  await label(page, 'Publish')
+  const menu = await page.evaluate(() => window.paintedText.map((p) => p.text))
+  for (const old of ['Talk', 'Unpublish', 'Copy subscription link', 'Login']) assert.ok(!menu.includes(old))
+  if (screenshot === 'appearance') await photo(page, 'menu')
+  await click(page, 'Appearance')
+  await label(page, 'Cat')
+  await label(page, 'Save')
+  await photo(page, screenshot)
+}
+
+async function publication(a, b) {
+  await appearance(b, 'appearance-mobile')
+  // The twelve icon-only options also expose their names for keyboard users.
+  const canvas = b.locator('canvas:visible')
+  for (const name of ['Name', ...Object.values(species).map((entry) => entry[2])]) {
+    await b.keyboard.press('Tab')
+    await nextPaint(b)
+    assert.equal(await canvas.getAttribute('aria-label'), name)
+  }
+  await b.keyboard.press('Enter')
+  await label(b, 'Axolotl')
+  await click(b, 'Save')
+  await label(b, 'Capi')
+  await b.reload()
+  await home(b)
+  await click(b, 'Milo')
+  await label(b, 'Axolotl')
+  await appearance(a, 'appearance')
+  await click(a, 'Name')
+  await a.getByLabel('Name', { exact: true }).fill('Capi')
+  await click(a, 'Save')
+  await label(a, 'This name belongs to the creator.')
+  await click(a, 'Name')
+  await a.getByLabel('Name', { exact: true }).fill('Maru')
+  await click(a, 'Save')
+  await label(a, 'Capi')
+  await a.reload()
+  await home(a, ['Capi', 'Maru'])
+  await click(a, 'Maru')
+  await label(a, 'Cat')
+  await click(a, 'Publish')
+  await label(a, 'GitHub username')
+  await label(a, 'Review')
+  await photo(a, 'publish')
+  const fill = async (field, text) => {
+    await click(a, field)
+    await a.getByLabel(field, { exact: true }).fill(text)
+  }
+  await fill('GitHub username', 'zoo-demo')
+  await fill('Display name', 'Zoo Demo')
+  await fill('Link label 1', 'Portfolio')
+  await fill('URL 1', 'https://example.org/art')
+  await click(a, 'Review')
+  await label(a, 'Open GitHub draft')
+  await label(a, 'Maru')
+  await photo(a, 'review')
+  await click(a, 'Open GitHub draft')
+  const draft = new URL(await a.evaluate(() => window.draft))
+  assert.equal(draft.origin, 'https://github.com')
+  assert.equal(draft.pathname, '/Privoce/zoo/new/main/animals')
+  assert.equal(draft.searchParams.get('filename'), 'zoo-demo.json')
+  const raw = draft.searchParams.get('value')
+  assert.doesNotMatch(raw, /zoo_(web|mcp|hook)_/)
+  const { animal, author } = validateCreator(JSON.parse(raw), 'zoo-demo')
+  assert.deepEqual(animal, { name: 'Maru', species: 'cat', color: '#484bf4' })
+  assert.equal(author.name, 'Zoo Demo')
+  assert.deepEqual(author.links, [{ title: 'Portfolio', url: 'https://example.org/art' }])
+}
+
+async function landing(width, height, name) {
+  const page = await canvas(width, height)
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (v) => {
+          window.copied = v
+        },
+      },
+    }),
+  )
+  await page.goto(base)
+  const url = 'https://zoo-mcp-library.vercel.app/mcp'
+  await label(page, url)
+  await surface(page)
+  await photo(page, name)
+  await click(page, url)
+  await label(page, 'Copied')
+  assert.equal(await page.evaluate(() => window.copied), url)
 }
 
 async function creatorPage() {
   const page = await canvas(390, 844)
-  const calls = []
-  page.on('request', (r) => {
-    if (new URL(r.url()).pathname.startsWith('/api/')) calls.push(r.url())
-  })
   await page.goto(base + '/@' + founder.author.handle)
   await label(page, 'Han Su')
   await label(page, /^Capi\s+\/\s+Capybara$/)
@@ -205,7 +286,11 @@ async function creatorPage() {
   await label(page, 'Meet Capi in Zoo')
   await surface(page)
   await photo(page, 'creator')
-  assert.deepEqual(calls, [], 'opening a creator profile never creates a visitor')
+  const meet = await label(page, 'Meet Capi in Zoo')
+  await page.mouse.click(meet.x, meet.y)
+  await label(page, 'Unsubscribe')
+  await label(page, 'Han Su')
+  assert.equal(new URL(page.url()).hash, '#creator=' + founder.author.handle)
 }
 
 try {
@@ -213,12 +298,17 @@ try {
   assert.equal(founder.animal.species, 'capybara')
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
-  assert.notEqual(desktop.id, mobile.id)
   await resubscribe(desktop, mobile)
+  await publication(desktop, mobile)
+  await landing(1440, 900, 'homepage')
+  await landing(390, 844, 'homepage-mobile')
   await creatorPage()
   assert.deepEqual(errors, [])
-  assert.deepEqual(external, [])
-  console.log('Passed shared read-only Capi, independent subscriptions, desktop and touch, and creator profile.')
+  assert.deepEqual(forbidden, [])
+  assert.ok(reads.has('/creators.json'))
+  assert.ok(reads.has('/feed/creator_suhan1996.xml'))
+  for (const page of pages) assert.deepEqual(await page.context().cookies(), [])
+  console.log('Passed Milo, read-only Capi, desktop and touch, appearance, GitHub draft and creator profile.')
 } catch (err) {
   for (const [i, page] of pages.entries()) {
     await photo(page, 'failed-' + i).catch(() => {})
@@ -229,7 +319,7 @@ try {
       .catch(() => [])
     console.error('Canvas ' + i, labels)
   }
-  console.error(errors)
+  console.error(errors, forbidden)
   throw err
 } finally {
   await browser.close()

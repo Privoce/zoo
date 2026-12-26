@@ -1,17 +1,19 @@
 # 把你的动物放进 Zoo
 
-在 [Zoo 的公开仓库](https://github.com/Privoce/zoo) 里，每个 GitHub 账号可以维护一份动物名片。别人能看到你的动物、公开署名、简介和最多五个链接。只想在自己的园区玩，可以跳过这一步。
+使用 Zoo 无需注册或登录。你可以匿名在自己的园区里编辑动物。想把动物放进公开动物库时，使用自己的 GitHub 账号向 [Privoce/zoo](https://github.com/Privoce/zoo) 提交一份名片。每个 GitHub 账号可以维护一个文件，内容包括动物外观、署名、简介和最多五个主页链接。
 
-**提交前先检查隐私。** 文件、拉取请求和提交历史都会公开。请使用愿意公开的名字、邮箱和网址。不要提交 Zoo 登录密钥、邀请码、聊天记录、非公开联系方式或带授权参数的私人链接。
+在 Zoo 点自己的动物，选择 **Publish / 发布**，填好公开资料并预览。打开 GitHub 草稿后，还需要在 GitHub 提交 Pull Request（PR）。维护者审核、合并并完成部署后，名片才会出现在公开动物库。你在私人园区里做的后续修改也要经过这个流程才会公开。
+
+**提交前先检查隐私。** 文件、PR 和提交历史都会公开。请使用愿意公开的名字、邮箱和网址。名片不需要任何密钥，切勿粘贴 Zoo、MCP、Webhook 或 GitHub 的凭据、聊天记录、非公开联系方式或带授权参数的私人链接。
 
 合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Capi](https://zoo-mcp-library.vercel.app/@suhan1996)。
 
-## 提交第一张名片
+## 直接在 GitHub 创建名片
 
 1. 登录 GitHub，打开 [animals 目录](https://github.com/Privoce/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
 2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capi 的名片](./suhan1996.json)。
 3. 在 **Preview** 里检查内容，提交到新分支并向 `Privoce/zoo` 发起 Pull Request。没有直接写入权限时，GitHub 会引导你创建个人副本并提交改动。详细步骤见 [GitHub 新建文件说明](https://docs.github.com/en/repositories/working-with-files/managing-files/creating-new-files)。
-4. 请仅提交自己的一个 JSON 文件。维护者核对提交者、文件名和链接后，合并并部署的版本就会显示你的名片。
+4. 一个名片 PR 只能新增、编辑或删除 `animals/你的GitHub用户名.json`。PR 发起人的 GitHub 用户名、文件名和 `author.handle` 必须完全一致，包括大小写。不能改动或重命名他人的文件，也不能同时修改其他文件。请用自己的署名和邮箱，Han Su、suhan1996 和 Capi 为作者保留。
 
 ```json
 {
@@ -73,4 +75,10 @@
 
 ## 更新和撤下
 
-想换名字、调整链接或改变外观，在同一个文件上编辑并再次提交 Pull Request。希望撤下名片时，删除自己的文件并提交 Pull Request。合并、部署后，当前版本会移除这张名片。公开的 Git 历史和他人已经保存的副本仍可能留存。
+想换名字、调整链接或改变外观，打开你现有的 JSON 文件，点击铅笔图标编辑并再次提交 PR。**保留原来的 `posts` 数组及每篇的 `id` 和 `publishedAt`**，只改动你打算更新的字段。用新草稿覆盖整个文件可能会清空已有分享，请在 GitHub 的 **Files changed** 中核对差异。
+
+希望撤下名片时，删除自己的文件并提交 PR。合并、部署后，当前版本会移除这张名片。公开的 Git 历史和他人已经保存的副本仍可能留存。
+
+## 可选的本地能力
+
+名片可以包含 `ability`。例如 `{"trigger":"arrival","prompt":"打开 Zoo 时轻声打个招呼。","line":"你好。" }`。触发值可选 `arrival`、`idle` 或 `post`。提示词最多 320 个字符，备用台词最多 80 个字符。提示词随公开名片和个人 RSS 发布，不能包含隐私。它只在订阅者主动启用后影响对应动物的本地表现。

@@ -1,5 +1,6 @@
 import { socialPages } from './social.js'
 import { species, portrait } from './animals.js'
+import { isCreatorName } from './author.js'
 import { clamp } from './field.js'
 
 export function layout(w) {
@@ -16,7 +17,6 @@ export function panels({
   textEntry,
   open,
   select,
-  space: toggleSpace,
   notify,
   chooseFile,
   L,
@@ -221,51 +221,65 @@ export function panels({
     }
     let title = ''
     if (page === 'menu' && me.hasAnimal) {
-      title = me.pet.name
-      button(L('Ability', '能力'), () => ability(me.pet))
+      const pet = me.pet
+      title = pet.name
+      button(L('Appearance', '形象'), () => open('appearance', { name: pet.name, species: pet.species }), {
+        detail: titleFor(pet),
+      })
+      button(L('Ability', '能力'), () => ability(pet))
+      button(L('Publish', '发布'), () => open('submit'), { icon: 'out' })
       button(L('Library', '动物库'), () => open('library'))
       button('RSS', () => open('journal'))
       button(L('Share link', '分享链接'), () => open('publish'))
-      button(s.code === 'plaza' ? L('Leave', '离开') : L('Talk', '近聊'), () => toggleSpace(s.code !== 'plaza'))
       button('MCP', () => open('connect'))
       button(L('Export .js', '导出 .js'), () => net.download(), { icon: 'save' })
     }
-    if (page === 'create' && !me.hasAnimal) {
-      title = L('New animal', '创建我的动物')
-      input('name', L('Name', '名字'), d.name || '', (name) => (d.name = name), { max: 12 })
-      const a = { name: d.name?.trim() || ' ', species: d.species }
-      const cell = l / 6
-      Object.keys(species).forEach((key, i) => {
-        const px = x + (i % 6) * cell,
-          py = y + Math.floor(i / 6) * (cell * 0.87)
-        const anim = { ...a, species: key, color: species[key][1] }
-        const hot = hit('animal-' + key, titleFor(anim), px, py, cell, cell * 0.87, () => {
-          d.species = key
-        })
-        if (hot || key === a.species) {
-          box(px, py, cell, cell * 0.87, wash)
-          rule(px, py + cell * 0.87, px + cell, py + cell * 0.87, ink, 1.7)
+    if (page === 'appearance' && me.hasAnimal) {
+      title = L('Appearance', '形象')
+      const colorFor = (key) => (key === me.pet.species ? me.pet.color : species[key][1])
+      const draft = { name: d.name.trim() || ' ', species: d.species, color: colorFor(d.species) }
+      const save = async () => {
+        if (d.busy) return
+        const name = d.name.trim()
+        if (!name) throw Error(L('Enter a name.', '请填写名字。'))
+        if (isCreatorName(name)) throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
+        d.busy = true
+        try {
+          // Renaming alone must preserve custom colors supplied by the owner's AI.
+          const patch = { name }
+          if (d.species !== me.pet.species)
+            Object.assign(patch, { species: d.species, color: colorFor(d.species) })
+          await set('pet', patch)
+          if (s.data === d) close()
+        } finally {
+          d.busy = false
         }
-        portrait(c, anim, px + cell / 2, py + cell * 0.435, cell * 0.52, s.t, 0, 0, 0, 0, 0)
+      }
+      const columns = h < 700 ? 6 : 4
+      const cell = l / columns
+      const row = cell * 0.83
+      const keys = Object.keys(species)
+      const grid = row * Math.ceil(keys.length / columns)
+      preview([draft], clamp(h - top - grid - 226, 124, 264))
+      label(titleFor(draft), r, y + 10, 12, { align: 'right', mono: true, color: muted })
+      input('name', L('Name', '名字'), d.name, (name) => (d.name = name), { max: 12, submit: save })
+      keys.forEach((key, i) => {
+        const px = x + (i % columns) * cell
+        const py = y + Math.floor(i / columns) * row
+        const animal = { name: draft.name, species: key, color: colorFor(key) }
+        const hot = hit('animal-' + key, titleFor(animal), px, py, cell, row, () => {
+          d.species = key
+          s.error = ''
+        })
+        const active = key === draft.species
+        if (active || hot) {
+          box(px, py, cell, row, wash)
+          rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
+        }
+        portrait(c, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, 0, 0, 0, 0, 0)
       })
-      y += cell * 1.74 + 15
-      button(
-        L('Create', '创建'),
-        async () => {
-          if (d.busy) return
-          const name = d.name?.trim()
-          if (!name || !d.species) throw Error(L('Choose a name and species.', '请填写名字并选择物种。'))
-          if (name.toLowerCase() === 'capi') throw Error(L('Capi belongs to Han Su.', 'Capi 属于 Han Su。'))
-          d.busy = true
-          try {
-            await set('animal', { name, species: d.species, color: species[d.species][1] })
-            close()
-          } finally {
-            d.busy = false
-          }
-        },
-        { primary: true },
-      )
+      y += grid + 20
+      button(L('Save', '保存'), save, { primary: true })
     }
     if (
       [
@@ -275,9 +289,7 @@ export function panels({
         'publish',
         'post',
         'excerpt',
-        'chat',
         'ability',
-        'authorize',
         'connect',
         'submit',
         'review',

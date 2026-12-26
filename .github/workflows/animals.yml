@@ -1,10 +1,10 @@
 name: Validate Zoo profiles
 on:
+  # Inspect the complete diff, including deletions and renames. Unrelated PRs pass.
   pull_request:
-    paths: ['animals/**']
   push:
     branches: [main]
-    paths: ['animals/**']
+    paths: ['animals/**', 'scripts/verify-animals.mjs', '.github/workflows/animals.yml']
 permissions:
   contents: read
 jobs:
@@ -13,10 +13,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node scripts/verify-animals.mjs
-      - run: node --test test/creators.test.js
+      - name: Verify profile against the PR author's login
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          node scripts/verify-animals.mjs --pull-request
+      - name: Validate published profiles
+        if: github.event_name == 'push'
+        run: |
+          node scripts/verify-animals.mjs
+          node --test test/creators.test.js test/verify-pr.test.js

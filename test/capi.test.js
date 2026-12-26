@@ -43,10 +43,26 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   assert.deepEqual(result.structuredContent, manifest)
   assert.deepEqual(
     result.content.slice(1).map((c) => c.resource.uri),
-    ['capi.js', 'greeting.js', 'feed.xml'].map((name) => manifest.files[name]),
+    ['mine.js', 'capi.js', 'greeting.js', 'feed.xml'].map((name) => manifest.files[name]),
   )
   const files = unzipSync(new Uint8Array(await (await fetch(manifest.download)).arrayBuffer()))
-  assert.deepEqual(Object.keys(files).sort(), [...Object.keys(manifest.files), 'manifest.json'].sort())
+  for (const file of [
+    ...Object.keys(manifest.files),
+    'manifest.json',
+    'run.mjs',
+    'viewer.html',
+    'creators.json',
+  ]) {
+    assert.ok(files[file]?.length, 'Missing file in the Zoo archive: ' + file)
+  }
+  assert.deepEqual(
+    JSON.parse(Buffer.from(files['creators.json'])),
+    await (await fetch(manifest.directory)).json(),
+  )
+  assert.equal(
+    Buffer.from(files['zoo-prompt.md']).toString(),
+    await (await fetch(base + '/zoo-prompt.md')).text(),
+  )
   assert.deepEqual(JSON.parse(Buffer.from(files['manifest.json'])), manifest)
   const resources = (await client.listResources()).resources
   for (const r of resources) {
@@ -59,7 +75,7 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   const rss = await (await fetch(manifest.rss)).text()
   assert.equal(Buffer.from(files['feed.xml']).toString(), rss)
   assert.doesNotMatch(rss, /LinkedIn|zoo_web|zoo_mcp|hansu@/)
-  assert.equal((await fetch(base + '/mcp')).status, 401)
+  assert.deepEqual(await (await fetch(base + '/mcp')).json(), manifest)
 })
 
 test('a fresh Codex conversation can request a local p5 gesture only after one full hour', (t) => {

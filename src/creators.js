@@ -81,6 +81,13 @@ const creator = z.strictObject({
     species: z.enum(Object.keys(species)),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
+  ability: z
+    .strictObject({
+      trigger: z.enum(['idle', 'arrival', 'post']),
+      prompt: singleLine.min(1).max(320),
+      line: singleLine.min(1).max(80),
+    })
+    .optional(),
   posts: z
     .array(post)
     .max(60)

@@ -4,16 +4,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.js": { "includeFiles": "{animals/*.json,src/capi-session.mjs}", "maxDuration": 30 }
+    "api/index.js": {
+      "includeFiles": "{animals/*.json,src/capi-session.mjs,public/zoo-prompt.md}",
+      "maxDuration": 30
+    }
   },
   "rewrites": [
+    { "source": "/health", "destination": "/health.json" },
     { "source": "/@:handle", "destination": "/profile.html" },
-    { "source": "/api/:path*", "destination": "/api/index" },
-    { "source": "/.well-known/:path*", "destination": "/api/index" },
     { "source": "/mcp", "destination": "/api/index" },
-    { "source": "/mcp/:id", "destination": "/api/index" },
-    { "source": "/feed/:path*", "destination": "/api/index" },
-    { "source": "/:op(health|catalog.json|webhook|register|authorize|token|revoke)", "destination": "/api/index" }
+    { "source": "/mcp/:id", "destination": "/api/index" }
   ],
   "headers": [
     {

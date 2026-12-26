@@ -1,9 +1,20 @@
-import { portrait } from '../public/animals.js'
+import { portrait, species as speciesMap } from '../public/animals.js'
+import { isCreatorName } from '../public/author.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint) {
+function install(p, animal, paint, kinds, reserved) {
   Object.freeze(animal)
+  const other = p.zooPet
+  const mine =
+    typeof other?.name === 'string' &&
+    other.name.trim() &&
+    /^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(other.name) &&
+    !reserved(other.name) &&
+    kinds.includes(other.species) &&
+    /^#[0-9a-f]{6}$/i.test(other.color)
+      ? { name: other.name, species: other.species, color: other.color }
+      : null
   let greetedAt = -Infinity
   p.greetCapi = () => {
     greetedAt = p.performance.now()
@@ -14,7 +25,10 @@ function install(p, animal, paint) {
   p.addEventListener('hashchange', checkHash)
   p.setup = () => {
     p.pixelDensity(Math.min(p.devicePixelRatio || 1, 2))
-    p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute('aria-label', animal.name)
+    p.createCanvas(p.windowWidth, p.windowHeight).elt.setAttribute(
+      'aria-label',
+      mine ? mine.name + ' / ' + animal.name : animal.name,
+    )
     p.frameRate(48)
     checkHash()
   }
@@ -53,9 +67,12 @@ function install(p, animal, paint) {
     const now = p.performance.now()
     const t = now / 1000
     const { lift = 0, tilt = 0, joy = 0, gazeX = 0, gazeY = 0 } = pose((now - greetedAt) / 1000)
-    const size = Math.min(p.width * 0.44, p.height * 0.32, 350)
-    const x = p.width / 2 + size * 0.036 * Math.sin(t * 0.62)
-    const y = p.height * 0.47 + size * 0.022 * Math.cos(t * 0.92)
+    const vertical = p.height > p.width * 1.18
+    const size = mine
+      ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
+      : Math.min(p.width * 0.44, p.height * 0.32, 350)
+    const x = p.width * (!mine ? 0.5 : vertical ? 0.64 : 0.665) + size * 0.036 * Math.sin(t * 0.62)
+    const y = p.height * (!mine ? 0.47 : vertical ? 0.67 : 0.52) + size * 0.022 * Math.cos(t * 0.92)
     const c = p.drawingContext
     c.fillStyle = '#f6f5ef'
     c.fillRect(0, 0, p.width, p.height)
@@ -69,13 +86,19 @@ function install(p, animal, paint) {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillText(animal.name, x, y + size * 0.61 + 14)
+    if (mine) {
+      const px = p.width * (vertical ? 0.375 : 0.33) + size * 0.055 * Math.sin(t * 0.52)
+      const py = p.height * (vertical ? 0.33 : 0.43) + size * 0.05 * Math.cos(t * 0.6)
+      paint(c, mine, px, py, size * 1.12, t, 0.36, 0.1)
+      c.fillText(mine.name, px, py + size * 0.72 + 14)
+    }
   }
 }
 
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capi / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()})
 `
 }
 
@@ -93,6 +116,7 @@ export function capiPage() {
     canvas { display:block }
   </style>
   <script defer src="./p5.min.js"></script>
+  <script defer src="./mine.js"></script>
   <script defer src="./greeting.js"></script>
   <script defer src="./capi.js"></script>
 </head>

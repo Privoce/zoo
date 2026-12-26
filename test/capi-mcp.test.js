@@ -52,7 +52,7 @@ test('Capi serves the supplied public instructions, prompt and exact files witho
   const { prompts } = await client.listPrompts()
   assert.deepEqual(
     prompts.map((p) => p.name),
-    ['capi'],
+    ['zoo', 'capi'],
   )
   assert.deepEqual((await client.getPrompt({ name: 'capi' })).messages, [
     { role: 'user', content: { type: 'text', text: pack.instructions } },

@@ -8,7 +8,7 @@ const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', 
 
 // Exercise the distributed script itself, with a controllable clock and a
 // canvas that records Capi's transforms, pigment and visible text.
-function sketch(hash = '', behavior) {
+function sketch(hash = '', behavior, zooPet) {
   let now = 0,
     frame,
     hashchange
@@ -60,6 +60,7 @@ function sketch(hash = '', behavior) {
       this.height = h
     },
     capiGreeting: behavior,
+    zooPet,
   }
   runInNewContext(capiSketch(animal), { window: p, Path2D: class {} })
   p.setup()
@@ -82,7 +83,7 @@ test('The offline viewer loads local dependencies in order and exports only disp
   const html = capiPage()
   assert.deepEqual(
     [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
-    ['./p5.min.js', './greeting.js', './capi.js'],
+    ['./p5.min.js', './mine.js', './greeting.js', './capi.js'],
   )
   const js = capiSketch({ ...animal, secret: 'not-for-export', author: { email: 'private@example.org' } })
   assert.equal(js, capiSketch(animal))
@@ -155,4 +156,16 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   viewer.p.windowWidth = 375
   viewer.p.windowResized()
   assert.equal(viewer.p.width, 375)
+})
+
+test('a local personal animal renders next to Capi and never replaces the author', () => {
+  const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
+  for (const hash of ['', '#greet']) {
+    const frame = sketch(hash, undefined, mine).draw(1300)
+    assert.deepEqual(frame.labels, ['Capi', 'Milo'])
+    assert.ok(frame.colors.has('#484bf4'))
+    assert.ok(frame.colors.has('#ff5429'))
+  }
+  for (const name of ['Capi', 'Han Su'])
+    assert.deepEqual(sketch('', undefined, { ...mine, name }).draw(200).labels, ['Capi'])
 })
