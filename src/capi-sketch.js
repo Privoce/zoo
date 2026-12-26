@@ -1,11 +1,11 @@
 import { deviceLanguage } from '../public/i18n.js'
-import { portrait, species as speciesMap } from '../public/animals.js'
+import { gazeFor, portrait, species as speciesMap } from '../public/animals.js'
 import { isCreatorName } from '../public/author.js'
 import { starterAnimal } from '../public/starter.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
+function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaze) {
   const lang = detectLanguage(p.navigator)
   if (p.document?.documentElement) p.document.documentElement.lang = lang
   Object.freeze(animal)
@@ -78,8 +78,8 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
         lift: read(v?.lift, -0.04, 0.24),
         tilt: read(v?.tilt, -0.45, 0.45),
         joy: read(v?.joy, 0, 1),
-        gazeX: read(v?.gazeX, -1, 1),
-        gazeY: read(v?.gazeY, -1, 1),
+        gazeX: Number.isFinite(v?.gazeX) ? read(v.gazeX, -1, 1) : undefined,
+        gazeY: Number.isFinite(v?.gazeY) ? read(v.gazeY, -1, 1) : undefined,
       }
     } catch {
       // A broken local gesture should leave Capybara breathing normally.
@@ -108,19 +108,25 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
     }
     function drawPet(pet, x, y, diameter, maxWidth = p.width) {
       const owner = pet === animal
-      const gx = tracking ? (p.mouseX - x) / diameter : 0
-      const gy = tracking ? (p.mouseY - y) / diameter : 0
+      const cy = owner ? y - lift * diameter : y
+      const {
+        x: gx,
+        y: gy,
+        attention,
+      } = gaze(pet, tracking ? p.mouseX - x : null, tracking ? p.mouseY - cy : null, diameter, t)
       if (owner) {
         c.save()
-        c.translate(x, y - lift * diameter)
+        c.translate(x, cy)
         c.rotate(tilt)
         paint(p, pet, 0, 0, diameter, t, gazeX ?? gx, gazeY ?? gy, joy)
         c.restore()
       } else {
         paint(p, pet, x, y, diameter, t, gx, gy)
       }
-      c.fillStyle = '#171715'
-      c.fillText(pet.name, x, y + diameter * 0.61 + 14, maxWidth)
+      if (attention === 1) {
+        c.fillStyle = '#171715'
+        c.fillText(pet.name, x, cy + diameter * 0.61 + 14, maxWidth)
+      }
     }
     if (adopted.length) {
       const count = animals.length
@@ -155,7 +161,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage) {
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capybara / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()}, ${gazeFor.toString()})
 `
 }
 

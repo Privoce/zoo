@@ -16,6 +16,32 @@ export const species = {
   panda: ['熊猫', '#c0c2b9', 'Panda'],
   axolotl: ['六角恐龙', '#ef7bb3', 'Axolotl'],
 }
+
+// Serialized into standalone sketches as well as used by the shared canvas.
+// Name and species travel with a drawing, unlike its slot or local ID.
+export function gazeFor(pet, dx, dy, size, t) {
+  let seed = 0
+  for (const ch of pet.species + ':' + pet.name) seed = (seed * 31 + ch.codePointAt(0)) % 65521
+  const sensitivity = seed / 65521
+  const phase = (seed % 251) * ((2 * Math.PI) / 251)
+  const idleX = 0.38 * Math.sin(phase + t * (0.31 + 0.18 * sensitivity))
+  const idleY = 0.19 * Math.cos(2 * phase + t * 0.37)
+
+  // Full attention on the animal. Beyond its edge, fade to its own gaze.
+  const edge = size * 0.5
+  const range = Math.min(size, 240) * (0.55 + 0.85 * sensitivity)
+  const distance = Number.isFinite(dx) && Number.isFinite(dy) ? Math.hypot(dx, dy) : Infinity
+  if (distance >= edge + range) return { x: idleX, y: idleY, attention: 0 }
+  const u = Math.max(0, (distance - edge) / range)
+  const attention = 1 - u * u * (3 - 2 * u)
+  const length = Math.hypot(distance, size * 0.22)
+  return {
+    x: idleX + (dx / length - idleX) * attention,
+    y: idleY + (dy / length - idleY) * attention,
+    attention,
+  }
+}
+
 export function portrait(p, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
   if (pet.sketch) {
     try {

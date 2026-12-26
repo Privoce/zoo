@@ -1,4 +1,4 @@
-import { portrait, species } from './animals.js'
+import { gazeFor, portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
 import { press, paper } from './press.js'
 import { language, L, toggleLanguage } from './i18n.js'
@@ -38,7 +38,7 @@ new window.p5((p) => {
   const browse = () => location.assign('/viewer.html?library')
   const title = L('Library', '动物库')
   const languageName = L('Switch to Chinese', '切换为英文')
-  const order = ['copy', 'library', 'language']
+  const order = ['copy', 'library', 'language', 'guest', 'pet']
   const inside = (rect, x, y) =>
     rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
@@ -71,17 +71,28 @@ new window.p5((p) => {
         e.preventDefault()
         if (focus === 'language') toggleLanguage()
         else if (focus === 'library') browse()
+        else if (focus === 'guest') location.assign('/@' + author)
+        else if (focus === 'pet') joy = performance.now() / 1000
         else void copy()
       }
     })
-    canvas.addEventListener('pointermove', (e) => {
-      if (pointer && !still && over(guest, e.clientX, e.clientY)) {
+    const track = (e) => {
+      focus = ''
+      if (e.type === 'pointermove' && pointer && !still && over(guest, e.clientX, e.clientY)) {
         const travel = Math.hypot(e.clientX - pointer[0], e.clientY - pointer[1])
         petting = Math.min(1, petting + Math.min(travel, 40) * 0.005)
       }
       pointer = [e.clientX, e.clientY]
+    }
+    const release = () => (pointer = null)
+    canvas.addEventListener('pointerdown', track)
+    canvas.addEventListener('pointermove', track)
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') release()
     })
-    canvas.addEventListener('pointerleave', () => (pointer = null))
+    canvas.addEventListener('pointercancel', release)
+    canvas.addEventListener('pointerleave', release)
+    window.addEventListener('blur', release)
     canvas.addEventListener('click', (e) => {
       if (inside(languageRect, e.clientX, e.clientY)) toggleLanguage()
       else if (inside(libraryRect, e.clientX, e.clientY)) browse()
@@ -121,7 +132,8 @@ new window.p5((p) => {
       color: hoverLanguage || focus === 'language' ? paper.spot : paper.muted,
     })
     const copyName = L('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint
-    const description = focus === 'language' ? languageName : focus === 'library' ? title : copyName
+    const description =
+      { language: languageName, library: title, guest: visitor.name, pet: starterAnimal.name }[focus] || copyName
     if (p.canvas.getAttribute('aria-label') !== description) p.canvas.setAttribute('aria-label', description)
     const targetW = Math.min(w - 2 * margin, 580)
     const bottom = h - Math.min(75, Math.max(23, h * 0.078))
@@ -152,10 +164,16 @@ new window.p5((p) => {
       [pet, starterAnimal],
       [guest, visitor],
     ]) {
-      const gx = pointer ? (mx - a.x) / 220 : a === pet ? 0.45 : -0.45
-      const gy = pointer ? (my - a.y) / 220 : Math.sin(t * 0.9) * 0.2
-      portrait(p, who, a.x, a.y, a.d, t, gx, gy, a === guest ? petting : Math.max(0, 1 - (now / 1000 - joy)))
-      ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, { mono: true, align: 'center' })
+      const gaze = gazeFor(who, pointer ? mx - a.x : null, pointer ? my - a.y : null, a.d, t)
+      const reaction = a === guest ? petting : Math.max(0, 1 - (now / 1000 - joy))
+      portrait(p, who, a.x, a.y, a.d, t, gaze.x, gaze.y, reaction)
+      const active = focus ? focus === (a === guest ? 'guest' : 'pet') : over(a, mx, my)
+      if (active)
+        ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, {
+          mono: true,
+          align: 'center',
+          color: paper.spot,
+        })
     }
     const hot = inside(copyRect, mx, my)
     const copied = feedback > now

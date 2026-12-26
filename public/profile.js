@@ -1,6 +1,6 @@
 // Public creator pages read only the reviewed, static directory. Viewing a
 // profile does not register a visitor, poll the park, or contact a linked site.
-import { portrait, species } from './animals.js'
+import { gazeFor, portrait, species } from './animals.js'
 import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
@@ -82,7 +82,7 @@ function wrap(text, max, size, weight = 500) {
 }
 
 new window.p5((p) => {
-  let pointer, layout, current
+  let cursor, layout, current
   const where = (event) => {
     const rect = p.canvas.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
@@ -95,13 +95,19 @@ new window.p5((p) => {
     const canvas = p.canvas
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'application')
-    canvas.addEventListener('pointermove', (e) => {
+    const track = ({ clientX, clientY }) => {
       state.focus = ''
-      pointer = where(e)
+      cursor = { clientX, clientY }
+    }
+    const release = () => (cursor = null)
+    canvas.addEventListener('pointerdown', track)
+    canvas.addEventListener('pointermove', track)
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') release()
     })
-    canvas.addEventListener('pointerleave', () => {
-      pointer = undefined
-    })
+    canvas.addEventListener('pointercancel', release)
+    canvas.addEventListener('pointerleave', release)
+    window.addEventListener('blur', release)
     canvas.addEventListener('click', (e) => {
       const { x, y } = where(e)
       ui.find(x, y)?.fn()
@@ -190,6 +196,8 @@ new window.p5((p) => {
   }
   p.draw = () => {
     if (record && !layout) layout = compose()
+    // The canvas can scroll underneath a stationary pointer.
+    const pointer = cursor && where(cursor)
     const { label, rule, glyph, word, hit, box } = ui
     const t = still ? 0 : p.millis() / 1000
     const slim = innerWidth < 800
@@ -240,17 +248,10 @@ new window.p5((p) => {
         call,
       )
       const joy = Math.max(0, 1 - (performance.now() - lastCall) / 750)
-      portrait(
-        p,
-        animal,
-        cx,
-        cy,
-        size,
-        t,
-        pointer && !still ? (pointer.x - cx) / size : 0,
-        pointer && !still ? (pointer.y - cy) / size : 0,
-        still ? 0 : joy,
-      )
+      const gaze = still
+        ? { x: 0, y: 0 }
+        : gazeFor(animal, pointer ? pointer.x - cx : null, pointer ? pointer.y - cy : null, size, t)
+      portrait(p, animal, cx, cy, size, t, gaze.x, gaze.y, still ? 0 : joy)
       const caption =
         author.handle === 'suhan1996' || animal.sketch
           ? animal.name

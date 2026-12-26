@@ -140,7 +140,10 @@ async function roster(url, expected) {
   await page.waitForFunction(() =>
     document.querySelector('canvas').getAttribute('aria-label')?.includes('Capybara'),
   )
-  await page.waitForFunction((expected) => expected.every((name) => window.painted.has(name)), expected)
+  // The accessible roster still identifies all residents while labels stay hidden.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const visible = await page.evaluate((expected) => expected.filter((name) => window.painted.has(name)), expected)
+  assert.deepEqual(visible, [])
   const text = await page.locator('canvas').getAttribute('aria-label')
   const names = text.replace(' (yours)', '').split(offline ? ' / ' : ', ')
   assert.deepEqual(names.sort(), [...expected].sort())

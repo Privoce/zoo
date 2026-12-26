@@ -116,6 +116,7 @@ export function socialPages({
   caption,
   preview,
   animalDetail,
+  drawPreview,
   sound,
   input,
   gap,
@@ -136,6 +137,20 @@ export function socialPages({
   const find = (id) => library.animals.find((a) => a.id === id)
   const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
   const profileLink = (author) => () => safeOpen(origin() + '/@' + author.handle)
+
+  const feedTitle = (animal) => (animal ? animal.name + L('’s Feed', ' 的动态') : L('Zoo Feed', '动物园动态'))
+
+  function emptyFeed(animals, message) {
+    const room = h - top
+    const size = Math.min(154, room * 0.34, l / (animals.length + 0.7))
+    const cy = top + (room - 48) * 0.43
+    animals.forEach((pet, i) => {
+      const offset = (i - (animals.length - 1) / 2) * size * 1.1
+      drawPreview(pet, x + l / 2 + offset, cy, size)
+    })
+    const font = Math.min(17, (l * 17) / ui.width(message, 17))
+    label(message, x + l / 2, cy + size * 0.66 + 24, font, { align: 'center', color: muted })
+  }
 
   function story(post, detail = false) {
     const y = getY()
@@ -225,7 +240,7 @@ export function socialPages({
     ]
     const more = [
       { title: L('Library', '动物库'), run: () => open('library') },
-      { title: 'RSS', run: () => open('journal') },
+      { title: feedTitle(), run: () => open('journal') },
       { title: L('Ability', '能力'), run: () => ability(pet) },
       {
         title: s.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声'),
@@ -255,8 +270,9 @@ export function socialPages({
       if (a.adopted) {
         actions.push(
           { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => setAdopted(a, false) },
-          { title: 'RSS', icon: 'right', run: () => open('journal', { author: a.id }) },
+          { title: L('Feed', '动态'), icon: 'right', run: () => open('journal', { author: a.id }) },
         )
+        more.push({ title: L('Copy feed link', '复制动态链接'), run: () => clipboard(a.feed) })
         if (a.id === 'creator_suhan1996') {
           more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
         } else {
@@ -275,41 +291,37 @@ export function socialPages({
   }
   if (page === 'journal') {
     const source = find(d.author)
-    if (source?.listed) {
-      button(L('Copy RSS link', '复制 RSS 链接'), () => clipboard(origin() + '/feed/' + source.id + '.xml'), {
-        compact: true,
-      })
-      gap(17)
-    }
     const posts = d.author ? library.posts.filter((p) => p.author.id === d.author) : library.posts
     const feeds = library.animals.filter((a) => a.adopted && (!d.author || a.id === d.author))
     if (feeds.some((a) => a.feedState === 'stale')) {
       block(
         posts.length
-          ? L('RSS update failed. Showing saved links.', 'RSS 更新失败，正在显示已保存的链接。')
-          : L('Could not refresh RSS.', '暂时无法更新 RSS。'),
+          ? L('Could not refresh. Showing saved posts.', '暂时无法刷新，正在显示已保存的动态。')
+          : L('Could not refresh the feed.', '暂时无法刷新动态。'),
       )
     } else if (!posts.length) {
-      if (feeds.some((a) => a.feedState === 'pending')) block(L('Loading…', '正在读取…'))
-      else if (!feeds.length) block(L('No animals adopted yet.', '还没有领养动物。'))
-      else if (source) block(L('No links from ' + source.name + ' yet.', source.name + ' 还没有分享链接。'))
-      else block(L('No shared links yet.', '还没有分享的链接。'))
+      const pets = source ? [source] : feeds.length ? feeds.slice(0, 3) : [me.pet]
+      if (feeds.some((a) => a.feedState === 'pending')) emptyFeed(pets, L('Loading…', '正在读取…'))
+      else if (!feeds.length) emptyFeed(pets, L('No animals adopted yet.', '还没有领养动物。'))
+      else if (source)
+        emptyFeed(pets, L('No news from ' + source.name + ' yet.', source.name + ' 暂时没有新动态。'))
+      else emptyFeed(pets, L('No news from your animals yet.', '动物们暂时没有新动态。'))
     }
     const limit = d.limit || 10
     for (const post of posts.slice(0, limit)) story(post)
     if (posts.length > limit) button(L('More', '更多'), () => (d.limit = limit + 10))
-    return 'RSS'
+    return feedTitle(source)
   }
   if (page === 'post' || page === 'excerpt') {
     const post = library.posts.find((p) => p.id === d.id)
     if (!post) {
-      block(L('This link is no longer in the feed.', '这条链接已从 RSS 移除。'))
-      return 'RSS'
+      block(L('This link is no longer in the feed.', '这条链接已从动态中移除。'))
+      return feedTitle(post?.author)
     }
     if (page === 'excerpt') {
       if (d.url !== post.url) {
         block(L('The link changed. Go back to review it.', '链接已更新，请返回查看。'))
-        return 'RSS'
+        return feedTitle(post?.author)
       }
       input('text', L('Excerpt', '正文'), d.text || '', (v) => (d.text = v), { max: 6000 })
       button(
@@ -347,7 +359,7 @@ export function socialPages({
     }
     if (!data.loading && data.source !== 'page' && data.source !== 'ai')
       button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
-    return 'RSS'
+    return feedTitle(post?.author)
   }
   if (page === 'ability') {
     const owner = d.pet.id === me.pet.id

@@ -1,4 +1,4 @@
-import { portrait } from './animals.js'
+import { gazeFor, portrait } from './animals.js'
 
 const { sin, cos, min, max, abs, sqrt } = Math
 export const clamp = (v, a, b) => max(a, min(b, v))
@@ -167,11 +167,13 @@ export function field(p) {
           }
         }
     }
+    const tracking = !env.page && mx != null && my != null
     for (const o of ordered) {
-      const gx = mx == null ? sin(t * 0.41 + o.pet.slot) * 0.55 : (mx - o.x) / 175
-      const gy = mx == null ? cos(t * 0.32 + o.pet.slot) * 0.21 : (my - o.y) / 175
-      o.gx += (gx - o.gx) * min(dt * 8, 1)
-      o.gy += (gy - o.gy) * min(dt * 8, 1)
+      const gaze = gazeFor(o.pet, tracking ? mx - o.x : null, tracking ? my - o.y : null, o.size, t)
+      // Notice nearby movement quickly, then ease back to wandering at a slower rate.
+      const ease = 1 - Math.exp(-dt * (6 + 8 * gaze.attention))
+      o.gx += (gaze.x - o.gx) * ease
+      o.gy += (gaze.y - o.gy) * ease
     }
     return ordered
   }

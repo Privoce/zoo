@@ -11,7 +11,8 @@ const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', 
 function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
   let now = 0,
     frame,
-    hashchange
+    hashchange,
+    ariaLabel
   const context = {
     save() {},
     restore() {},
@@ -56,7 +57,13 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     frameRate() {},
     createCanvas(w, h) {
       this.resizeCanvas(w, h)
-      return { elt: { setAttribute() {} } }
+      return {
+        elt: {
+          setAttribute(key, value) {
+            if (key === 'aria-label') ariaLabel = value
+          },
+        },
+      }
     },
     resizeCanvas(w, h) {
       this.width = w
@@ -77,16 +84,18 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     },
     draw(ms) {
       now = ms
-      frame = { positions: [], angles: [], colors: new Set(), labels: [], ellipses: [], strokes: 0 }
+      frame = { positions: [], angles: [], colors: new Set(), labels: [], ellipses: [], strokes: 0, ariaLabel }
       p.draw()
       return frame
     },
   }
 }
 
-test('the portable Avo follows the pointer, then returns to its idle gaze without changing its identity', () => {
+test('the portable Avo tracks a nearby pointer but ignores a distant one', () => {
   const viewer = sketch()
   const rest = viewer.draw(350)
+  assert.deepEqual(rest.labels, [])
+  assert.equal(rest.ariaLabel, 'Capybara')
   function pupils(x) {
     viewer.p.mouseX = x
     viewer.p.mouseY = 300
@@ -100,12 +109,45 @@ test('the portable Avo follows the pointer, then returns to its idle gaze withou
     dots.forEach((dot, i) => assert.ok(Math.hypot(dot.x, dot.y) + dot.rx <= eyes[i].rx))
     return dots
   }
-  const left = pupils(5)
-  const right = pupils(895)
+  const left = pupils(385)
+  const right = pupils(515)
   assert.ok(left[0].x * right[0].x < 0)
   assert.ok(left[1].x * right[1].x < 0)
-  viewer.p.mouseX = -1
-  assert.deepEqual(viewer.draw(350), rest)
+  for (const x of [5, 895, -1]) {
+    viewer.p.mouseX = x
+    assert.deepEqual(viewer.draw(350), rest)
+  }
+})
+
+test('each imported drawing in a file preview receives its own nearby pointer signal', () => {
+  const mine = { name: 'Milo', species: 'cat', color: '#484bf4', sketch: 'custom' }
+  const directory = [{ author: { handle: 'artist' }, animal: { ...mine, name: 'Yuzu' } }]
+  const viewer = sketch('', undefined, mine, { creator_artist: 'adopt' }, directory)
+  viewer.p.windowWidth = 1900
+  viewer.p.windowResized()
+  const eyes = {}
+  viewer.p.zooPaint = (_, pet, x, y, size, t, gx, gy) => {
+    eyes[pet.name] = { gx, gy }
+    return true
+  }
+  const idle = viewer.draw(500)
+  assert.deepEqual(idle.labels, [])
+  assert.equal(idle.ariaLabel, 'Milo / Yuzu')
+  const rest = { ...eyes }
+  viewer.p.mouseY = 300
+  viewer.p.mouseX = 400
+  assert.deepEqual(viewer.draw(500).labels, ['Milo'])
+  assert.notDeepEqual(eyes.Milo, rest.Milo)
+  assert.deepEqual(eyes.Yuzu, rest.Yuzu)
+  viewer.p.mouseX = 1500
+  assert.deepEqual(viewer.draw(500).labels, ['Yuzu'])
+  assert.deepEqual(eyes.Milo, rest.Milo)
+  assert.notDeepEqual(eyes.Yuzu, rest.Yuzu)
+  viewer.p.mouseX = 1260
+  const nearby = viewer.draw(500)
+  assert.notDeepEqual(eyes.Yuzu, rest.Yuzu)
+  assert.deepEqual(nearby.labels, [])
+  assert.equal(nearby.ariaLabel, idle.ariaLabel)
 })
 
 test('The offline viewer loads local dependencies in order and exports only display data', () => {
@@ -146,18 +188,30 @@ test('file preview draws all adoptions, including legacy follows, once on the sa
   const selected = { 'creator_zoo-sumi': 'follow', 'creator_zoo-vela': 'adopt', 'creator_zoo-yuzu': 'adopt' }
   directory.push({ author: { handle: 'suhan1996' }, animal })
   const withoutCapybara = sketch('', undefined, mine, selected, directory)
-  assert.deepEqual(withoutCapybara.draw(500).labels, ['Milo', 'Sumi', 'Vela', 'Yuzu'])
+  assert.equal(withoutCapybara.draw(500).ariaLabel, 'Milo / Sumi / Vela / Yuzu')
   for (const mode of ['adopt', 'follow']) {
     const choices = Object.freeze({ ...selected, creator_suhan1996: mode })
     const viewer = sketch('#greet', () => ({ tilt: 0.25 }), mine, choices, directory)
     const first = viewer.draw(700)
-    assert.deepEqual(first.labels, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
+    assert.deepEqual(first.labels, [])
+    assert.equal(first.ariaLabel, 'Milo / Capybara / Sumi / Vela / Yuzu')
     assert.equal(first.angles[0], 0.25)
+    for (const [x, y, name] of [
+      [150, 140, 'Capybara'],
+      [450, 140, 'Milo'],
+      [750, 140, 'Sumi'],
+      [300, 440, 'Vela'],
+      [600, 440, 'Yuzu'],
+    ]) {
+      viewer.p.mouseX = x
+      viewer.p.mouseY = y
+      assert.deepEqual(viewer.draw(700).labels, [name])
+    }
     viewer.p.windowWidth = 320
     viewer.p.windowResized()
     assert.deepEqual(viewer.draw(1000).labels, first.labels)
   }
-  assert.deepEqual(sketch('', undefined, mine, {}, directory).draw(500).labels, ['Milo'])
+  assert.equal(sketch('', undefined, mine, {}, directory).draw(500).ariaLabel, 'Milo')
 })
 
 test('Ordinary loads stay quiet and every explicit trigger starts its own three-second interval', () => {
@@ -200,7 +254,8 @@ test('Initial #greet uses only motion fields and returns to the same idle render
   const before = idle.draw(500)
   const active = viewer.draw(500)
   assert.equal(active.paper, '#f6f5ef')
-  assert.deepEqual(active.labels, ['Capybara'])
+  assert.deepEqual(active.labels, [])
+  assert.equal(active.ariaLabel, 'Capybara')
   assert.ok(active.colors.has(animal.color))
   assert.ok(!active.colors.has('#000001'))
   assert.equal(active.angles[0], 0.25)
@@ -231,24 +286,24 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
 test('a local personal animal renders next to Capybara and never replaces the author', () => {
   const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const optedOut = sketch('#greet', undefined, mine, {}).draw(1200)
-  assert.deepEqual(optedOut.labels, ['Milo'])
+  assert.equal(optedOut.ariaLabel, 'Milo')
   assert.ok(!optedOut.colors.has(animal.color))
   for (const hash of ['', '#greet']) {
     const frame = sketch(hash, undefined, mine).draw(1300)
-    assert.deepEqual(frame.labels, ['Capybara', 'Milo'])
+    assert.equal(frame.ariaLabel, 'Milo / Capybara')
     assert.ok(frame.colors.has('#484bf4'))
     assert.ok(frame.colors.has(animal.color))
   }
   for (const name of ['Capybara', 'Capi', 'Han Su'])
-    assert.deepEqual(sketch('', undefined, { ...mine, name }).draw(200).labels, ['Capybara'])
+    assert.equal(sketch('', undefined, { ...mine, name }).draw(200).ariaLabel, 'Capybara')
 })
 
 test('an unfinished personal edit cannot leave the offline canvas empty or undo an opt-out', () => {
   const broken = { name: '晨雾🦌', species: 'deer', color: '#52a4d7' }
   for (const pet of [broken, undefined]) {
     const frame = sketch('#greet', undefined, pet, {}).draw(500)
-    assert.ok(frame.labels.includes('Milo'))
+    assert.match(frame.ariaLabel, /^Milo \/ /)
     assert.ok(frame.labels.some((label) => label.includes('mine.js')))
-    assert.ok(!frame.labels.includes('Capybara'))
+    assert.doesNotMatch(frame.ariaLabel, /Capybara/)
   }
 })

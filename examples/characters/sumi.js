@@ -48,16 +48,43 @@ function drawAnimal(p, z) {
 }
 // ZOO:PLAYER
 // Paste this file into a p5.js 1.x editor or drop it into Zoo.
+const animal = {"name":"Sumi","color":"#15151a","species":"cat"}
+const gazeFor = function gazeFor(pet, dx, dy, size, t) {
+  let seed = 0
+  for (const ch of pet.species + ':' + pet.name) seed = (seed * 31 + ch.codePointAt(0)) % 65521
+  const sensitivity = seed / 65521
+  const phase = (seed % 251) * ((2 * Math.PI) / 251)
+  const idleX = 0.38 * Math.sin(phase + t * (0.31 + 0.18 * sensitivity))
+  const idleY = 0.19 * Math.cos(2 * phase + t * 0.37)
+
+  // Full attention on the animal. Beyond its edge, fade to its own gaze.
+  const edge = size * 0.5
+  const range = Math.min(size, 240) * (0.55 + 0.85 * sensitivity)
+  const distance = Number.isFinite(dx) && Number.isFinite(dy) ? Math.hypot(dx, dy) : Infinity
+  if (distance >= edge + range) return { x: idleX, y: idleY, attention: 0 }
+  const u = Math.max(0, (distance - edge) / range)
+  const attention = 1 - u * u * (3 - 2 * u)
+  const length = Math.hypot(distance, size * 0.22)
+  return {
+    x: idleX + (dx / length - idleX) * attention,
+    y: idleY + (dy / length - idleY) * attention,
+    attention,
+  }
+}
 let impulse = -5
-function setup() { createCanvas(600, 600); frameRate(45) }
+function setup() {
+  createCanvas(600, 600).elt.setAttribute('aria-label', animal.name)
+  frameRate(45)
+}
 function mousePressed() { impulse = millis() / 1000 }
 function draw() {
   const t = millis() / 1000
   const d = min(width, height) * 0.62
   const cx = width / 2, cy = height * 0.46
-  const z = { t, color: "#15151a", step: 0,
-    gazeX: constrain((mouseX - cx) / (d * 0.55), -1, 1),
-    gazeY: constrain((mouseY - cy) / (d * 0.55), -1, 1),
+  const inside = mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height
+  const gaze = gazeFor(animal, inside ? mouseX - cx : null, inside ? mouseY - cy : null, d, t)
+  const z = { t, color: animal.color, step: 0,
+    gazeX: gaze.x, gazeY: gaze.y,
     joy: max(0, 1 - (t - impulse) / 1.05) }
   background('#f6f5ef')
   push()
@@ -67,10 +94,11 @@ function draw() {
   fill(z.color)
   drawAnimal(window, z)
   pop()
+  if (gaze.attention < 1) return
   noStroke()
   fill('#171715')
   textAlign(CENTER)
   textFont('monospace')
   textSize(16)
-  text("Sumi", cx, cy + d * 0.58 + 18)
+  text(animal.name, cx, cy + d * 0.58 + 18)
 }

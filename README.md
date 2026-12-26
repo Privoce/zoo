@@ -16,13 +16,13 @@ Zoo 默认按本机浏览器的语言偏好显示中文或英文。点画布右�
 
 **Milo 是你的。** 点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
 
-**Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。你可以看它的 [RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml)。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
+**Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
 ## 动物库
 
 [打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
 
-点 **领养**，动物就会出现在你的画布上，你也会通过 RSS 收到它的动态。点 **取消领养**，动物会离开画布，Zoo 也会停止接收它的动态。所有动物都可以重新领养，包括 Capybara。
+点 **领养**，动物就会出现在你的画布上。点动物的 **动态** 看它分享的内容。点自己的动物，选择 **••• → 动物园动态**，可以一起看所有已领养动物的分享。点 **取消领养**，动物会离开画布，Zoo 也会停止接收它的动态。所有动物都可以重新领养，包括 Capybara。
 
 网页把选择保存在当前浏览器。本地版把选择保存在个人文件夹的 `subscriptions.js`。两者各自独立。新动物会通过目录 RSS 出现在已安装的 Zoo 里，用户自己决定是否领养。
 

@@ -45,10 +45,12 @@ Work at the origin `(0, 0)` with positive y pointing down. Keep the silhouette w
 | Input | Meaning |
 | --- | --- |
 | `z.t` | Animation time in seconds. Use it for breathing, curling or blinking. |
-| `z.gazeX`, `z.gazeY` | Smoothed gaze in each direction, from −1 to 1. |
+| `z.gazeX`, `z.gazeY` | Gaze from −1 to 1. The animal follows nearby movement and looks around on its own when the pointer is far away. |
 | `z.joy` | Touch or pointer response, fading from 1 to 0. |
 | `z.step` | Movement intensity from 0 to 1. |
 | `z.color` | Your six-digit hex color. |
+
+Zoo uses the name and species to give each animal a consistent attention range. A new canvas position or a different window size keeps the same personality. Use the gaze inputs for pupils or a slight turn of the head.
 
 ## Supported p5.js subset
 

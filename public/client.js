@@ -109,11 +109,12 @@ function validShape(pet) {
 
 // Only read the documented RSS fields. No HTML, enclosure or script in an item is executed.
 export function readFeed(xml, id) {
-  if (xml.length > 512000 || /<!DOCTYPE/i.test(xml)) throw Error(message('Invalid RSS feed.', 'RSS 内容无效。'))
+  if (xml.length > 512000 || /<!DOCTYPE/i.test(xml))
+    throw Error(message('Could not read this feed.', '暂时无法读取动态。'))
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
   const shape = doc.getElementsByTagNameNS('urn:zoo:animal', 'animal')[0]
   if (doc.querySelector('parsererror') || shape?.getAttribute('id') !== id)
-    throw Error(message('Unexpected RSS feed.', 'RSS 内容与订阅不符。'))
+    throw Error(message('This feed belongs to a different animal.', '这不是该动物的动态。'))
   const animal = Object.fromEntries(['name', 'species', 'color'].map((k) => [k, shape.getAttribute(k)]))
   const sketch = doc.getElementsByTagNameNS('urn:zoo:animal', 'sketch')[0]
   if (sketch && id !== founder) {
@@ -292,7 +293,7 @@ export function client({ change, notify }) {
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
         })
-        if (!res.ok) throw Error(message('RSS unavailable.', '暂时无法读取 RSS。'))
+        if (!res.ok) throw Error(message('Feed unavailable.', '暂时无法读取动态。'))
         const data = readFeed(await res.text(), id)
         if (!state.subscriptions[id]) return
         if (res.headers.get('X-Zoo-Feed') === 'stale') {

@@ -1,5 +1,5 @@
 import { socialPages } from './social.js'
-import { species, portrait } from './animals.js'
+import { gazeFor, species, portrait } from './animals.js'
 import { isCreatorName } from './author.js'
 import { readAnimals } from './client.js'
 import { clamp } from './field.js'
@@ -203,6 +203,10 @@ export function panels({
       rule(x, row + 62, r, row + 62, focus ? spot : ink, focus ? 1.7 : 0.84)
       y += 79
     }
+    function drawPreview(animal, cx, cy, diameter) {
+      const gaze = gazeFor(animal, mx == null ? null : mx - cx, my == null ? null : my - cy, diameter, s.t)
+      portrait(p, animal, cx, cy, diameter, s.t, gaze.x, gaze.y)
+    }
     function preview(animals, dh = 190) {
       const dy = y + dh * 0.51
       box(x, y, l, dh, wash)
@@ -212,16 +216,7 @@ export function panels({
       c.clip()
       for (const [index, a] of animals.entries()) {
         const dx = x + (l * (index + 0.5)) / animals.length
-        portrait(
-          p,
-          a,
-          dx,
-          dy,
-          Math.min(dh * 0.68, (l * 0.59) / animals.length),
-          s.t,
-          mx == null ? 0 : (mx - dx) / 125,
-          my == null ? 0 : (my - dy) / 125,
-        )
+        drawPreview(a, dx, dy, Math.min(dh * 0.68, (l * 0.59) / animals.length))
       }
       c.restore()
       y += dh + 20
@@ -236,16 +231,7 @@ export function panels({
       const size = Math.max(40, Math.min(l * 0.7, (room - nameSize - 40) * 0.69, 302))
       const start = top + (room - size - space - nameSize - 40) * 0.45
       const cy = start + size / 2
-      portrait(
-        p,
-        a,
-        center,
-        cy,
-        size,
-        s.t,
-        mx == null ? 0 : (mx - center) / 125,
-        my == null ? 0 : (my - cy) / 125,
-      )
+      drawPreview(a, center, cy, size)
       label(a.name, center, start + size + space + nameSize / 2, nameSize, {
         align: 'center',
         weight: 600,
@@ -412,6 +398,7 @@ export function panels({
         caption,
         preview,
         animalDetail,
+        drawPreview,
         sound,
         input,
         gap,

@@ -179,24 +179,28 @@ new window.p5((p) => {
     voiceAt = performance.now() + 45000
     if (animals.length) call(animals[voiceIndex++ % animals.length])
   }
-  function labels(animals) {
+  function animalTargets(animals) {
     const { theme } = state
     const { label, hit, width } = ui
     for (const o of animals) {
       const { pet, x, y, size } = o
       const r = size * (pet.species === 'capybara' ? 0.61 : 0.52)
       const name = pet.name
+      const choose = () => select(pet)
+      // Always keep the body reachable. Only a visible label extends its hit area.
+      if ((state.focus || state.hover) !== pet.id) {
+        hit(pet.id, name, x - r, y - r, 2 * r, 2 * r, choose, { actor: o })
+        continue
+      }
       const fs = p.width <= 720 ? 12 : 13
       const maxW = clamp(size * 1.4, 42, 125)
       const tw = Math.min(width(name, fs, 500, true), maxW)
       const y1 = y + size * (pet.species === 'frog' ? 0.64 : 0.58) + 15
-      const active = state.hover === pet.id
-      const col = active ? theme.spot : theme.ink
       const ax = clamp(x - tw / 2, 8, p.width - tw - 8)
-      label(name, ax, y1, fs, { mono: true, color: col, max: maxW })
+      label(name, ax, y1, fs, { mono: true, color: theme.spot, max: maxW })
       const a = Math.min(x - r, ax - 3),
         b = Math.max(x + r, ax + tw + 3)
-      hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, () => select(pet), { actor: o })
+      hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, choose, { actor: o })
     }
   }
   function render() {
@@ -225,7 +229,7 @@ new window.p5((p) => {
       ui.logo(margin, logoY, logoSize, state.t)
       if (state.page) drawPanel(panel)
       else {
-        labels(arr)
+        animalTargets(arr)
         const headerY = logoY + logoSize / 2
         ui.word(L('Library', '动物库'), w - margin - 56, headerY, () => open('library'), {
           key: 'library',
@@ -316,6 +320,7 @@ new window.p5((p) => {
       if (hit?.actor?.pet.mine) state.drag = { id: hit.actor.pet.id }
     })
     canvas.addEventListener('pointermove', (e) => {
+      if (!state.page) state.focus = null
       state.mx = e.clientX
       state.my = e.clientY
       if (pressing) {
@@ -332,6 +337,7 @@ new window.p5((p) => {
       const start = pressing
       pressing = null
       state.drag = null
+      if (e.pointerType === 'touch') state.mx = state.my = null
       if (!start) return
       const how = start.hit?.actor
       if (!start.moved && start.hit) {
@@ -344,9 +350,13 @@ new window.p5((p) => {
       }
       if (!state.page && start.moved && how?.pet.mine) garden.place(how, e.clientX, e.clientY)
     })
-    canvas.addEventListener('pointercancel', () => {
+    function releasePointer() {
       state.drag = pressing = null
-    })
+      state.mx = state.my = null
+      if (!state.page) state.focus = null
+    }
+    canvas.addEventListener('pointercancel', releasePointer)
+    window.addEventListener('blur', releasePointer)
     canvas.addEventListener('pointerleave', () => {
       if (!pressing) state.mx = state.my = null
     })

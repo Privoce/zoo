@@ -1,4 +1,4 @@
-import { portrait } from './animals.js'
+import { gazeFor, portrait } from './animals.js'
 import { compileCharacter } from './character.js'
 
 // Artist source ends here. Zoo ignores the standalone player's JavaScript.
@@ -6,20 +6,27 @@ export const playerMarker = '// ZOO:PLAYER'
 
 function artistEdition({ name, species, color, sketch }) {
   compileCharacter(sketch)
-  return `// ZOO/2 ${JSON.stringify({ name, color, species })}
+  const data = JSON.stringify({ name, color, species })
+  return `// ZOO/2 ${data}
 ${sketch}
 ${playerMarker}
 // Paste this file into a p5.js 1.x editor or drop it into Zoo.
+const animal = ${data}
+const gazeFor = ${gazeFor.toString()}
 let impulse = -5
-function setup() { createCanvas(600, 600); frameRate(45) }
+function setup() {
+  createCanvas(600, 600).elt.setAttribute('aria-label', animal.name)
+  frameRate(45)
+}
 function mousePressed() { impulse = millis() / 1000 }
 function draw() {
   const t = millis() / 1000
   const d = min(width, height) * 0.62
   const cx = width / 2, cy = height * 0.46
-  const z = { t, color: ${JSON.stringify(color)}, step: 0,
-    gazeX: constrain((mouseX - cx) / (d * 0.55), -1, 1),
-    gazeY: constrain((mouseY - cy) / (d * 0.55), -1, 1),
+  const inside = mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height
+  const gaze = gazeFor(animal, inside ? mouseX - cx : null, inside ? mouseY - cy : null, d, t)
+  const z = { t, color: animal.color, step: 0,
+    gazeX: gaze.x, gazeY: gaze.y,
     joy: max(0, 1 - (t - impulse) / 1.05) }
   background('#f6f5ef')
   push()
@@ -29,12 +36,13 @@ function draw() {
   fill(z.color)
   drawAnimal(window, z)
   pop()
+  if (gaze.attention < 1) return
   noStroke()
   fill('#171715')
   textAlign(CENTER)
   textFont('monospace')
   textSize(16)
-  text(${JSON.stringify(name)}, cx, cy + d * 0.58 + 18)
+  text(animal.name, cx, cy + d * 0.58 + 18)
 }
 `
 }
@@ -45,14 +53,21 @@ export function edition(animals) {
   return `// ZOO/1 ${data}
 // ZOO / p5.js
 const residents = ${data}
+const gazeFor = ${gazeFor.toString()}
 let impulse = -5
-function setup(){ createCanvas(800,600); frameRate(40) }
+function setup(){
+  createCanvas(800,600).elt.setAttribute('aria-label', residents[0].name)
+  frameRate(40)
+}
 function mousePressed(){ impulse = millis()/1000 }
 function draw(){
   const t=millis()/1000
   background('#f6f5ee')
   const a=residents[0], cx=width/2, cy=height*.47, d=260
-  portrait(window,a,cx,cy,d,t,(mouseX-cx)/150,(mouseY-cy)/150,max(0,1-(t-impulse)/1.12))
+  const inside = mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height
+  const gaze = gazeFor(a, inside ? mouseX - cx : null, inside ? mouseY - cy : null, d, t)
+  portrait(window,a,cx,cy,d,t,gaze.x,gaze.y,max(0,1-(t-impulse)/1.12))
+  if (gaze.attention < 1) return
   noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
   text(a.name,cx,cy+d*.58+20)
 }

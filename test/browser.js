@@ -27,6 +27,18 @@ const pages = [],
 // publishes one complete frame. Account for canvas transforms, alignment and HiDPI scaling.
 function observePaint() {
   const proto = CanvasRenderingContext2D.prototype
+  // The keyboard focus ring gives a reliable tap point within a moving animal.
+  const stroke = proto.strokeRect
+  proto.strokeRect = function (x, y, w, h) {
+    stroke.call(this, x, y, w, h)
+    if (!this.canvas.isConnected) return
+    const rect = this.canvas.getBoundingClientRect()
+    const center = this.getTransform().transformPoint({ x: x + w / 2, y: y + h / 2 })
+    window.focusCenter = {
+      x: rect.left + (center.x * rect.width) / this.canvas.width,
+      y: rect.top + (center.y * rect.height) / this.canvas.height,
+    }
+  }
   const paint = proto.fillText
   let frame
   proto.fillText = function (text, x, y, ...rest) {
@@ -71,7 +83,9 @@ async function nextPaint(page) {
   await page.waitForFunction((previous) => window.paintedFrame > previous, frame)
 }
 async function click(page, name) {
-  const { x, y } = await label(page, name)
+  await tap(page, await label(page, name))
+}
+async function tap(page, { x, y }) {
   if (page.viewportSize().width < 600) await page.touchscreen.tap(x, y)
   else await page.mouse.click(x, y)
   // Wait for the new panel before reading labels again.
@@ -141,12 +155,42 @@ async function canvas(width, height, locale = 'en-US') {
 }
 
 async function home(page, names = ['Capybara', 'Milo']) {
-  for (const name of names) await label(page, name)
+  await page.mouse.move(1, 1)
+  await page.waitForFunction(
+    (expected) => {
+      const description = document.querySelector('canvas')?.getAttribute('aria-label') || ''
+      if (!/ \(yours\)|（你的动物）/.test(description)) return false
+      const animals = description.replace(/ \(yours\)|（你的动物）/, '').split(', ')
+      return animals.sort().join() === expected && window.paintedText?.length === 2
+    },
+    [...names].sort().join(),
+  )
   await surface(page)
+  const zh = (await page.locator('html').getAttribute('lang')) === 'zh'
   assert.deepEqual(
     await page.evaluate(() => window.paintedText.map((item) => item.text).sort()),
-    [...names, 'Library', '中文'].sort(),
+    zh ? ['EN', '动物库'] : ['Library', '中文'],
+    'Animal names stay hidden on the idle canvas',
   )
+}
+
+async function focusPet(page, name) {
+  await label(page, /^(Library|动物库)$/)
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press('Tab')
+    await nextPaint(page)
+    if ((await page.locator('canvas').getAttribute('aria-label')) !== name) continue
+    const text = await label(page, name)
+    const center = await page.evaluate(() => window.focusCenter)
+    assert.ok(center && center.y < text.y, 'Animal focus ring is above its label')
+    return { center, text }
+  }
+  assert.fail('Animal not reachable with Tab: ' + name)
+}
+
+async function openPet(page, name) {
+  const { center } = await focusPet(page, name)
+  await tap(page, center)
 }
 
 async function singleAdoptionChoice(page) {
@@ -159,8 +203,18 @@ async function start(width, height, screenshot) {
   await page.goto(base + '/viewer.html')
   await home(page)
   await photo(page, screenshot)
-  await click(page, 'Capybara')
-  for (const item of ['by', 'Han Su', 'RSS', 'Remove from Zoo']) await label(page, item)
+  const { center } = await focusPet(page, 'Capybara')
+  await page.keyboard.press('Escape')
+  await home(page)
+  if (width >= 600) {
+    await page.mouse.move(center.x, center.y)
+    await label(page, 'Capybara')
+    assert.ok(await page.evaluate(() => window.paintedText.every((item) => item.text !== 'Milo')))
+    await home(page)
+  }
+  // Open the animal directly from an idle field, including by touch.
+  await tap(page, center)
+  for (const item of ['by', 'Han Su', 'Feed', 'Remove from Zoo']) await label(page, item)
   await singleAdoptionChoice(page)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Local ability', 'Share link', 'Publish'])
@@ -187,19 +241,19 @@ async function readopt(a, b) {
   await home(a, ['Milo'])
   await b.reload()
   await home(b)
-  await click(a, 'Milo')
+  await openPet(a, 'Milo')
   await click(a, '•••')
   await click(a, 'Library')
   await click(a, 'Capybara')
   await click(a, 'Adopt')
   await label(a, 'Remove from Zoo')
-  await label(a, 'RSS')
+  await label(a, 'Feed')
   await a.reload()
   await home(a)
 }
 
 async function appearance(page, screenshot) {
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await label(page, 'by you')
   await label(page, 'Share link')
   const menu = await page.evaluate(() => window.paintedText.map((p) => p.text))
@@ -233,10 +287,10 @@ async function publication(a, b) {
   await b.keyboard.press('Enter')
   await label(b, 'Axolotl')
   await click(b, 'Save')
-  await label(b, 'Capybara')
+  await home(b)
   await b.reload()
   await home(b)
-  await click(b, 'Milo')
+  await openPet(b, 'Milo')
   await click(b, 'Appearance')
   await label(b, 'Axolotl')
   await appearance(a, 'appearance')
@@ -247,10 +301,10 @@ async function publication(a, b) {
   await click(a, 'Name')
   await a.getByLabel('Name', { exact: true }).fill('Maru')
   await click(a, 'Save')
-  await label(a, 'Capybara')
+  await home(a, ['Capybara', 'Maru'])
   await a.reload()
   await home(a, ['Capybara', 'Maru'])
-  await click(a, 'Maru')
+  await openPet(a, 'Maru')
   await label(a, 'by you')
   await click(a, 'Appearance')
   await label(a, 'Cat')
@@ -286,8 +340,7 @@ async function publication(a, b) {
   assert.deepEqual(author.links, [{ title: 'Portfolio', url: 'https://example.org/art' }])
 }
 
-async function landing(width, height, name) {
-  const page = await canvas(width, height)
+async function mockClipboard(page) {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'clipboard', {
       value: {
@@ -297,9 +350,15 @@ async function landing(width, height, name) {
       },
     }),
   )
+}
+
+async function landing(width, height, name) {
+  const page = await canvas(width, height)
+  await mockClipboard(page)
   await page.goto(base)
   const url = 'https://zoo-mcp-library.vercel.app/mcp'
   await label(page, url)
+  assert.ok(await page.evaluate(() => window.paintedText.every((t) => !['Milo', 'Capybara'].includes(t.text))))
   await surface(page)
   await photo(page, name)
   await click(page, url)
@@ -315,6 +374,7 @@ async function landing(width, height, name) {
 
 async function languages() {
   const page = await canvas(390, 844, 'zh-CN')
+  await mockClipboard(page)
   const check = async (locale, text, saved) => {
     await label(page, text)
     assert.equal(await page.locator('html').getAttribute('lang'), locale)
@@ -324,6 +384,21 @@ async function languages() {
   const switchTo = async (text) => {
     const { x, y } = await label(page, text)
     await Promise.all([page.waitForEvent('load'), page.touchscreen.tap(x, y)])
+  }
+
+  const emptyYuzuFeed = async (zh) => {
+    const copy = zh ? '复制动态链接' : 'Copy feed link'
+    await click(page, zh ? '动态' : 'Feed')
+    await label(page, zh ? 'Yuzu 的动态' : 'Yuzu’s Feed')
+    await label(page, zh ? 'Yuzu 暂时没有新动态。' : 'No news from Yuzu yet.')
+    const text = await page.evaluate(() => window.paintedText.map((t) => t.text))
+    assert.ok(!text.includes(copy))
+    assert.doesNotMatch(text.join('\n'), /RSS/i)
+    await photo(page, zh ? 'feed-yuzu-zh' : 'feed-yuzu-en')
+    await page.keyboard.press('Escape')
+    await click(page, '•••')
+    await click(page, copy)
+    assert.equal(await page.evaluate(() => window.copied), base + '/feed/creator_zoo-yuzu.xml')
   }
 
   await page.goto(base)
@@ -347,26 +422,28 @@ async function languages() {
   await label(page, '取消领养')
   await singleAdoptionChoice(page)
   await photo(page, 'locale-yuzu-zh')
+  await emptyYuzuFeed(true)
   await page.keyboard.press('Escape')
   await nextPaint(page)
   await page.keyboard.press('Escape')
-  await label(page, 'Milo')
+  await home(page, ['Capybara', 'Milo', 'Yuzu'])
   await switchTo('EN')
   await check('en', 'Library', 'en')
-  await click(page, 'Yuzu')
+  await openPet(page, 'Yuzu')
   await label(page, 'Remove from Zoo')
+  await emptyYuzuFeed(false)
   await click(page, '•••')
   await click(page, 'Local ability')
   await label(page, 'I found something to share.')
   await page.goto(base + '/viewer.html')
   await switchTo('中文')
   await check('zh', '动物库', null)
-  await click(page, 'Yuzu')
+  await openPet(page, 'Yuzu')
   await click(page, '•••')
   await click(page, '本地能力')
   await label(page, '我带来一条新发现。')
   await page.goto(base + '/viewer.html')
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '形象')
   await label(page, '猫')
   await label(page, '保存')
@@ -377,10 +454,10 @@ async function languages() {
   await click(page, '名字')
   await page.getByLabel('名字', { exact: true }).fill(name)
   await click(page, '保存')
-  await label(page, name)
+  await home(page, ['Capybara', name, 'Yuzu'])
   await switchTo('EN')
   await check('en', 'Library', 'en')
-  await click(page, name)
+  await openPet(page, name)
   await label(page, 'by you')
   await label(page, name)
   await click(page, 'Appearance')
@@ -390,7 +467,7 @@ async function languages() {
   await page.goto(base + '/viewer.html')
   await switchTo('中文')
   await check('zh', '动物库', null)
-  await label(page, name)
+  await home(page, ['Capybara', name, 'Yuzu'])
 }
 
 async function creatorPage() {
@@ -424,24 +501,25 @@ async function emptyFeeds() {
   const page = await canvas(390, 844)
   await page.goto(base + '/viewer.html')
   await home(page)
-  await click(page, 'Capybara')
-  await click(page, 'RSS')
-  await label(page, 'No links from Capybara yet.')
-  await photo(page, 'empty-rss')
+  await openPet(page, 'Capybara')
+  await click(page, 'Feed')
+  await label(page, 'Capybara’s Feed')
+  await label(page, 'No news from Capybara yet.')
+  await photo(page, 'empty-feed')
   await page.keyboard.press('Escape')
   await label(page, 'Remove from Zoo')
   await page.keyboard.press('Escape')
   await home(page)
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '•••')
-  await click(page, 'RSS')
-  await label(page, 'No shared links yet.')
+  await click(page, 'Zoo Feed')
+  await label(page, 'No news from your animals yet.')
   await page.route('**/feed/creator_suhan1996.xml', (route) => route.fulfill({ status: 503, body: '' }))
   await page.reload()
   await home(page)
-  await click(page, 'Capybara')
-  await click(page, 'RSS')
-  await label(page, 'Could not refresh RSS.')
+  await openPet(page, 'Capybara')
+  await click(page, 'Feed')
+  await label(page, 'Could not refresh the feed.')
 }
 
 async function readNewsletter() {
@@ -470,9 +548,9 @@ async function readNewsletter() {
   })
   await page.goto(base + '/viewer.html')
   await home(page)
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '•••')
-  await click(page, 'RSS')
+  await click(page, 'Zoo Feed')
   await label(page, 'Studio 12')
   await page.mouse.move(160, 360)
   await page.mouse.wheel(0, 1700)
@@ -558,8 +636,8 @@ async function pollingAcrossReadoption() {
   })
   await page.goto(base + '/viewer.html')
   await home(page)
-  await click(page, 'Capybara')
-  await click(page, 'RSS')
+  await openPet(page, 'Capybara')
+  await click(page, 'Feed')
   await label(page, 'Edition 1')
   await page.keyboard.press('Escape')
   await click(page, 'Remove from Zoo')
@@ -569,12 +647,12 @@ async function pollingAcrossReadoption() {
   await page.clock.fastForward(315000)
   await nextPaint(page)
   assert.equal(count, 1, 'removing an animal stops RSS polling')
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '•••')
   await click(page, 'Library')
   await click(page, 'Capybara')
   await click(page, 'Adopt')
-  await click(page, 'RSS')
+  await click(page, 'Feed')
   await label(page, 'Edition 2')
   await page.clock.fastForward(288000)
   await nextPaint(page)
@@ -583,7 +661,7 @@ async function pollingAcrossReadoption() {
   await label(page, 'Edition 3')
   stale = true
   await page.clock.fastForward(301000)
-  await label(page, 'RSS update failed. Showing saved links.')
+  await label(page, 'Could not refresh. Showing saved posts.')
   await label(page, 'Edition 3')
   stale = false
   await page.clock.fastForward(301000)
@@ -597,7 +675,7 @@ async function narrowKeyboard() {
   await home(page)
   const field = page.locator('canvas')
   assert.match(await field.getAttribute('aria-label'), /Milo \(yours\)/)
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await page.keyboard.press('Shift+Tab')
   await nextPaint(page)
   await page.keyboard.press('Shift+Tab')
@@ -642,15 +720,15 @@ async function staleAppearance() {
   const second = await first.context().newPage()
   await first.goto(base + '/viewer.html')
   await home(first)
-  await click(first, 'Milo')
+  await openPet(first, 'Milo')
   await click(first, 'Appearance')
   await second.goto(base + '/viewer.html')
-  await click(second, 'Milo')
+  await openPet(second, 'Milo')
   await click(second, 'Appearance')
   await click(second, 'Name')
   await second.getByLabel('Name', { exact: true }).fill('Echo')
   await click(second, 'Save')
-  await label(second, 'Echo')
+  await home(second, ['Capybara', 'Echo'])
   await first.bringToFront()
   await click(first, 'Save')
   await label(first, /Animal changed/)
@@ -663,8 +741,8 @@ async function dragNearCorner() {
   await page.goto(base + '/viewer.html')
   await home(page)
   const drag = async (name, x, y) => {
-    const at = await label(page, name)
-    await page.mouse.move(at.x, at.y)
+    const { center } = await focusPet(page, name)
+    await page.mouse.move(center.x, center.y)
     await page.mouse.down()
     await page.mouse.move(x, y, { steps: 16 })
     await nextPaint(page)
@@ -672,27 +750,27 @@ async function dragNearCorner() {
     await nextPaint(page)
   }
   await drag('Capybara', 30, 50)
-  const visitor = await label(page, 'Capybara')
+  const { text: visitor } = await focusPet(page, 'Capybara')
   assert.ok(visitor.y > 365, 'A subscriber cannot drag Capybara')
   await drag('Milo', visitor.x - 5, visitor.y - 95)
-  await page.waitForFunction(() => {
-    const a = window.paintedText.find((l) => l.text === 'Milo')
-    const b = window.paintedText.find((l) => l.text === 'Capybara')
-    return a && b && a.y > 395 && Math.hypot(a.x - b.x, a.y - b.y) > 135
-  })
+  // Only one name is painted at a time. Compare consecutive focused positions.
+  const { text: owner } = await focusPet(page, 'Milo')
+  const { text: moved } = await focusPet(page, 'Capybara')
+  assert.ok(owner.y > 395 && Math.hypot(owner.x - moved.x, owner.y - moved.y) > 135)
   await drag('Milo', 20, 50)
-  await page.waitForFunction(() => window.paintedText.some((l) => l.text === 'Milo' && l.x < 120 && l.y < 266))
+  const { text: corner } = await focusPet(page, 'Milo')
+  assert.ok(corner.x < 120 && corner.y < 266)
 }
 
 async function exchangeSketch() {
   const author = await canvas(390, 844)
   await author.goto(base + '/viewer.html')
-  await click(author, 'Milo')
+  await openPet(author, 'Milo')
   await click(author, 'Appearance')
   await click(author, 'Name')
   await author.getByLabel('Name', { exact: true }).fill('青柠')
   await click(author, 'Save')
-  await click(author, '青柠')
+  await openPet(author, '青柠')
   const download = author.waitForEvent('download')
   await click(author, '•••')
   await click(author, 'Export .js')
@@ -700,7 +778,7 @@ async function exchangeSketch() {
   const reader = await canvas(390, 844)
   await reader.goto(base + '/viewer.html')
   async function receive(source) {
-    await click(reader, 'Milo')
+    await openPet(reader, 'Milo')
     await click(reader, '•••')
     await click(reader, 'Library')
     const picker = reader.waitForEvent('filechooser')
@@ -714,13 +792,13 @@ async function exchangeSketch() {
     await reader.reload()
     await home(reader, ['Capybara', 'Milo', '青柠'])
   }
-  await click(reader, '青柠')
+  await openPet(reader, '青柠')
   await label(reader, 'Author unknown')
   await click(reader, 'Remove')
   await home(reader)
   await receive(readFileSync('examples/characters/yuzu.js', 'utf8'))
   await home(reader, ['Capybara', 'Milo', 'Yuzu'])
-  await click(reader, 'Yuzu')
+  await openPet(reader, 'Yuzu')
   await click(reader, 'Han Su')
   assert.equal(await reader.evaluate(() => window.draft), base + '/@zoo-yuzu')
   await click(reader, 'Remove')
@@ -774,7 +852,7 @@ async function adoption() {
   // Previews cannot duplicate an adopted resident. A second adoption survives leaving the gallery.
   await a.goto(base + '/viewer.html?gallery')
   await home(a, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
-  await click(a, 'Sumi')
+  await openPet(a, 'Sumi')
   await click(a, 'Adopt')
   await label(a, 'Remove from Zoo')
   await a.keyboard.press('Escape')
@@ -782,19 +860,19 @@ async function adoption() {
   await click(a, 'Library')
   await click(a, 'Leave gallery')
   await home(a, ['Capybara', 'Milo', 'Sumi', 'Yuzu'])
-  await click(a, 'Yuzu')
+  await openPet(a, 'Yuzu')
   await click(a, 'Han Su')
   assert.equal(await a.evaluate(() => window.draft), base + '/@zoo-yuzu')
-  await label(a, 'RSS')
+  await label(a, 'Feed')
   const visible = await a.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const action of ['Zoo', 'Export .js', 'Copy MCP link', 'Unsubscribe', 'Local ability'])
+  for (const action of ['Zoo', 'Export .js', 'Copy feed link', 'Copy MCP link', 'Unsubscribe', 'Local ability'])
     assert.ok(!visible.includes(action), 'secondary action visible: ' + action)
   await photo(a, 'portrait-yuzu')
   await click(a, '•••')
-  await click(a, 'RSS')
+  await click(a, 'Feed')
   await label(a, 'Remove from Zoo')
   await click(a, '•••')
-  for (const item of ['Export .js', 'Copy MCP link', 'Local ability']) await label(a, item)
+  for (const item of ['Export .js', 'Copy feed link', 'Copy MCP link', 'Local ability']) await label(a, item)
   await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
   await nextPaint(a)
@@ -827,8 +905,8 @@ async function legacyAdoption() {
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')).subscriptions)
   assert.deepEqual(await stored(), { 'creator_zoo-yuzu': 'adopt' })
   await page.waitForFunction(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu'))
-  await click(page, 'Yuzu')
-  await label(page, 'RSS')
+  await openPet(page, 'Yuzu')
+  await label(page, 'Feed')
   await click(page, '•••')
   await click(page, 'Local ability')
   await click(page, 'Enable here')
@@ -838,13 +916,13 @@ async function legacyAdoption() {
   await label(page, 'Adopt')
   assert.deepEqual(await stored(), {})
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu')), null)
-  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'RSS')))
+  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'Feed')))
   await page.reload()
   await home(page, ['Pip'])
   await click(page, 'Library')
   await click(page, 'Yuzu')
   await click(page, 'Adopt')
-  await label(page, 'RSS')
+  await label(page, 'Feed')
   await click(page, '•••')
   await click(page, 'Local ability')
   await label(page, 'Enable here')
@@ -883,7 +961,7 @@ async function artists() {
   await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
   await photo(page, 'artists')
   async function exportExample(name) {
-    await click(page, name)
+    await openPet(page, name)
     await label(page, 'Han Su')
     await click(page, '•••')
     const event = page.waitForEvent('download')
@@ -901,12 +979,12 @@ async function artists() {
   const code = await exportExample('Sumi')
   await page.goto(base + '/viewer.html')
   await home(page)
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '•••')
   await click(page, 'Library')
   await click(page, 'p5.js gallery')
   await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, '•••')
   await click(page, 'Library')
   await click(page, 'Leave gallery')
@@ -917,7 +995,7 @@ async function artists() {
     await (await chooser).setFiles('examples/characters/sumi.js')
     await label(page, 'p5 sketch')
   }
-  await click(page, 'Milo')
+  await openPet(page, 'Milo')
   await click(page, 'Appearance')
   await useFile()
   await page.keyboard.press('Escape')
@@ -928,7 +1006,7 @@ async function artists() {
   await home(page, ['Capybara', 'Sumi'])
   await page.reload()
   await home(page, ['Capybara', 'Sumi'])
-  await click(page, 'Sumi')
+  await openPet(page, 'Sumi')
   await label(page, 'Han Su')
   await click(page, '•••')
   const saved = page.waitForEvent('download')
@@ -958,7 +1036,7 @@ async function artists() {
   await reader.goto(base + '/viewer.html')
   await home(reader)
   await reader.waitForFunction(() => localStorage.getItem('zoo:directory')?.includes('"handle":"artist"'))
-  await click(reader, 'Milo')
+  await openPet(reader, 'Milo')
   await click(reader, '•••')
   await click(reader, 'Library')
   await click(reader, 'Sumi')
