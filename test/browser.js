@@ -359,6 +359,26 @@ async function languages() {
   await label(page, '猫')
   await label(page, '保存')
   await photo(page, 'locale-appearance-zh')
+
+  // A name can itself be a translated species label. Keep the two independent.
+  const name = '兔子'
+  await click(page, '名字')
+  await page.getByLabel('名字', { exact: true }).fill(name)
+  await click(page, '保存')
+  await label(page, name)
+  await switchTo('EN')
+  await check('en', 'Library', 'en')
+  await click(page, name)
+  await label(page, 'by you')
+  await label(page, name)
+  await click(page, 'Appearance')
+  await label(page, 'Cat')
+  await click(page, 'Name')
+  assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), name)
+  await page.goto(base + '/viewer.html')
+  await switchTo('中文')
+  await check('zh', '动物库', null)
+  await label(page, name)
 }
 
 async function creatorPage() {
