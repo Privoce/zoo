@@ -6,14 +6,14 @@
 
 **提交前先检查隐私。** 文件、PR 和提交历史都会公开。请使用愿意公开的名字、邮箱和网址。名片不需要任何密钥，切勿粘贴 Zoo、MCP、Webhook 或 GitHub 的凭据、聊天记录、非公开联系方式或带授权参数的私人链接。
 
-合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Capi](https://zoo-mcp-library.vercel.app/@suhan1996)。
+合并发布后，分享 `https://zoo-mcp-library.vercel.app/@你的GitHub用户名`。访客无需登录就能看到动物和作者主页，例如 [Han Su 与 Capybara](https://zoo-mcp-library.vercel.app/@suhan1996)。
 
 ## 直接在 GitHub 创建名片
 
 1. 登录 GitHub，打开 [animals 目录](https://github.com/Privoce/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
-2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capi 的名片](./suhan1996.json)。
+2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capybara 的名片](./suhan1996.json)。
 3. 在 **Preview** 里检查内容，提交到新分支并向 `Privoce/zoo` 发起 Pull Request。没有直接写入权限时，GitHub 会引导你创建个人副本并提交改动。详细步骤见 [GitHub 新建文件说明](https://docs.github.com/en/repositories/working-with-files/managing-files/creating-new-files)。
-4. 一个名片 PR 只能新增、编辑或删除 `animals/你的GitHub用户名.json`。PR 发起人的 GitHub 用户名、文件名和 `author.handle` 必须完全一致，包括大小写。不能改动或重命名他人的文件，也不能同时修改其他文件。请用自己的署名和邮箱，Han Su、suhan1996 和 Capi 为作者保留。
+4. 一个名片 PR 只能新增、编辑或删除 `animals/你的GitHub用户名.json`。PR 发起人的 GitHub 用户名、文件名和 `author.handle` 必须完全一致，包括大小写。不能改动或重命名他人的文件，也不能同时修改其他文件。请用自己的署名和邮箱，Han Su、suhan1996、Capybara 和旧名 Capi 为作者保留。
 
 ```json
 {
@@ -71,7 +71,7 @@
 - `url` 限 2048 个字符，使用公开的 HTTP 或 HTTPS 网址。不要填写内网地址、登录凭据或私人访问令牌。
 - `category` 可填 `web`、`news`、`image` 或 `video`。
 
-提交 Pull Request 之后，维护者会检查这些链接。审核、合并和部署后，读者可以从 Zoo 和 RSS 看到更新。例如，[Capi 的 RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml) 只收录 Han Su 发布的分享。
+提交 Pull Request 之后，维护者会检查这些链接。审核、合并和部署后，读者可以从 Zoo 和 RSS 看到更新。例如，[Capybara 的 RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml) 只收录 Han Su 发布的分享。
 
 ## 更新和撤下
 

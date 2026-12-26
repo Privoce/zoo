@@ -24,7 +24,7 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 ## MCP 提供什么
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
-- `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capi 的订阅信息。客户端还可以单独读取资源。
+- `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的订阅信息。客户端还可以单独读取资源。
 - `/mcp/creator_<用户名>` 返回对应名片、p5 草图和 RSS。只有已合并的动物可见。
 - 本地浏览器约每五分钟按需拉取目录和订阅的 RSS。订阅记录和已缓存内容以浏览器资料及本机端口区分。链接预览由用户在本地发起。
 - 对话修改、问候和生成 GitHub PR 文件都由用户自己的 AI 完成。提交 PR 时才使用 GitHub 授权。没有发布到 Zoo 服务器的接口。
@@ -35,4 +35,4 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 在 Codex 中启用需用户审阅和信任 [SessionStart 钩子](https://developers.openai.com/codex/hooks/)。先检查 `session.mjs`，在解压目录运行 `node session.mjs --init`，再将 `hooks.json` 的示例路径换成该脚本绝对路径，合并到所需范围的配置。保留已有钩子。用户配置默认位于 `~/.codex/hooks.json`。可在 Codex 中停用该条目。
 
-只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capi 的名字、颜色和物种不变。
+只有 `startup` 事件会参与计时。第一次只在本机写时间戳，以后每次新对话都重置时间。间隔达到 3600 秒时，钩子向 AI 提供一次本地动作提示。AI 可以在本地调整 `greeting.js`，再用 `#greet` 打开画布。脚本不读取聊天记录或连接网络。Capybara 的名字、颜色和物种不变。

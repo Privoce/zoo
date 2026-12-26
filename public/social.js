@@ -108,6 +108,7 @@ function card(post, language, remote = false) {
 }
 
 export function socialPages({
+  p,
   s,
   theme,
   c,
@@ -146,7 +147,7 @@ export function socialPages({
   function story(post, detail = false) {
     const y = getY()
     const data = card(post, s.language, detail && d.load === post.id)
-    portrait(c, post.author, x + 17, y + 16, 29, s.t, 0, 0, 0, 0, 0)
+    portrait(p, post.author, x + 17, y + 16, 29, s.t, 0, 0, 0, 0, 0)
     label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
     gap(44)
     if (data.image) {
@@ -172,7 +173,7 @@ export function socialPages({
       if (y + 72 > top && y < h) {
         const status =
           a.mode === 'adopt' ? L('Adopted', '已领养') : a.mode === 'follow' ? L('Following', '已订阅') : ''
-        portrait(c, a, x + 25, y + 36, 42, s.t, 0, 0, 0, 0, 0)
+        portrait(p, a, x + 25, y + 36, 42, s.t, 0, 0, 0, 0, 0)
         label(a.name, x + 63, y + (a.author ? 26 : 36), 17, { max: l - 164, color: hot ? spot : ink })
         if (a.author) label(a.author.name, x + 63, y + 49, 13, { max: l - 108, color: muted })
         if (status) label(status, r - 28, y + 36, 12, { align: 'right', color: muted })
@@ -330,11 +331,11 @@ export function socialPages({
       gap(16)
       block(
         L(
-          'After an hour without a new conversation, Capi greets you in the next one.',
+          'After an hour without a new conversation, Capybara greets you in the next one.',
           '当用户一小时没有新对话，出现新对话时，向他问好！',
         ),
       )
-      return 'Capi / MCP'
+      return 'Capybara / MCP'
     }
     return 'MCP'
   }

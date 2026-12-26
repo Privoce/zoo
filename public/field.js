@@ -66,10 +66,10 @@ export function field(p) {
             ? stacked
               ? i === 0
                 ? [0.345, 0.303, 1.48]
-                : [0.672, 0.69, 1.24]
+                : [0.672, 0.69, pet.species === 'capybara' ? 1.5 : 1.24]
               : i === 0
                 ? [0.329, 0.423, 1.5]
-                : [0.678, 0.556, 1.27]
+                : [0.678, 0.556, pet.species === 'capybara' ? 1.54 : 1.27]
             : (slim && !flat ? pocket : positions)[k % 6]
       const size = base * weight * (pet.mine && k !== 0 ? 1.13 : 1)
       const phase = 2.33 * k + 1
@@ -148,9 +148,9 @@ export function field(p) {
         c.save()
         c.translate(x, y - size * value('lift', -0.04, 0.24))
         c.rotate(value('tilt', -0.45, 0.45))
-        portrait(c, pet, 0, 0, size, env.t, value('gazeX', -1, 1), value('gazeY', -1, 1), value('joy', 0, 1))
+        portrait(p, pet, 0, 0, size, env.t, value('gazeX', -1, 1), value('gazeY', -1, 1), value('joy', 0, 1))
         c.restore()
-      } else portrait(c, pet, x, y, size, env.t, o.gx, o.gy, o.joy, o.walk)
+      } else portrait(p, pet, x, y, size, env.t, o.gx, o.gy, o.joy, o.walk)
     }
     return arr
   }

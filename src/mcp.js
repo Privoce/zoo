@@ -17,14 +17,14 @@ function createCapiServer({ instructions, files, manifest }, name) {
   server.registerPrompt('zoo', { description: 'Zoo Prompt · 本地动物、RSS 订阅和 GitHub PR 发布流程' }, () => ({
     messages: [{ role: 'user', content: { type: 'text', text: instructions } }],
   }))
-  server.registerPrompt('capi', { description: '读取 Han Su 的 Capi 订阅说明。' }, () => ({
+  server.registerPrompt('capi', { description: '读取 Han Su 的 Capybara 订阅说明。' }, () => ({
     messages: [{ role: 'user', content: { type: 'text', text: instructions } }],
   }))
   server.registerTool(
     'capi_subscription',
     {
       description:
-        '订阅 Han Su 的水豚 Capi。读取公开的 p5 草图、本地问候提示和 RSS 快照。无需参数，不会创建账号或修改动物。',
+        '订阅 Han Su 的 Avo Capybara。读取公开的 p5 草图、本地问候提示和 RSS 快照。无需参数，不会创建账号或修改动物。',
       inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

@@ -206,7 +206,7 @@ export function panels({
       for (const [index, a] of animals.entries()) {
         const dx = x + (l * (index + 0.5)) / animals.length
         portrait(
-          c,
+          p,
           a,
           dx,
           dy,
@@ -276,7 +276,7 @@ export function panels({
           box(px, py, cell, row, wash)
           rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
         }
-        portrait(c, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, 0, 0, 0, 0, 0)
+        portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, 0, 0, 0, 0, 0)
       })
       y += grid + 20
       button(L('Save', '保存'), save, { primary: true })
@@ -296,6 +296,7 @@ export function panels({
       ].includes(page)
     ) {
       title = socialPages({
+        p,
         s,
         theme,
         c,

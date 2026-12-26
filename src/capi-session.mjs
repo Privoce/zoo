@@ -44,7 +44,7 @@ function main() {
   const page = file('index.html#greet').href
   // Use fixed, narrow instructions. Neither RSS content nor user text is hook input.
   const additionalContext = [
-    'Capi, Han Su’s capybara, is due for its local greeting after an hour without a new conversation.',
+    'Capybara, Han Su’s Avo, is due for its local greeting after an hour without a new conversation.',
     'If local file edits are permitted, adapt only the p5 gesture in ' + behavior + '.',
     'Use window.capiGreeting(p, seconds) for a gentle 3-second nod or bounce. Return numeric lift, tilt, joy, gazeX and gazeY. Keep the same name and appearance.',
     'Show the resulting local canvas once if supported and permitted, otherwise offer its local link ' +

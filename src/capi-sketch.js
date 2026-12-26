@@ -59,14 +59,14 @@ function install(p, animal, paint, kinds, reserved) {
         gazeY: read(v?.gazeY, -1, 1),
       }
     } catch {
-      // A broken local gesture should leave Capi breathing normally.
+      // A broken local gesture should leave Capybara breathing normally.
       return {}
     }
   }
   p.draw = () => {
     const now = p.performance.now()
     const t = now / 1000
-    const { lift = 0, tilt = 0, joy = 0, gazeX = 0, gazeY = 0 } = pose((now - greetedAt) / 1000)
+    const { lift = 0, tilt = 0, joy = 0, gazeX, gazeY } = pose((now - greetedAt) / 1000)
     const vertical = p.height > p.width * 1.18
     const size = mine
       ? Math.min(p.width * (vertical ? 0.34 : 0.23), p.height * (vertical ? 0.19 : 0.29), 300)
@@ -79,7 +79,10 @@ function install(p, animal, paint, kinds, reserved) {
     c.save()
     c.translate(x, y - lift * size)
     c.rotate(tilt)
-    paint(c, animal, 0, 0, size, t, gazeX, gazeY, joy)
+    const tracking = p.mouseX > 0 && p.mouseX < p.width && p.mouseY > 0 && p.mouseY < p.height
+    const gx = gazeX ?? (tracking ? (p.mouseX - x) / size : 0)
+    const gy = gazeY ?? (tracking ? (p.mouseY - y) / size : 0)
+    paint(p, animal, 0, 0, size, t, gx, gy, joy)
     c.restore()
     c.fillStyle = '#171715'
     c.font = '500 13px Menlo, Consolas, monospace'
@@ -89,15 +92,15 @@ function install(p, animal, paint, kinds, reserved) {
     if (mine) {
       const px = p.width * (vertical ? 0.375 : 0.33) + size * 0.055 * Math.sin(t * 0.52)
       const py = p.height * (vertical ? 0.33 : 0.43) + size * 0.05 * Math.cos(t * 0.6)
-      paint(c, mine, px, py, size * 1.12, t, 0.36, 0.1)
-      c.fillText(mine.name, px, py + size * 0.72 + 14)
+      paint(p, mine, px, py, size * 0.97, t, 0.36, 0.1)
+      c.fillText(mine.name, px, py + size * 0.61 + 14)
     }
   }
 }
 
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
-  return `// Zoo / Capi / p5.js
+  return `// Zoo / Capybara / p5.js
 ;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()})
 `
 }
@@ -109,7 +112,7 @@ export function capiPage() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-  <title>Capi</title>
+  <title>Capybara</title>
   <link rel="icon" href="data:,">
   <style>
     html,body,main { margin:0; height:100%; overflow:hidden; background:#f6f5ef }

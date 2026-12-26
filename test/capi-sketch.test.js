@@ -7,7 +7,7 @@ import { capiPage, capiSketch } from '../src/capi-sketch.js'
 const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', import.meta.url)))
 
 // Exercise the distributed script itself, with a controllable clock and a
-// canvas that records Capi's transforms, pigment and visible text.
+// canvas that records Capybara's transforms, pigment and visible text.
 function sketch(hash = '', behavior, zooPet) {
   let now = 0,
     frame,
@@ -17,7 +17,9 @@ function sketch(hash = '', behavior, zooPet) {
     restore() {},
     beginPath() {},
     closePath() {},
-    ellipse() {},
+    ellipse(x, y, rx, ry) {
+      frame.ellipses.push({ x, y, rx, ry, color: this.fillStyle })
+    },
     scale() {},
     lineTo() {},
     fillRect() {
@@ -45,6 +47,7 @@ function sketch(hash = '', behavior, zooPet) {
     location: { hash },
     performance: { now: () => now },
     drawingContext: context,
+    noise: () => 0.5,
     addEventListener(type, fn) {
       assert.equal(type, 'hashchange')
       hashchange = fn
@@ -72,12 +75,36 @@ function sketch(hash = '', behavior, zooPet) {
     },
     draw(ms) {
       now = ms
-      frame = { positions: [], angles: [], colors: new Set(), labels: [], strokes: 0 }
+      frame = { positions: [], angles: [], colors: new Set(), labels: [], ellipses: [], strokes: 0 }
       p.draw()
       return frame
     },
   }
 }
+
+test('the portable Avo follows the pointer, then returns to its idle gaze without changing its identity', () => {
+  const viewer = sketch()
+  const rest = viewer.draw(350)
+  function pupils(x) {
+    viewer.p.mouseX = x
+    viewer.p.mouseY = 300
+    const frame = viewer.draw(350)
+    assert.deepEqual(frame.colors, rest.colors)
+    assert.deepEqual(frame.labels, ['Capybara'])
+    const eyes = frame.ellipses.filter((e) => e.color === '#fff')
+    const dots = frame.ellipses.filter((e) => e.color === '#1f1716')
+    assert.equal(eyes.length, 2)
+    assert.equal(dots.length, 2)
+    dots.forEach((dot, i) => assert.ok(Math.hypot(dot.x, dot.y) + dot.rx <= eyes[i].rx))
+    return dots
+  }
+  const left = pupils(5)
+  const right = pupils(895)
+  assert.ok(left[0].x * right[0].x < 0)
+  assert.ok(left[1].x * right[1].x < 0)
+  viewer.p.mouseX = -1
+  assert.deepEqual(viewer.draw(350), rest)
+})
 
 test('The offline viewer loads local dependencies in order and exports only display data', () => {
   const html = capiPage()
@@ -130,7 +157,7 @@ test('Initial #greet uses only motion fields and returns to the same idle render
   const before = idle.draw(500)
   const active = viewer.draw(500)
   assert.equal(active.paper, '#f6f5ef')
-  assert.deepEqual(active.labels, ['Capi'])
+  assert.deepEqual(active.labels, ['Capybara'])
   assert.ok(active.colors.has(animal.color))
   assert.ok(!active.colors.has('#000001'))
   assert.equal(active.angles[0], 0.25)
@@ -158,14 +185,14 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   assert.equal(viewer.p.width, 375)
 })
 
-test('a local personal animal renders next to Capi and never replaces the author', () => {
+test('a local personal animal renders next to Capybara and never replaces the author', () => {
   const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
   for (const hash of ['', '#greet']) {
     const frame = sketch(hash, undefined, mine).draw(1300)
-    assert.deepEqual(frame.labels, ['Capi', 'Milo'])
+    assert.deepEqual(frame.labels, ['Capybara', 'Milo'])
     assert.ok(frame.colors.has('#484bf4'))
-    assert.ok(frame.colors.has('#ff5429'))
+    assert.ok(frame.colors.has(animal.color))
   }
-  for (const name of ['Capi', 'Han Su'])
-    assert.deepEqual(sketch('', undefined, { ...mine, name }).draw(200).labels, ['Capi'])
+  for (const name of ['Capybara', 'Capi', 'Han Su'])
+    assert.deepEqual(sketch('', undefined, { ...mine, name }).draw(200).labels, ['Capybara'])
 })

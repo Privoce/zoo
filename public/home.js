@@ -1,4 +1,4 @@
-import { portrait } from './animals.js'
+import { portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
 import { press, paper } from './press.js'
 
@@ -7,7 +7,7 @@ const zh = navigator.language.startsWith('zh')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const localize = (en, cn) => (zh ? cn : en)
 const handle = new URLSearchParams(location.hash.slice(1)).get('creator') || 'suhan1996'
-let visitor = { name: 'Capi', species: 'capybara', color: '#ff5429' },
+let visitor = { name: 'Capybara', species: 'capybara', color: species.capybara[1] },
   author = 'suhan1996',
   endpoint = library
 fetch('/creators.json', { credentials: 'omit' })
@@ -28,6 +28,7 @@ new window.p5((p) => {
     guest,
     pet,
     pointer,
+    petting = 0,
     feedback = 0,
     joy = -5,
     focus = false
@@ -59,7 +60,13 @@ new window.p5((p) => {
         void copy()
       }
     })
-    canvas.addEventListener('pointermove', (e) => (pointer = [e.clientX, e.clientY]))
+    canvas.addEventListener('pointermove', (e) => {
+      if (pointer && !still && over(guest, e.clientX, e.clientY)) {
+        const travel = Math.hypot(e.clientX - pointer[0], e.clientY - pointer[1])
+        petting = Math.min(1, petting + Math.min(travel, 40) * 0.005)
+      }
+      pointer = [e.clientX, e.clientY]
+    })
     canvas.addEventListener('pointerleave', () => (pointer = null))
     canvas.addEventListener('click', (e) => {
       if (inside(copyRect, e.clientX, e.clientY)) void copy()
@@ -97,30 +104,21 @@ new window.p5((p) => {
     pet = {
       x: w * 0.5 - gap + d * 0.054 * Math.sin(0.64 * t),
       y: center - (mobile ? d * 0.92 : d * 0.18) + d * 0.03 * Math.cos(0.63 * t),
-      d: d * 1.08,
+      d,
     }
     guest = {
       x: w * 0.5 + gap + d * 0.05 * Math.cos(0.53 * t),
       y: center + (mobile ? d * 0.83 : d * 0.14) + d * 0.042 * Math.sin(0.72 * t),
-      d: d * 0.89,
+      d: d * (visitor.species === 'capybara' ? 1.055 : 0.89),
     }
+    petting = Math.max(0, petting - p.deltaTime / 1250)
     for (const [a, who] of [
       [pet, starterAnimal],
       [guest, visitor],
     ]) {
       const gx = pointer ? (mx - a.x) / 220 : a === pet ? 0.45 : -0.45
       const gy = pointer ? (my - a.y) / 220 : Math.sin(t * 0.9) * 0.2
-      portrait(
-        c,
-        who,
-        a.x,
-        a.y,
-        a.d,
-        t,
-        gx,
-        gy,
-        a === guest ? Number(over(guest, mx, my)) : Math.max(0, 1 - (now / 1000 - joy)),
-      )
+      portrait(p, who, a.x, a.y, a.d, t, gx, gy, a === guest ? petting : Math.max(0, 1 - (now / 1000 - joy)))
       ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, { mono: true, align: 'center' })
     }
     const hot = inside(copyRect, mx, my)

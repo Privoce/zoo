@@ -7,7 +7,7 @@ const base = 'https://zoo.example.org'
 const { author, animal } = loadCreators().find((row) => row.author.handle === 'suhan1996')
 const card = { author, ...animal, id: 'creator_suhan1996' }
 
-test('Capi RSS contains only actual dated shares and a stable animal identity', () => {
+test('Capybara RSS contains only actual dated shares and a stable animal identity', () => {
   const empty = creatorFeed(card, base)
   assert.deepEqual(empty.posts, [])
   assert.equal(empty.author.mcp, base + '/mcp/capi')
@@ -29,7 +29,7 @@ test('Capi RSS contains only actual dated shares and a stable animal identity', 
   )
   const xml = rss(feed)
   for (const expected of [
-    'name="Capi"',
+    'name="Capybara"',
     'zoo:creator_suhan1996:1',
     'a &lt; b &amp; c',
     'x=1&amp;b=2',
@@ -52,7 +52,7 @@ test('Zoo Prompt accompanies the local starter and spells out who can publish', 
     'Pull Request',
     'github.com/Privoce/zoo',
     'mine.js',
-    'Capi',
+    'Capybara',
   ])
     assert.ok(pack.instructions.includes(s))
 })

@@ -99,7 +99,7 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
   assert.equal(wrongHost, 403)
 })
 
-test('only subscribed directory feeds use the fixed host, bundled Capi works offline and requests are cached', async (t) => {
+test('only subscribed directory feeds use the fixed host, bundled Capybara works offline and requests are cached', async (t) => {
   const { read, request } = await start(t)
   for (const path of [
     '/feed/creator_other.xml',
@@ -155,6 +155,7 @@ test('viewer can replace only mine.js with validated data from a same-origin PUT
   assert.equal((await put(pet, {}, '/greeting.js')).status, 405)
   assert.equal((await put({ name: 'a'.repeat(1024) })).status, 413)
   for (const patch of [
+    { name: 'Capybara' },
     { name: 'Capi' },
     { name: 'Han Su' },
     { name: '      ' },

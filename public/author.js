@@ -8,5 +8,5 @@ export function isCreatorName(name) {
     .normalize('NFKC')
     .replace(/[ _·-]/gu, '')
     .toLowerCase()
-  return ['capi', 'hansu', 'suhan1996', 'creatorsuhan1996'].includes(normalized)
+  return ['capybara', 'capi', 'hansu', 'suhan1996', 'creatorsuhan1996'].includes(normalized)
 }

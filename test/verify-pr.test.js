@@ -69,12 +69,14 @@ test('reject malformed or foreign identity and reserved names, including Unicode
     { name: 'Han Su' },
     { name: 'Ｈａｎ－Ｓｕ' },
     { name: '@suhan1996' },
+    { name: 'Capybara' },
     { name: 'Capi' },
   ]) {
     const forged = tree({ [own]: { ...record, author: { ...record.author, ...author } } })
     assert.throws(() => verify(empty, forged))
   }
-  assert.throws(() => verify(empty, tree({ [own]: { ...record, animal: { ...record.animal, name: 'Capi' } } })))
+  for (const name of ['Capybara', 'Capi'])
+    assert.throws(() => verify(empty, tree({ [own]: { ...record, animal: { ...record.animal, name } } })))
 })
 
 test('untrusted files are parsed as data only, with safe errors', (t) => {

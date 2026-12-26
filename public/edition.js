@@ -13,7 +13,7 @@ function draw(){
   const t=millis()/1000
   background('#f6f5ee')
   const a=residents[0], cx=width/2, cy=height*.47, d=260
-  portrait(drawingContext,a,cx,cy,d,t,(mouseX-cx)/150,(mouseY-cy)/150,max(0,1-(t-impulse)/1.12))
+  portrait(window,a,cx,cy,d,t,(mouseX-cx)/150,(mouseY-cy)/150,max(0,1-(t-impulse)/1.12))
   noStroke();fill('#1c1b18');textSize(16);textFont('monospace');textAlign(CENTER)
   text(a.name,cx,cy+d*.58+20)
 }

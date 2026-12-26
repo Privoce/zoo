@@ -27,7 +27,7 @@ export function capiPack(base, creators = loadCreators()) {
     event: 'new_conversation',
     minimumGapSeconds: 3600,
     action:
-      '由订阅者的 AI 在本地修改 greeting.js 中的 p5 动作，打开 index.html#greet 问好一次。只改变动作，保持 Capi 的名字和外观。不要上传对话、时间或文件。',
+      '由订阅者的 AI 在本地修改 greeting.js 中的 p5 动作，打开 index.html#greet 问好一次。只改变动作，保持 Capybara 的名字和外观。不要上传对话、时间或文件。',
     gesture: 'window.capiGreeting(p, seconds) → {lift, tilt, joy, gazeX, gazeY}. 0 ≤ seconds < 3.',
   }
   const instructions = zooPrompt

@@ -28,7 +28,7 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   const manifest = await (await fetch(url)).json()
   assert.equal(manifest.mcp, url)
   assert.equal(manifest.author.name, 'Han Su')
-  assert.equal(manifest.animal.name, 'Capi')
+  assert.equal(manifest.animal.name, 'Capybara')
   assert.equal(manifest.prompt.minimumGapSeconds, 3600)
   assert.equal(manifest.prompt.event, 'new_conversation')
   assert.match(manifest.prompt.prompt, /一小时没有新对话/)

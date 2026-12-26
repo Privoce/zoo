@@ -238,7 +238,7 @@ export function client({ change }) {
         directory = [
           {
             author: { handle: 'suhan1996', name: 'Han Su' },
-            animal: { name: 'Capi', species: 'capybara', color: '#ff5429' },
+            animal: { name: 'Capybara', species: 'capybara', color: species.capybara[1] },
           },
         ]
     }

@@ -1,8 +1,8 @@
-// Each edition uses this single, dependency-free drawing function on a p5 canvas.
+// Each edition ships the same drawing function and only requires p5.js.
 // A continuous membrane, optical afterimages and a face at rest. The name seeds
 // motion, rather than storing or transmitting the animation frame by frame.
 export const species = {
-  capybara: ['水豚', '#ff5429', 'Capybara'],
+  capybara: ['水豚', '#e48259', 'Capybara'],
   cat: ['猫', '#484bf4', 'Cat'],
   dog: ['狗', '#eeaa2d', 'Dog'],
   orangutan: ['红毛猩猩', '#d5552c', 'Orangutan'],
@@ -15,7 +15,8 @@ export const species = {
   panda: ['熊猫', '#c0c2b9', 'Panda'],
   axolotl: ['六角恐龙', '#ef7bb3', 'Axolotl'],
 }
-export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
+export function portrait(p, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step = 0, amount = 1) {
+  const c = p.drawingContext
   const s = pet.species,
     ink = pet.color
   const { sin, cos, PI, tanh, abs } = Math,
@@ -55,9 +56,80 @@ export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step
       c.restore()
     }
   }
+  if (s === 'capybara') {
+    // Privoce/avo · blob. Retain the name/variant seed, breathing, layered
+    // p5 noise and gaze of an Avo. Sculpt the curve as a single closed form.
+    const variant = 61
+    const key = pet.name + '#' + variant
+    let seed = 2166136261
+    for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619)
+    seed >>>= 0
+    const offset = (seed % 1000) / 10
+    const squish = 0.85 + ((seed >>> 6) % 30) / 100
+    const gap = 50 * (0.3 + ((seed >>> 9) % 14) / 100)
+    const eye = 50 * (0.1 + ((seed >>> 12) % 8) / 100)
+    const breath = sin(t * 1.4 + offset)
+    const scale = (D / 100) * (1 + 0.02 * breath + 0.064 * joy)
+    const wobble = step * 0.045 * sin(t * 8.6) + joy * 0.038 * sin(t * 12)
+    const idle = gazeX === 0 && gazeY === 0
+    const reach = 4.5 / Math.max(1, Math.hypot(gl, gt))
+    const lx = idle ? cos(t * 0.6 + offset) * 2 : reach * gl
+    const ly = idle ? sin(t * 0.45 + offset) * 1.5 : reach * gt
+    c.save()
+    c.translate(x + D * 0.032 * gl, y + D * (0.023 * gt - 0.035 * lift - 0.035 * joy))
+    c.scale(scale * (1 + wobble), scale * (1 - wobble))
+    c.rotate(0.042 * gl + 0.022 * sin(t * 0.93 + offset) + wobble * 0.65)
+    for (let layer = amount > 0 ? 2 : 0; layer >= 0; layer--) {
+      const phase = t * 0.35 + 3 * layer
+      const drift = (n) => (p.noise(offset + n, phase) - 0.5) * (6 + joy * 5)
+      const u = drift(0),
+        v = drift(1),
+        w = drift(2)
+      const crown = -37.5 + u
+      const base = 41.5 + w
+      const peakL = crown - 3.6 + v - 2 * joy
+      const peakR = crown - 3.6 - v - 2 * joy
+      c.save()
+      c.scale((1 + layer * 0.1) * squish, 1 + layer * 0.1)
+      c.globalAlpha *= layer === 0 ? 1 : 0.16 - layer * 0.04
+      c.fillStyle = ink
+      c.fill(
+        new Path2D(
+          `M0 ${crown}
+         Q8 ${crown} 14 ${crown + 1.5}
+         C18 ${crown + 2.5} 18 ${peakR} 22 ${peakR}
+         C29 ${peakR} ${44 + u} -14 ${48 + v} 4
+         C${54 + v} 32 ${33 + w} ${base} 0 ${base}
+         C${-31 + u} ${base} ${-56 + w} 32 ${-48 + v} 3
+         C${-43 + w} -16 -29 ${peakL} -22 ${peakL}
+         C-18 ${peakL} -18 ${crown + 2.5} -14 ${crown + 1.5}
+         Q-8 ${crown} 0 ${crown} Z`,
+        ),
+      )
+      c.restore()
+    }
+    // The eyes travel with the face, the pupils move a little farther.
+    const blink = Math.min(1, abs(((t + offset) % 4.7) - 2.35) / 0.105)
+    const espresso = dark ? '#fffbef' : '#321a16'
+    both((k) => {
+      c.translate(gap + k * lx, -4 + ly)
+      if (joy > 0.43) stroke('M-4 1 Q0 -5.5 4 1', 1.9, espresso)
+      else {
+        disk(0, 0, eye, eye * Math.max(0.09, blink), '#fff')
+        if (blink > 0.25) disk(k * lx * 0.56, ly * 0.42 * blink, eye * 0.48, eye * 0.48 * blink, '#1f1716')
+      }
+    })
+    c.translate(lx * 0.54, ly * 0.34)
+    c.fillStyle = espresso
+    c.fill(new Path2D('M0 0 C6.3 0 3.2 4.3 0 5 C-3.2 4.3 -6.3 0 0 0Z'))
+    const lip = 12.6 - joy * 3.8
+    stroke(`M-8 ${lip} Q-1 13.5 0 4 Q1 13.5 8 ${lip}`, 1.46, espresso)
+    c.restore()
+    return
+  }
   const ex = sin(1.4 * q) * 0.035 + joy * 0.05
   const mobile = sin(2.3 * q) * 0.03
-  const wid = s === 'capybara' ? 1.14 : s === 'rabbit' ? 0.82 : s === 'frog' ? 1.17 : s === 'flamingo' ? 0.92 : 1
+  const wid = s === 'rabbit' ? 0.82 : s === 'frog' ? 1.17 : s === 'flamingo' ? 0.92 : 1
   // Polar harmonics give every body a distinct shifting edge.
   function tissue(size, offset, opacity) {
     c.save()
@@ -69,7 +141,6 @@ export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step
         45 *
         size *
         (1 + 0.051 * cos(3 * u + q * 0.61 + offset) + 0.026 * sin(5 * u - q * 0.77) + 0.029 * sin(2 * u + q))
-      if (s === 'capybara') r *= 1 - 0.048 * cos(4 * u)
       if (s === 'orangutan') r *= 1 + 0.042 * sin(9 * u + time)
       const xx = cos(u) * r * wid,
         yy = sin(u) * r * (1 + ex)
@@ -106,9 +177,6 @@ export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step
   both((k) => {
     c.rotate(0.038 * sin(q * 2.77 + k) + joy * 0.085 * k)
     switch (s) {
-      case 'capybara':
-        disk(30, -36, 7, 9, ink, 0.39)
-        break
       case 'cat':
       case 'fox':
         c.fillStyle = ink
@@ -182,13 +250,6 @@ export function portrait(c, pet, x, y, D, t, gazeX = 0, gazeY = 0, joy = 0, step
     c.fillStyle = '#ff9f20'
     c.fill(new Path2D('M-8 8 Q0 5 8 8 L0 14Z'))
   } else {
-    if (s === 'capybara') {
-      c.save()
-      c.globalAlpha = 0.38
-      disk(0, 11, 16, 11, deep)
-      c.restore()
-      both(() => disk(3.4, 7, 0.91, 1.35, face))
-    }
     if (s === 'dog' || s === 'deer' || s === 'panda') disk(0, 7, 4.3, 2.6, black)
     if (joy > 0.48) stroke('M-6 12 Q0 18 6 12', 1.85, face)
     else if (joy > 0 || (abs(gl) + abs(gt) < 0.14 && gazeX !== 0)) disk(0, 12.7, 3.6, 3.4, face)

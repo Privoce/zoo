@@ -44,7 +44,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
   const key = (id) => 'zoo:local:' + me + ':' + id
   const current = (a) => !!a?.revision && cards.get(a.id)?.revision === a.revision
   function enabled(a) {
-    // Capi's prompt belongs to the subscriber's local p5 copy, never the old text generator.
+    // Capybara's prompt belongs to the subscriber's local p5 copy, never the old text generator.
     return a?.id !== 'creator_suhan1996' && current(a) && storage.getItem(key(a.id)) === a.revision
   }
   function set(a, skill, on) {

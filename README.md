@@ -10,11 +10,11 @@ https://zoo-mcp-library.vercel.app/mcp
 
 无需注册或登录 Zoo。在支持本地文件和命令的 AI 软件里，可以说「在本地运行这个 Zoo」。首次使用时，AI 从 Zoo Library 取回文件，再在本机启动 p5.js 画布。连接 MCP 本身不会静默安装程序。
 
-![Milo 和 Capi](docs/screens/home.png)
+![Milo 和 Capybara](docs/screens/home.png)
 
 **Milo 是你的。** 点它可以选择 12 种动物形象。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
 
-**Capi 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的水豚。** 它是唯一默认订阅的动物。你可以看它的 [RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml)。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capi 在你的画布上向你问好。
+**Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 它是唯一默认订阅的动物。你可以看它的 [RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml)。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
 ## 分享
 

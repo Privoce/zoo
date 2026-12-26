@@ -198,7 +198,7 @@ new window.p5((p) => {
         align: 'right',
         size: slim ? 14 : 16,
       })
-      const captionY = cy + size * 0.79 + 10
+      const captionY = cy + size * (animal.species === 'capybara' ? 0.64 : 0.79) + 10
       const sound = L('Hear ', '听听') + animal.name + L('', '的叫声')
       const hot = hit(
         'voice',
@@ -211,7 +211,7 @@ new window.p5((p) => {
       )
       const joy = Math.max(0, 1 - (performance.now() - lastCall) / 750)
       portrait(
-        p.drawingContext,
+        p,
         animal,
         cx,
         cy,
@@ -221,7 +221,10 @@ new window.p5((p) => {
         pointer && !still ? (pointer.y - cy) / size : 0,
         still ? 0 : joy,
       )
-      const caption = animal.name + '   /   ' + species[animal.species][zh ? 0 : 2]
+      const caption =
+        author.handle === 'suhan1996'
+          ? animal.name
+          : animal.name + '   /   ' + species[animal.species][zh ? 0 : 2]
       const capWidth = Math.min(ui.width(caption, 12, 500, true), width - 42)
       glyph('sound', cx - capWidth / 2 - 15, captionY, 16, hot || joy ? spot : ink)
       label(caption, cx - capWidth / 2 + 4, captionY, 12, {

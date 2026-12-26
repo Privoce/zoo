@@ -1,9 +1,27 @@
-# Capi · p5.js
+# Capybara · p5.js
 
-默认画布有用户自己的 Milo 和唯一默认订阅的 Capi。形象参考 [Privoce/avo](https://github.com/Privoce/avo)，图形和交互由 [animals.js](../public/animals.js) 和 [field.js](../public/field.js) 绘制。作者在 [名片](../animals/suhan1996.json) 中维护名字、物种和颜色。声音通过浏览器合成，默认静音。
+![Capybara 的视线和本地问候动作](screens/capybara.gif)
 
-- 把 [sketch.js](../examples/sketch.js) 放进 [p5.js 编辑器](https://editor.p5js.org/) 即可运行。运行 `npm run examples` 可从名片重新生成它。
-- 作者可以从自己的动物导出独立的草图。其他人可在动物库导入一份本地草图的造型。导入只解析第一行的数据，不执行文件里的 JavaScript。导入的动物没有作者权限。
-- 草图采用 `// ZOO/1` 和一条造型记录。记录包含名字、物种、颜色以及为旧版兼容保留的固定字段，不包含身份密钥或对话内容。
+Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认订阅。Milo 属于打开画布的人。两者在同一张 p5 画布上运行。
 
-另有用于早期交互研究的 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。Zoo 本身只依赖独立编写的画布代码。
+## 一个 Avo 的形状
+
+[Privoce Avo 的 blob 模式](https://github.com/Privoce/avo/blob/c4afaaa1a5b3d837bdf5196de5fec36a172dd89d/js/avo.js) 用名字和变体决定比例、眼距和眼睛大小。Zoo 采用同样的种子算法，为 Capybara 选用变体 61。轮廓是一条闭合曲线，上沿只有两个小起伏。三层轮廓各自采样 p5 的噪声，随呼吸产生细小的相位差。眼睛先看向光标，轻抚时弯起，松开后恢复。没有摄像头或麦克风输入。
+
+[绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。RSS 传递名字、物种和颜色等数据，动画由本地代码逐帧绘制。旧版客户端如需更新绘图代码，可以重新获取[本地包](https://zoo-mcp-library.vercel.app/capi/capi.zip)，保留自己的 `mine.js`、`greeting.js`、`last-session.json` 和订阅记录。
+
+## 作品参考
+
+浏览了上海纽约大学 [Creative Coding Lab](https://cclab.work/) 的 [2025 春](https://cclab.work/atlas-25s/)、[2025 秋](https://cclab.work/atlas-25f/) 和 [2026 春](https://cclab.work/atlas-26s/) 三期 Biodiversity Atlas。126 条记录里有 114 个画布可见，其中部分只显示起始画面。其余 12 个未能加载。这次查看的范围只包括公开作品。
+
+- [Jellime](https://xc2830-collab.github.io/creativecoding/project-a/) 用白眼黑瞳与脉动的轮廓吸引视线。[Irradia 的创作笔记](https://sites.google.com/nyu.edu/hermione-imasite/creative-coding-lab/project-a-generative-creatures) 讨论了如何让眼睛成为画面中心。
+- [Tim Tam](https://gou202.github.io/CCLab/project-a/) 的轮廓随滑动轻摆。[Pupu](https://markzhu11.github.io/CCL/The-black-hole/) 只用很小的一组五官表达情绪。
+- 纽约 ITP 的 [Transform](https://itp.nyu.edu/shows/winter2015/transform/) 和 [CyberScamp](https://itp.nyu.edu/shows/winter2018/cyberscamp/) 提供了两种交互参考。前者对靠近作出回应，后者用触摸实体玩偶的方式改变画面。Zoo 把停留和抚摸分成注视与眯眼两种动作。
+
+## 在 p5.js 里运行
+
+把 [sketch.js](../examples/sketch.js) 放进 [p5.js 编辑器](https://editor.p5js.org/) 即可运行。仓库开发者可以运行 `npm run examples` 从名片重新生成它。
+
+导出的草图以 `// ZOO/1` 开头。导入时只解析首行的名字、物种、颜色和兼容旧版的固定字段，跳过其余 JavaScript。导入形象不会获得作者权限。
+
+早期交互研究还参考了 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。
