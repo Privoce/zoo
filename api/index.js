@@ -1,4 +1,4 @@
-import { get, put } from '@vercel/blob'
+import { get, head, put } from '@vercel/blob'
 import { createSnapshotHandler } from '../src/snapshot.js'
 
 // The SDK retries transport failures internally. A lost PUT response followed
@@ -6,4 +6,4 @@ import { createSnapshotHandler } from '../src/snapshot.js'
 // Leave retries to the snapshot handler's explicit precondition checks.
 process.env.VERCEL_BLOB_RETRIES ??= '0'
 
-export default createSnapshotHandler({ get, put })
+export default createSnapshotHandler({ get, head, put })

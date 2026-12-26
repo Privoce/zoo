@@ -11,6 +11,7 @@ const host = 'zoo-abc123.vercel.app'
 function storage() {
   return {
     reads: [],
+    heads: [],
     writes: [],
     async get(path, options) {
       this.reads.push({ path, ...options })
@@ -18,8 +19,12 @@ function storage() {
       return {
         statusCode: 200,
         stream: new Blob([this.bytes]).stream(),
-        blob: { etag: this.etag, size: this.bytes.length },
+        blob: { etag: this.weak ? 'W/' + this.etag : this.etag, size: this.bytes.length },
       }
+    },
+    async head(path, options) {
+      this.heads.push({ path, ...options })
+      return { etag: this.etag, size: this.bytes.length }
     },
     async put(path, bytes, options) {
       this.writes.push({ path, ...options })
@@ -108,6 +113,7 @@ test('private, uncached snapshots persist across instances, including JSON webho
   assert.equal(read.json.pet.name, 'Mochi')
   assert.equal(read.json.pet.xp, 1)
   assert.equal(db.writes.length, 5)
+  assert.equal(db.heads.length, 0)
   assert.equal(db.writes[0].allowOverwrite, false)
   for (const [index, write] of db.writes.entries()) {
     assert.equal(write.access, 'private')
@@ -120,6 +126,64 @@ test('private, uncached snapshots persist across instances, including JSON webho
     assert.equal(read.useCache, false)
     assert.equal(read.path, 'zoo/state.sqlite')
   }
+})
+
+test('weak private GET validators use the matching quoted Blob API ETag only for writes', async () => {
+  const db = storage()
+  db.weak = true
+  const call = client(db)
+  const first = await call('/api/session', {})
+  assert.equal(first.status, 201)
+  assert.equal((await call('/api/me', undefined, first.json.token)).status, 200)
+  assert.equal((await call('/catalog.json')).status, 200)
+  assert.equal((await call('/api/push', { type: 'invalid' }, first.json.token)).status, 400)
+  assert.equal(db.heads.length, 0)
+  const registration = await call('/register', {
+    redirect_uris: ['http://127.0.0.1:5000/callback'],
+    token_endpoint_auth_method: 'none',
+  })
+  assert.equal(registration.status, 201)
+  assert.equal((await call('/api/session', {})).status, 201)
+  assert.deepEqual(
+    db.writes.map((write) => write.ifMatch),
+    [undefined, '"rev-1"', '"rev-2"'],
+  )
+  assert.deepEqual(db.heads, Array(2).fill({ path: 'zoo/state.sqlite', token: env.BLOB_READ_WRITE_TOKEN }))
+})
+
+test('a write between weak GET and head forces a replay, never replacing a newer snapshot with stale data', async () => {
+  const db = storage()
+  db.weak = true
+  const call = client(db)
+  const first = await call('/api/session', {})
+  const head = db.head
+  let concurrent
+  db.head = async (...args) => {
+    db.head = head
+    concurrent = await client(db)('/api/push', { type: 'feed' }, first.json.token)
+    return head.call(db, ...args)
+  }
+  const second = await call('/api/session', {})
+  assert.equal(concurrent.status, 200)
+  assert.equal(second.status, 201)
+  assert.equal((await call('/api/me', undefined, first.json.token)).json.pet.xp, 1)
+  assert.equal((await call('/api/me', undefined, second.json.token)).json.pet.id, second.json.id)
+  assert.deepEqual(
+    db.writes.map((write) => write.ifMatch),
+    [undefined, '"rev-1"', '"rev-2"'],
+  )
+})
+
+test('no blind overwrite when the metadata API cannot confirm a weak validator', async () => {
+  const db = storage()
+  db.weak = true
+  const call = client(db)
+  await call('/api/session', {})
+  db.head = async () => ({ etag: '"other"', size: db.bytes.length })
+  assert.equal((await call('/api/session', {})).status, 409)
+  db.head = async () => ({ etag: 'W/' + db.etag, size: db.bytes.length })
+  assert.equal((await call('/api/session', {})).status, 503)
+  assert.equal(db.writes.length, 1)
 })
 
 test('concurrent first registrations and subsequent writes replay on the latest revision', async () => {

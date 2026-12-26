@@ -111,6 +111,19 @@ async function load(store, options) {
   return { bytes, etag: blob.etag }
 }
 
+async function writeTag(store, token, snapshot) {
+  const { etag, bytes } = snapshot
+  if (!etag?.startsWith('W/')) return etag
+  // Private GET can return a weak HTTP validator (W/"..."), even with
+  // useCache:false. Blob PUT expects the strong, quoted tag from its API.
+  // Only use head() if it still describes the bytes we actually processed.
+  // A concurrent change here must restart the request on the new snapshot.
+  const metadata = await store.head(key, { token })
+  if (!metadata.etag || metadata.etag.startsWith('W/')) throw new Error()
+  if (metadata.etag !== etag.slice(2) || metadata.size !== bytes.length) throw new BlobPreconditionFailedError()
+  return metadata.etag
+}
+
 function canWrite(method, route, response, body, existing) {
   if (method === 'GET') return route === '/authorize' && response.status === 302
   // A reused refresh token revokes the grant even though OAuth returns invalid_grant.
@@ -199,11 +212,12 @@ export function createSnapshotHandler(store, env = process.env) {
         if (!updated) return send(res, response)
         if (attempt === 0 && ++mutations > 300) return busy()
         try {
+          const ifMatch = await writeTag(store, options.token, snapshot)
           await store.put(key, updated, {
             ...options,
             contentType: 'application/octet-stream',
             addRandomSuffix: false,
-            ...(snapshot.etag ? { allowOverwrite: true, ifMatch: snapshot.etag } : { allowOverwrite: false }),
+            ...(ifMatch ? { allowOverwrite: true, ifMatch } : { allowOverwrite: false }),
           })
         } catch (error) {
           // Only replay known non-writes. A network error might have committed.
