@@ -332,12 +332,15 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   assert.equal(viewer.p.width, 375)
 })
 
-test('offline Milo goes from smiling to half-lidded to wide-eyed as the cursor approaches', () => {
+test('offline Milo rests with open eyes and narrows them only at middle distance', () => {
   const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const viewer = sketch('', undefined, old, {})
   const rest = viewer.draw(500)
   assert.deepEqual(rest, sketch('', undefined, starterAnimal, {}).draw(500))
-  assert.ok(!rest.colors.has('#ffc064'))
+  for (const frame of [viewer.draw(0), rest]) {
+    assert.equal(frame.clips, 0)
+    assert.equal(frame.ellipses.filter((e) => e.color === '#ffc064').length, 2)
+  }
   viewer.p.mouseY = 280
   viewer.p.mouseX = 615
   const focused = viewer.draw(500)
@@ -351,6 +354,10 @@ test('offline Milo goes from smiling to half-lidded to wide-eyed as the cursor a
   const pupils = (frame) => frame.ellipses.filter((e) => e.color === '#172339' && e.rx < e.ry && e.rx < 5)
   assert.equal(pupils(focused).length, 2)
   assert.equal(pupils(near).length, 2)
+  assert.deepEqual(
+    pupils(rest).map((e) => e.rx),
+    pupils(near).map((e) => e.rx),
+  )
   assert.ok(pupils(focused)[0].rx < pupils(near)[0].rx)
   viewer.p.mouseX = 5
   assert.deepEqual(viewer.draw(500), rest)

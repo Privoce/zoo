@@ -139,8 +139,8 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     c.save()
     c.translate(14 * turn, 5 + gt * 5)
     const blink = Math.min(1, abs(((t + a) % 4.6) - 2.3) / 0.12)
-    const open = Math.max(0, Math.min(1, (attention - 0.15) * 6)) * Math.max(0, 1 - joy * 2) * blink
-    const focus = Math.max(0, Math.min(1, (0.92 - attention) / 0.26))
+    const open = Math.max(0, 1 - joy * 2) * blink
+    const focus = Math.max(0, Math.min(1, (attention - 0.15) * 6, (0.92 - attention) / 0.26))
     both((k) => {
       c.translate(18 - 2 * k * turn, 0)
       c.scale(1 - 0.17 * k * turn, 1)
