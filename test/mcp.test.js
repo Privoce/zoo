@@ -132,17 +132,54 @@ test('one shared URL opens Zoo in a browser while readers and MCP clients keep t
     ['/mcp/creator_zoo-yuzu', '/viewer.html#creator=zoo-yuzu'],
   ]) {
     // Node fetch overwrites Sec-Fetch-Mode with cors.
-    const [nav] = await once(get(base + path, { headers: { accept, 'sec-fetch-mode': 'navigate' } }), 'response')
-    nav.resume()
-    assert.equal(nav.statusCode, 302)
-    assert.equal(nav.headers.location, viewer)
-    assert.match(nav.headers.vary, /Sec-Fetch-Mode/i)
+    for (const headers of [
+      { accept, 'sec-fetch-mode': 'navigate' },
+      { accept, 'sec-fetch-mode': 'navigate', origin: 'https://chatgpt.com' },
+      { accept: '*/*', 'sec-fetch-mode': 'navigate', origin: 'null' },
+      { accept: '*/*', 'sec-fetch-dest': 'document' },
+      { accept, origin: 'null' },
+      { accept: 'text/html', origin: 'https://chatgpt.com' },
+      { accept },
+    ]) {
+      const [nav] = await once(get(base + path + '?source=chat', { headers }), 'response')
+      nav.resume()
+      assert.equal(nav.statusCode, 302)
+      assert.equal(nav.headers.location, viewer)
+      assert.match(nav.headers.vary, /Sec-Fetch-Mode/i)
+      assert.match(nav.headers.vary, /Sec-Fetch-Dest/i)
+      assert.equal(nav.headers['cache-control'], 'no-store')
+    }
     for (const headers of [{ accept }, { accept: 'application/json' }, { accept: '*/*' }]) {
       const response = await request(path, { headers })
       assert.equal(response.status, 200)
       assert.ok((await response.json()).animal)
     }
   }
+})
+
+test('public link redirects cannot bypass MCP origin checks or redirect to a supplied URL', async (t) => {
+  const { base, request } = await serve(t, true)
+  const origin = 'https://chatgpt.com'
+  const navigation = { origin, accept: 'text/html', 'sec-fetch-mode': 'navigate' }
+  for (const [path, headers, status] of [
+    ['/mcp/unknown', navigation, 404],
+    ['/mcp', { ...navigation, host: 'untrusted.example' }, 403],
+    ['/mcp', { ...navigation, accept: 'application/json' }, 403],
+    ['/mcp/capi', { ...navigation, accept: 'text/event-stream' }, 403],
+    ['/mcp/creator_zoo-yuzu', { ...navigation, 'sec-fetch-mode': 'cors' }, 403],
+  ]) {
+    const [response] = await once(get(base + path, { headers }), 'response')
+    response.resume()
+    assert.equal(response.statusCode, status)
+    assert.equal(response.headers.location, undefined)
+  }
+  const post = await request('/mcp', {
+    method: 'POST',
+    headers: { ...navigation, 'content-type': 'application/json' },
+    body: '{}',
+    redirect: 'manual',
+  })
+  assert.equal(post.status, 403)
 })
 
 test('show_zoo opens the requested canvas in chat and links to the same view in a browser', async (t) => {

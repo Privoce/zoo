@@ -103,6 +103,26 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     app.use(express.static(file('../public')))
   }
 
+  // In-app browsers can send the referring app's Origin (or "null") when
+  // opening a shared link. A document visit may only redirect to Zoo. Keep
+  // the host check above and the origin check below for every MCP operation.
+  const endpoints = ['/mcp', '/mcp/capi']
+  app.get([...endpoints, '/mcp/:id'], (req, res, next) => {
+    res.set('Cache-Control', 'no-store').vary('Accept').vary('Sec-Fetch-Mode').vary('Sec-Fetch-Dest')
+    const mode = req.get('Sec-Fetch-Mode')
+    if ((mode && mode !== 'navigate') || req.get('Accept')?.includes('text/event-stream')) return next()
+
+    // Older webviews omit Fetch Metadata but explicitly prefer HTML.
+    // Ambiguous */* reads still get JSON unless this is a document load.
+    const document = mode === 'navigate' || req.get('Sec-Fetch-Dest') === 'document'
+    const html = ['html', 'application/xhtml+xml']
+    const type = req.accepts(document ? [...html, 'json'] : ['json', ...html])
+    if (!html.includes(type)) return next()
+    if (!req.params.id) return res.redirect('/viewer.html')
+    const feed = res.locals.library.feeds.get(req.params.id)
+    if (!feed) return res.sendStatus(404)
+    return res.redirect('/viewer.html#creator=' + encodeURIComponent(feed.author.author.handle))
+  })
   app.use(
     '/mcp',
     (req, res, next) => {
@@ -114,16 +134,6 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     },
     express.json({ limit: '24kb', inflate: false }),
   )
-  // A shared MCP URL can also be opened by a person in ChatGPT's browser.
-  // Only a document navigation goes to the canvas. API reads, including
-  // fetch() with */*, keep the manifest and MCP transports stay untouched.
-  function browserVisit(req, res) {
-    res.vary('Sec-Fetch-Mode').vary('Accept')
-    return (
-      req.method === 'GET' && req.get('sec-fetch-mode') === 'navigate' && req.accepts(['json', 'html']) === 'html'
-    )
-  }
-  const endpoints = ['/mcp', '/mcp/capi']
   function subscription(req, res) {
     res.vary('Accept-Language')
     const { pack, chinesePack } = res.locals.library
@@ -131,7 +141,6 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
   }
   app.get(endpoints, (req, res) => {
     if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
-    if (browserVisit(req, res)) return res.redirect('/viewer.html')
     res.json(subscription(req, res).manifest)
   })
   app.all(endpoints, (req, res) => {
@@ -142,7 +151,6 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     const { feeds, base } = res.locals.library
     const feed = feeds.get(req.params.id)
     if (!feed) return res.sendStatus(404)
-    if (browserVisit(req, res)) return res.redirect('/viewer.html#creator=' + feed.author.author.handle)
     return handlePublishedMcp(req, res, feed, base)
   })
   app.use((_, res) => res.sendStatus(404))
