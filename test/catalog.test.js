@@ -69,6 +69,10 @@ test('the reviewed gallery, direct cards and merged guest cards ship in one dire
     assert.ok(files.get('feed/' + id + '.xml').includes('<zoo:animal id="' + id + '"'))
     assert.ok(snapshot.feeds.has(id))
   }
+  assert.equal(
+    files.get('feed/creator_suhan1996.js'),
+    readFileSync(new URL('../examples/sketch.js', import.meta.url), 'utf8'),
+  )
   for (const id of galleryIds) {
     const handle = galleryHandle(id)
     const { animal, author } = directory.find((c) => c.author.handle === handle)

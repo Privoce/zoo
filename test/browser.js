@@ -712,20 +712,24 @@ async function copyStarter(page, name, zh = false) {
   await photo(page, name)
   // The p5 pair can look back and react without entering a personal Zoo.
   const art = await page.locator('#animals').boundingBox()
-  const offset = Math.min(art.width / 4, art.height / 2)
+  const offset = Math.min(180, art.width / 4, art.height / 2)
+  const captions = []
   for (const [side, animal] of [
     [-1, starterAnimal],
     [1, founder.animal],
   ]) {
     const x = art.x + art.width / 2 + side * offset
-    const y = art.y + art.height * (0.45 + side * 0.1)
+    const y = art.y + art.height * 0.42
     await page.mouse.move(x, y)
     const caption = await label(page, animal.name)
-    assert.ok(caption.y > y && caption.y < instruction.y)
+    assert.ok(caption.y > y && caption.y + caption.h / 2 <= art.y + art.height)
+    captions.push(caption)
     await page.mouse.click(x, y)
     assert.equal(page.url(), base + '/')
     assert.equal(await page.getByRole('application').count(), 0)
   }
+  assert.ok(Math.abs(captions[0].y - captions[1].y) < 3, 'Both p5 sketches share a baseline')
+  assert.ok(Math.abs(captions[0].x + captions[1].x - art.width) < 4, 'The pair is centered')
   await page.mouse.move(1, 1)
   assert.equal(await page.evaluate(() => window.copied), undefined)
   if (page.viewportSize().width < 600) await button.tap()
