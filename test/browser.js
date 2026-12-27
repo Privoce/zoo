@@ -691,7 +691,19 @@ async function copyStarter(page, name, zh = false) {
   assert.ok(text.includes(localNote(zh)))
   assert.doesNotMatch(text, /Settings|设置|Get started|开始体验|Download Zoo.html|复制链接|Copy link/i)
   assert.match(text, zh ? /粘贴/ : /paste/i)
+  const prompt = page.locator('#prompt')
+  await prompt.waitFor()
+  const displayed = await prompt.innerText()
+  promptLaunch(displayed, zh)
+  assert.ok(
+    await prompt.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
+    'The full starter prompt is visible without scrolling inside it',
+  )
+  const instruction = await page.getByRole('status').boundingBox()
+  const preview = await prompt.boundingBox()
   const box = await button.boundingBox()
+  assert.ok(instruction.y + instruction.height <= preview.y && preview.y + preview.height <= box.y)
+  assert.ok(preview.x >= 0 && preview.x + preview.width <= page.viewportSize().width && preview.y >= 0)
   assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height)
   await photo(page, name)
   assert.equal(await page.evaluate(() => window.copied), undefined)
@@ -706,7 +718,8 @@ async function copyStarter(page, name, zh = false) {
     .getByRole('status')
     .filter({ hasText: zh ? /粘贴/ : /paste/i })
     .waitFor()
-  promptLaunch(await page.evaluate(() => window.copied), zh)
+  assert.equal(await page.evaluate(() => window.copied), displayed)
+  assert.equal(await prompt.innerText(), displayed)
   assert.equal(page.url(), base + '/')
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
@@ -718,11 +731,11 @@ async function copyStarter(page, name, zh = false) {
       throw new DOMException('Blocked', 'NotAllowedError')
     }
   })
+  assert.equal(await prompt.innerText(), displayed)
   await button.click()
-  const manual = page.locator('textarea[readonly]')
-  await manual.waitFor()
-  promptLaunch(await manual.inputValue(), zh)
-  assert.ok(await manual.evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length))
+  await page.waitForFunction(() => !window.getSelection().isCollapsed)
+  assert.equal(await page.evaluate(() => window.getSelection().toString()), displayed)
+  assert.equal(await prompt.innerText(), displayed)
   await page.waitForFunction(
     () =>
       document.querySelector('canvas').getBoundingClientRect().bottom <=
