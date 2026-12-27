@@ -14,6 +14,8 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
+在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
+
 **Milo 是你的。** 这只英短蓝猫有一双琥珀色的眼睛，光标靠近时会专注地看着它。点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。

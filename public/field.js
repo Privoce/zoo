@@ -34,6 +34,7 @@ const tallQuartet = [
 export function field(p) {
   const c = p.drawingContext
   const actors = new Map()
+  let placementOrder = 0
   function update(park) {
     const next = park.animals.map((a) => a.id)
     for (const id of actors.keys()) if (!next.includes(id)) actors.delete(id)
@@ -52,35 +53,37 @@ export function field(p) {
   }
   function place(actor, x, y) {
     const box = bounds(p.width, p.height)
-    actor.position = { x: clamp(x / box.w, 0.065, 0.935), y: clamp((y - box.y) / box.h, 0.1, 0.9) }
+    // These anchors belong only to this canvas, never to the animal's data.
+    actor.position = { x: clamp(x / box.w, 0, 1), y: clamp((y - box.y) / box.h, 0, 1), order: ++placementOrder }
+    actor.x = null
   }
   function spacing(a, b, vertical) {
     const lower = vertical < 0 ? a : b
     const ears = lower.pet.species === 'rabbit' ? lower.size * 0.15 : 0
     return (a.size + b.size) * 0.58 + abs(vertical) * (32 + ears)
   }
-  // A direct push near a corner can pin a visitor over the owner's name.
-  // Slide toward the nearest free direction, leaving room for both labels.
-  function yieldSpace(owner, visitor, box, dt) {
-    const margin = visitor.size * 0.61
-    const top = box.y + visitor.size * 0.57
-    const bottom = box.y + box.h - visitor.size * 0.55 - 17
-    const angle = Math.atan2(visitor.y - owner.y, visitor.x - owner.x)
+  // Slide the other animal toward a free direction, even in a corner.
+  function yieldSpace(anchor, other, box, dt) {
+    const margin = other.size * 0.61
+    const top = box.y + other.size * 0.57
+    const bottom = box.y + box.h - other.size * 0.55 - 17
+    const angle = Math.atan2(other.y - anchor.y, other.x - anchor.x)
     for (let i = 0; i < 32; i++) {
       const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 16)
-      const space = spacing(owner, visitor, sin(a))
-      const x = owner.x + cos(a) * space
-      const y = owner.y + sin(a) * space
+      const space = spacing(anchor, other, sin(a))
+      const x = anchor.x + cos(a) * space
+      const y = anchor.y + sin(a) * space
       if (x < margin || x > box.w - margin || y < top || y > bottom) continue
       const amount = i ? min(1, dt * 10) : 1
-      visitor.x += (x - visitor.x) * amount
-      visitor.y += (y - visitor.y) * amount
+      other.x += (x - other.x) * amount
+      other.y += (y - other.y) * amount
       return true
     }
     return false
   }
   function arrange(box, env) {
     const { t, dt, mx, my, drag } = env
+    const held = drag?.moved ? drag.actor : null
     const { slim, flat, w, h, y } = box
     const n = actors.size
     const stacked = w < h * 1.03
@@ -113,13 +116,20 @@ export function field(p) {
               : (slim && !flat ? pocket : positions)[k % 6]
       const size = base * weight * (pet.mine && k !== 0 ? 1.13 : 1)
       const phase = 2.33 * k + 1
-      const ux = o.position?.x ?? sx,
-        uy = o.position?.y ?? sy
-      const ix = w * ux + min(32, w * 0.024) * sin(t * 0.34 + phase) + w * 0.005 * sin(t * 0.91 + k)
-      const iy = y + uy * h + min(18, h * 0.025) * cos(t * 0.38 - phase)
+      let ix, iy
+      if (o === held) {
+        ix = mx + drag.dx
+        iy = my + drag.dy
+      } else if (o.position) {
+        ix = w * o.position.x
+        iy = y + h * o.position.y
+      } else {
+        ix = w * sx + min(32, w * 0.024) * sin(t * 0.34 + phase) + w * 0.005 * sin(t * 0.91 + k)
+        iy = y + sy * h + min(18, h * 0.025) * cos(t * 0.38 - phase)
+      }
       const targetX = clamp(ix, size * 0.69, w - size * 0.69)
       const targetY = clamp(iy, y + size * (pet.species === 'rabbit' ? 0.73 : 0.54), y + h - size * 0.58 - 21)
-      if (o.x == null || o.w !== w || o.h !== h) {
+      if (o === held || o.x == null || o.w !== w || o.h !== h) {
         o.x = targetX
         o.y = targetY
         o.w = w
@@ -131,10 +141,9 @@ export function field(p) {
       o.y += (targetY - o.y) * f
       o.walk = clamp((gap - 10) / 70, 0, 1)
       o.size = size
-      if (drag?.id === pet.id && drag.moved) {
-        o.x = clamp(mx, size * 0.5, w - size * 0.5)
-        o.y = clamp(my, y + size * 0.5, y + h - size * 0.5)
-      }
+      // Protect the current grab first, then the most recent drop. Keep
+      // the original layout priority until the user rearranges the field.
+      o.priority = o === held ? Infinity : (o.position?.order ?? (pet.mine ? 0 : -1))
       o.joy = max(0, o.joy - dt * 0.96)
     })
     for (let run = 0; run < 2; run++) {
@@ -147,13 +156,14 @@ export function field(p) {
           const d = Math.hypot(dx, dy)
           const overlap = spacing(a, b, dy / (d || 1)) - d
           if (overlap <= 0) continue
-          if (a.pet.mine && yieldSpace(a, b, box, dt)) continue
+          const anchor = a.priority === b.priority ? null : a.priority > b.priority ? a : b
+          if (anchor && yieldSpace(anchor, anchor === a ? b : a, box, dt)) continue
           for (const [node, side] of [
             [a, -1],
             [b, 1],
           ]) {
-            if (node.pet.mine) continue
-            const fraction = a.pet.mine || b.pet.mine ? 1 : 0.5
+            if (node === anchor) continue
+            const fraction = anchor ? 1 : 0.5
             node.x = clamp(
               node.x + side * (d ? dx / d : 1) * overlap * fraction,
               node.size * 0.61,

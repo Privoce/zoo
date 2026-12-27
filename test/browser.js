@@ -798,30 +798,45 @@ async function staleAppearance() {
   await home(first, ['Capybara', 'Echo'])
 }
 
+async function dragPet(page, name, x, y) {
+  const { center } = await focusPet(page, name)
+  const cursor = () => page.locator('canvas').evaluate((el) => el.style.cursor)
+  await page.mouse.move(center.x, center.y)
+  await nextPaint(page)
+  assert.equal(await cursor(), 'grab', name)
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 16 })
+  await nextPaint(page)
+  assert.equal(await cursor(), 'grabbing', name)
+  await page.mouse.up()
+  await page.mouse.move(1, 1)
+  await nextPaint(page)
+}
+
 async function dragNearCorner() {
   const page = await canvas(320, 568)
   await page.goto(base + '/viewer.html')
   await home(page)
-  const drag = async (name, x, y) => {
-    const { center } = await focusPet(page, name)
-    await page.mouse.move(center.x, center.y)
-    await page.mouse.down()
-    await page.mouse.move(x, y, { steps: 16 })
-    await nextPaint(page)
-    await page.mouse.up()
-    await nextPaint(page)
-  }
-  await drag('Capybara', 30, 50)
-  const { text: visitor } = await focusPet(page, 'Capybara')
-  assert.ok(visitor.y > 365, 'A subscriber cannot drag Capybara')
-  await drag('Milo', visitor.x - 5, visitor.y - 95)
-  // Only one name is painted at a time. Compare consecutive focused positions.
-  const { text: owner } = await focusPet(page, 'Milo')
-  const { text: moved } = await focusPet(page, 'Capybara')
-  assert.ok(owner.y > 395 && Math.hypot(owner.x - moved.x, owner.y - moved.y) > 135)
-  await drag('Milo', 20, 50)
-  const { text: corner } = await focusPet(page, 'Milo')
-  assert.ok(corner.x < 120 && corner.y < 266)
+  const inCorner = ({ x, y }) => x >= 58 && x < 120 && y >= 120 && y < 200
+  await dragPet(page, 'Milo', 20, 50)
+  assert.ok(inCorner((await focusPet(page, 'Milo')).center))
+  await dragPet(page, 'Capybara', 20, 50)
+  const { center: corner } = await focusPet(page, 'Capybara')
+  assert.ok(inCorner(corner), 'The last animal dropped gets the corner')
+  await focusPet(page, 'Milo')
+  await page.waitForFunction(
+    ({ x, y }) => Math.hypot(window.focusCenter.x - x, window.focusCenter.y - y) > 130,
+    corner,
+  )
+
+  // Moving a visitor leaves its profile and adoption unchanged.
+  await openPet(page, 'Capybara')
+  await label(page, 'Han Su')
+  await label(page, 'Remove from Zoo')
+  assert.ok(await page.evaluate(() => window.paintedText.every((p) => p.text !== 'Appearance')))
+  await page.keyboard.press('Escape')
+  await home(page)
+  assert.ok(inCorner((await focusPet(page, 'Capybara')).center))
 }
 
 async function exchangeSketch() {
@@ -852,6 +867,8 @@ async function exchangeSketch() {
     await reader.reload()
     await home(reader, ['Capybara', 'Milo', '青柠'])
   }
+  await dragPet(reader, '青柠', 250, 225)
+  assert.ok((await focusPet(reader, '青柠')).center.y < 270)
   await openPet(reader, '青柠')
   await label(reader, 'Author unknown')
   await click(reader, 'Remove')
@@ -909,6 +926,8 @@ async function adoption() {
   await home(b, ['Capybara', 'Milo', 'Vela'])
   await b.reload()
   await home(b, ['Capybara', 'Milo', 'Vela'])
+  await dragPet(b, 'Vela', 240, 235)
+  assert.ok((await focusPet(b, 'Vela')).center.y < 280)
   // Previews cannot duplicate an adopted resident. A second adoption survives leaving the gallery.
   await a.goto(base + '/viewer.html?gallery')
   await home(a, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
@@ -1020,6 +1039,9 @@ async function artists() {
   await page.goto(base + '/viewer.html?gallery')
   await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
   await photo(page, 'artists')
+  await dragPet(page, 'Yuzu', 160, 620)
+  const { center } = await focusPet(page, 'Yuzu')
+  assert.ok(Math.hypot(center.x - 160, center.y - 620) < 65, 'Gallery sketches can be repositioned')
   async function exportExample(name) {
     await openPet(page, name)
     await label(page, 'Han Su')

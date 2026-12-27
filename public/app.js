@@ -255,12 +255,12 @@ new window.p5((p) => {
     c.restore()
     const hover = ui.find(state.mx, state.my)
     state.hover = hover?.key
-    p.canvas.style.cursor = pressing?.hit?.actor?.pet.mine
+    p.canvas.style.cursor = state.drag
       ? 'grabbing'
       : hover && hover.key !== 'outside'
         ? hover.input
           ? 'text'
-          : hover.actor?.pet.mine
+          : hover.actor
             ? 'grab'
             : 'pointer'
         : 'default'
@@ -286,7 +286,7 @@ new window.p5((p) => {
     canvas.setAttribute('role', 'application')
     canvas.setAttribute('aria-label', 'Zoo')
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || pressing) return
       e.preventDefault()
       state.mx = e.clientX
       state.my = e.clientY
@@ -294,10 +294,14 @@ new window.p5((p) => {
       const hit = ui.find(state.mx, state.my)
       if (!hit?.input) textEntry.end()
       canvas.setPointerCapture(e.pointerId)
-      pressing = { x: state.mx, y: state.my, hit, scroll: state.scroll }
-      if (hit?.actor?.pet.mine) state.drag = { id: hit.actor.pet.id }
+      pressing = { pointerId: e.pointerId, x: state.mx, y: state.my, hit, scroll: state.scroll }
+      if (hit?.actor) {
+        const actor = hit.actor
+        state.drag = { actor, dx: actor.x - state.mx, dy: actor.y - state.my }
+      }
     })
     canvas.addEventListener('pointermove', (e) => {
+      if (pressing && e.pointerId !== pressing.pointerId) return
       if (!state.page) state.focus = null
       state.mx = e.clientX
       state.my = e.clientY
@@ -312,7 +316,9 @@ new window.p5((p) => {
       }
     })
     canvas.addEventListener('pointerup', (e) => {
+      if (pressing && e.pointerId !== pressing.pointerId) return
       const start = pressing
+      const drag = state.drag
       pressing = null
       state.drag = null
       if (e.pointerType === 'touch') state.mx = state.my = null
@@ -326,14 +332,16 @@ new window.p5((p) => {
         use(start.hit.fn, e.clientX, e.clientY)
         return
       }
-      if (!state.page && start.moved && how?.pet.mine) garden.place(how, e.clientX, e.clientY)
+      if (!state.page && drag?.moved) garden.place(drag.actor, e.clientX + drag.dx, e.clientY + drag.dy)
     })
     function releasePointer() {
       state.drag = pressing = null
       state.mx = state.my = null
       if (!state.page) state.focus = null
     }
-    canvas.addEventListener('pointercancel', releasePointer)
+    canvas.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === pressing?.pointerId) releasePointer()
+    })
     window.addEventListener('blur', releasePointer)
     canvas.addEventListener('pointerleave', () => {
       if (!pressing) state.mx = state.my = null
