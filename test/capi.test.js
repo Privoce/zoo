@@ -22,25 +22,26 @@ test('the public start link, static manifest and offline download agree on the b
   })
   const manifest = await (await fetch(base + '/capi/manifest.json')).json()
   assert.equal(manifest.personal.start, base + '/start')
-  assert.equal(manifest.personal.local.start, 'node run.mjs --offline')
+  assert.equal(manifest.personal.local.start, 'node launch.mjs')
+  assert.equal(manifest.personal.local.stop, 'node launch.mjs --stop')
+  assert.equal(manifest.personal.local.foreground, 'node run.mjs --offline')
   assert.doesNotMatch(JSON.stringify(manifest), /"mcp":|\/mcp\b/i)
   const start = await fetch(manifest.personal.start)
   assert.equal(start.status, 200)
   assert.match(start.headers.get('content-type'), /text\/html/)
   const guide = await start.text()
   for (const hint of [
-    'Milo the cat and Capybara',
-    '小猫 Milo 和水豚 Capybara',
-    'Settings → My character → Choose a starter',
-    '设置 → 我的动物 → 选择初始动物',
-    'href="https://zoo.voce.chat/start">Open my Zoo',
+    manifest.personal.local.start,
+    manifest.personal.local.inspect,
+    'https://zoo.voce.chat/capi/capi.zip',
+    'https://zoo.voce.chat/Zoo.html',
+    'https://zoo.voce.chat/start',
     'zoo-prompt.en.md',
     'zoo-prompt.md',
   ])
     assert.ok(guide.includes(hint), hint)
   assert.doesNotMatch(guide, /\bMCP\b/i)
   assert.ok(manifest.instructions.includes('https://zoo.voce.chat/capi/capi.zip'))
-  assert.match(guide, /start#design=1&amp;species=fox&amp;color=91d9bd&amp;name=Pip/)
   assert.equal(manifest.personal.library, base + '/viewer.html?library')
   assert.equal(manifest.personal.viewer, base + '/viewer.html')
   assert.equal(manifest.personal.chatgptSetup, base + '/viewer.html?chatgpt')
@@ -65,11 +66,18 @@ test('the public start link, static manifest and offline download agree on the b
   for (const file of [
     ...Object.keys(manifest.files),
     'manifest.json',
+    'launch.mjs',
     'run.mjs',
     'viewer.html',
     'creators.json',
   ]) {
     assert.ok(files[file]?.length, 'Missing file in the Zoo archive: ' + file)
+  }
+  for (const file of ['AGENTS.md', 'zoo-prompt.en.md', 'zoo-prompt.md']) {
+    const instructions = Buffer.from(files[file]).toString()
+    assert.ok(instructions.includes(manifest.personal.local.start), file)
+    assert.ok(instructions.includes(manifest.personal.local.stop), file)
+    assert.ok(instructions.includes(manifest.personal.local.foreground), file)
   }
   assert.deepEqual(
     JSON.parse(Buffer.from(files['creators.json'])),

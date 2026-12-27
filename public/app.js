@@ -9,6 +9,7 @@ import { field, clamp } from './field.js'
 import { panels } from './panels.js'
 import { sameAppearance } from './starter.js'
 import { designPreview, readDesign, readReply, validateDesign } from './design.js'
+import { previewDrafts } from './draft.js'
 
 const startPage = Boolean(document.getElementById('start-guide'))
 const landing =
@@ -47,6 +48,7 @@ new window.p5((p) => {
     pressing,
     lastTime = 0
   const net = client({ change, notify, storage })
+  const drafts = previewDrafts(window)
   function call(pet, force = false) {
     if (!state.sound && !force) return
     audio ??= new AudioContext()
@@ -98,6 +100,28 @@ new window.p5((p) => {
     open()
     open('design', { original, draft })
   }
+  function keepPreview(d) {
+    if (!drafts.keep(d, net.petRevision))
+      notify(L('Draft storage unavailable. Save before refreshing.', '无法暂存草稿，刷新前请先保存。'))
+  }
+  function startEditing(d, session) {
+    d.started = true
+    d.session = session
+    keepPreview(d)
+    if (session && net.localFiles) {
+      net.watchDraft(
+        session,
+        () => state.data === d && d.session === session,
+        (patch) => {
+          // Reconnecting must not replay a live edit over a later pasted edit.
+          const message = JSON.stringify(patch)
+          if (message === d.lastLive || d.busy) return
+          d.lastLive = message
+          updateStarter(d, patch)
+        },
+      )
+    }
+  }
   function updateStarter(d, patch) {
     if (d !== state.data || !d.starter || d.busy) return
     const draft = designPreview(d.draft, validateDesign(patch))
@@ -110,6 +134,7 @@ new window.p5((p) => {
     textEntry.end()
     d.manual = false
     toast = null
+    keepPreview(d)
   }
   function deepLink() {
     if (!state.me) return
@@ -153,6 +178,11 @@ new window.p5((p) => {
       const query = new URLSearchParams(location.search)
       const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
+      // Resume before processing a new link, which may only change one field.
+      if ((!entry || entry === 'mine') && (!location.hash || location.hash.startsWith('#design='))) {
+        const data = drafts.restore(state.me.pet, net.petRevision)
+        if (data) open('design', data)
+      }
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -179,6 +209,7 @@ new window.p5((p) => {
     open(previous.page, previous.data, previous)
   }
   function open(page = '', data = {}, restore = null) {
+    if (state.page === 'design' && page !== 'design') drafts.clear()
     if (state.settings) menu.close()
     pendingCreator = null
     if (!page) {
@@ -214,6 +245,10 @@ new window.p5((p) => {
     state.focus = restore?.focus ?? null
     state.error = ''
     toast = null
+    if (page === 'design') {
+      if (!data.starter) keepPreview(data)
+      else if (data.started) startEditing(data, data.session)
+    }
     // Opening the picker is the only trigger. Back navigation and animation
     // frames reuse the current list so they never send adoption events.
     if (page === 'library' && !restore) {
@@ -477,6 +512,7 @@ new window.p5((p) => {
     drawHome = landing?.(p, ui, state, menu)
     garden = field(p)
     drawPanel = panels({
+      startEditing,
       updateStarter,
       p,
       state,

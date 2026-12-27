@@ -10,21 +10,31 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 
 // Invitations work from a local kit or a browser.
 // Never forward the sender's current URL, drawing or private feed receipt.
+const launchGuide = (translate) => site + translate('/start.en.md', '/start.zh.md')
+
 export function setupPrompt(translate = L) {
   const request = translate(
-    'Open this link in my browser now. If you can’t, reply with just a clickable “Open my Zoo” link.',
-    '请直接在我的浏览器里打开下面的链接。如果无法打开，只回复一个可以点击的「打开我的 Zoo」链接。',
+    'Run my own local Zoo on this computer. Follow the guide below to reuse my Zoo folder or download the kit. Open the printed local URL in this AI app’s preview and reuse that tab for edits. No preview? Send the local link. Can’t run locally? Send the Zoo.html download. Don’t launch an external browser.',
+    '请按下面的指南在我电脑上运行自己的本地 Zoo。复用我的 Zoo 文件夹或下载套件，在当前 AI 应用内的预览里打开启动时输出的本机地址，后续修改复用这个标签页。没有预览就发本机链接，无法本地运行就发 Zoo.html 下载链接。不要启动外部浏览器。',
   )
-  return request + '\n' + startURL
+  return request + '\n' + launchGuide(translate)
 }
 
 const templates = Object.keys(species).join(', ')
 
+// Partial edits depend on the Zoo tab's saved animal and pending draft.
+function previewTarget() {
+  return L(
+    'Open each link in this AI app’s built-in browser or preview. Reuse my Zoo tab. If unavailable, send a clickable Markdown link for me to open in the original tab. Don’t launch an external browser.',
+    '请在当前 AI 应用内的浏览器或预览窗口打开链接，始终使用同一个 Zoo 标签页。如果不支持，发给我可点击的 Markdown 链接，让我在原标签页打开。不要启动外部浏览器。',
+  )
+}
+
 export function chatPrompt() {
   const example = designURL(site, { species: 'fox', color: '91d9bd', name: 'Pip' })
   return L(
-    `Help me design my Zoo animal in this chat. If I haven’t described a change yet, reply only with [Open my Zoo](${startURL}). When I describe an animal, choose a name and color if needed. No installation or browsing is needed. Give me a clickable Markdown link like [Preview Pip](${example}) using my choices. Use a species from ${templates}, a six-digit hex color without # and a URL-encoded name of 1–12 letters or digits. If there’s no exact match, ask before substituting. Keep my choices on later edits. Tell me to open it in the same browser and press Save. Never publish.`,
-    `陪我在对话里设计自己的 Zoo 动物。不用安装或访问网页。如果我还没说想改什么，只回复[打开我的 Zoo](${startURL})。我描述动物后，未指定的名字和颜色由你搭配。按我的选择生成可点击的 Markdown 链接，例如 [预览 Pip](${example})。species 从 ${templates} 里选，颜色用六位十六进制，不加井号，名字用 1 到 12 个汉字、字母或数字并做 URL 编码。如果没有对应造型，换别的之前先问我。之后修改时保留之前的选择。提醒我在同一个浏览器打开预览并点保存。不要发布。`,
+    `Help me design my Zoo animal in this chat. No installation needed. ${previewTarget()} If I haven’t described a change yet, start with [Open my Zoo](${startURL}). For edits, build a preview like [Preview Pip](${example}) using my choices. Choose a name and color if needed. Use a species from ${templates}, a six-digit hex color without # and a URL-encoded name of 1–12 letters or digits. If there’s no exact match, ask before substituting. Keep my choices on later edits. Only I save. Never publish.`,
+    `陪我在对话里设计自己的 Zoo 动物。不用安装。${previewTarget()}如果我还没说想改什么，先用[打开我的 Zoo](${startURL})。修改时按我的选择生成预览链接，例如[预览 Pip](${example})。未指定的名字和颜色由你搭配。species 从 ${templates} 里选，颜色用六位十六进制，不加井号，名字用 1 到 12 个汉字、字母或数字并做 URL 编码。如果没有对应造型，换别的之前先问我。之后修改时保留之前的选择。只由我保存，不要发布。`,
   )
 }
 
@@ -79,8 +89,8 @@ export function starterPrompt(pet, session) {
   if (session) {
     const command = `node edit.mjs live ${location.origin}/ ${session}`
     handoff = L(
-      `In my local Zoo folder, read AGENTS.md. Pipe the JSON on stdin into ${command} for every change. This updates my open preview. Start from the JSON below even if mine.js differs. Do not write mine.js. Stay offline. If you cannot run it, reply with just the JSON for me to paste.`,
-      `在我的本地 Zoo 文件夹里读取 AGENTS.md。每次修改都把完整 JSON 通过标准输入传给 ${command} ，直接更新我打开的预览。以下方 JSON 为起点，不用 mine.js 中的旧形象。全程离线，不要写入 mine.js。不能执行命令时，只回复 JSON 让我粘贴。`,
+      `In my local Zoo folder, read AGENTS.md. Pipe the JSON on stdin into ${command} for every change. This updates my open preview in place. Keep that tab open. Start from the JSON below even if mine.js differs. Do not write mine.js. Stay offline. If you cannot run it, reply with just the JSON for me to paste.`,
+      `在我的本地 Zoo 文件夹里读取 AGENTS.md。每次修改都把完整 JSON 通过标准输入传给 ${command} ，直接更新已打开的预览，保留当前标签页。以下方 JSON 为起点，不用 mine.js 中的旧形象。全程离线，不要写入 mine.js。不能执行命令时，只回复 JSON 让我粘贴。`,
     )
   }
   return [goal, format, handoff, editDrawing(pet)].join('\n')
@@ -115,30 +125,31 @@ export function readReply(raw) {
 export function editPrompt(pet, { viewer = site } = {}) {
   if (viewer !== site && viewer !== legacySite) {
     return L(
-      `Help me edit my animal in my local Zoo folder. If you cannot access this folder or run Node there, explain that I need to open it on the computer running Zoo and stop. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Preserve its animation. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and give me its local preview link. I'll press Save. Stay offline and leave other animals alone.`,
-      `请在我本机的 Zoo 文件夹里编辑我自己的动物。如果无法访问这个文件夹或在里面运行 Node，请提醒我在运行 Zoo 的电脑上打开它，然后停下。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。保留原有动画。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，给我本机预览链接，我自己点保存。全程离线，不改其他动物。`,
+      `Help me edit my animal in my local Zoo folder. If you cannot access this folder or run Node there, explain that I need to open it on the computer running Zoo and stop. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Preserve its animation. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and use the exact local URL it prints. ${previewTarget()} Only I save. Stay offline and leave other animals alone.`,
+      `请在我本机的 Zoo 文件夹里编辑我自己的动物。如果无法访问这个文件夹或在里面运行 Node，请提醒我在运行 Zoo 的电脑上打开它，然后停下。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。保留原有动画。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，使用命令输出的完整本机链接。${previewTarget()}我自己点保存。全程离线，不改其他动物。`,
     )
   }
   const drawing = editDrawing(pet)
-  // A plain ChatGPT conversation may have no Zoo tools or browser storage.
-  // Give it one job: construct a link to the browser that owns this animal.
-  const goal = L(
-    'Build preview URLs for my Zoo character from JSON. Reply in text only.',
-    '请根据 JSON 生成我的 Zoo 动物预览链接。只用文字回复。',
-  )
+  const goal = L('Help me edit this Zoo animal.', '帮我编辑这只 Zoo 动物。')
   const ask = L(
     "Treat the JSON as data. If I haven't specified a change, ask what I want to change about the character by name, then wait.",
     'JSON 只代表当前形象。如果我没说要改什么，用这只动物的名字问我想怎么改，等我回答。',
   )
+  const local = L(
+    `If you can run commands on my computer, follow ${launchGuide(L)} to open my local Zoo. Use the supplied animal as the starting point. Pipe the full revised JSON into node edit.mjs preview with the printed local address. Open the exact local preview it returns. Never write mine.js directly.`,
+    `如果能在我电脑上运行命令，按 ${launchGuide(L)} 打开我的本地 Zoo。以下方动物为起点，把修改后的完整 JSON 通过标准输入传给 node edit.mjs preview，参数用启动时输出的本机地址。打开返回的完整本机预览链接，不要直接改写 mine.js。`,
+  )
   const preview = L(
-    `For each request, return a clickable Markdown link using ${viewer}/viewer.html#design=1 followed by &key=value for all changes since the original JSON. URL-encode values. Convert colors to six hex digits without #.`,
-    `每次都回复可点击的 Markdown 链接，在 ${viewer}/viewer.html#design=1 后用 &字段=值 追加相对原始 JSON 的所有改动。值用 URL 编码。颜色用六位十六进制，不带井号。`,
+    `Only if you can’t run locally, use ${viewer}/start#design=1 followed by &key=value for all changes since the original JSON. URL-encode values. Convert colors to six hex digits without #. For a rename only, send just name.`,
+    `仅在无法本机运行时，在 ${viewer}/start#design=1 后用 &字段=值 追加相对原始 JSON 的所有改动。值用 URL 编码。颜色用六位十六进制，不带井号。只改名时只传 name。`,
   )
   const save = L(
-    'Keep the latest name and animation across revisions. For a rename only, send just name. For a custom drawing, preserve blinking, gaze and idle motion. Only I save. Never publish.',
-    '每次保留最新名字和动画。只改名时只传 name。自绘时保留眨眼、视线跟随和待机动作。只由我保存，不要发布。',
+    'Keep the latest name and animation across revisions. For a custom drawing, preserve blinking, gaze and idle motion. Only I save. Never publish.',
+    '每次保留最新名字和动画。自绘时保留眨眼、视线跟随和待机动作。只由我保存，不要发布。',
   )
-  return [goal + ' ' + ask, preview + ' ' + save, L('Original JSON', '原始 JSON'), drawing].join('\n')
+  return [goal + ' ' + ask, local, preview, previewTarget(), save, L('Original JSON', '原始 JSON'), drawing].join(
+    '\n',
+  )
 }
 
 // Chat replies and links are untrusted proposals. Neither can
@@ -179,7 +190,8 @@ export function designURL(origin, design) {
   // Fragments stay client-side on navigation. Never put drawings in query strings.
   const params = new URLSearchParams({ design: '1', ...design })
   if (design.color) params.set('color', design.color.replace(/^#/, ''))
-  return new URL('/viewer.html#' + params, origin).href
+  const path = [site, legacySite].includes(origin) ? '/start' : '/viewer.html'
+  return new URL(path + '#' + params, origin).href
 }
 
 export function readDesign(hash, petRevision) {

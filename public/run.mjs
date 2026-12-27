@@ -35,6 +35,7 @@ const assets = new Set([
   'client.js',
   'companion.js',
   'design.js',
+  'draft.js',
   'edition.js',
   'field.js',
   'i18n.js',
@@ -188,7 +189,7 @@ function petFile(pet) {
   return localAnimal({ name, species: kind, color, sketch: pet.sketch })
 }
 
-const server = createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   const host = '127.0.0.1:' + server.address().port
   const origin = 'http://' + host
   const [path] = req.url.split('?')

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { unzipSync } from 'fflate'
 import { localAnimal } from '../public/starter.js'
@@ -18,11 +19,16 @@ const feeds = { creator_suhan1996: pack.files.find(({ name }) => name === 'feed.
 const snapshot = browserSnapshot(directory, feeds)
 const bundle = unzipSync(capiAssets(pack, snapshot)['capi.zip'])
 
-async function start(t, port = 0, args = []) {
+function extract() {
   const dir = mkdtempSync(join(tmpdir(), 'Zoo runner-'))
+  for (const [name, bytes] of Object.entries(bundle)) writeFileSync(join(dir, name), bytes)
+  return dir
+}
+
+async function start(t, port = 0, args = []) {
+  const dir = extract()
   const file = (name) => join(dir, name)
   const read = (name) => readFileSync(file(name), 'utf8')
-  for (const [name, bytes] of Object.entries(bundle)) writeFileSync(file(name), bytes)
   // Fail closed if the extracted runner ever tries to dial out.
   writeFileSync(
     file('stub.mjs'),
@@ -51,6 +57,84 @@ async function start(t, port = 0, args = []) {
   assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
   return { base, dir, read, request: (path, init) => fetch(base + path, init) }
 }
+
+function managed(t, port = 0) {
+  const dir = extract()
+  // Deliberately run from another working directory, as an AI app might.
+  async function run(...args) {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [join(dir, 'launch.mjs'), ...args], {
+      env: { ...process.env, PORT: String(port) },
+      timeout: 8000,
+    })
+    assert.equal(stderr, '')
+    if (!args.length) assert.match(stdout, /^http:\/\/127\.0\.0\.1:\d+\/\r?\n$/)
+    return stdout.trim()
+  }
+  t.after(async () => {
+    try {
+      await run('--stop')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  return { dir, run }
+}
+
+test('independent copies reuse only their own detached viewer and stop safely', async (t) => {
+  const occupied = createServer().listen(0, '127.0.0.1')
+  await once(occupied, 'listening')
+  t.after(() => occupied.close())
+  const port = occupied.address().port
+  const first = managed(t, port)
+  const second = managed(t, port)
+  // Two initial calls can arrive together from separate agent tasks.
+  const [a, same, b] = await Promise.all([first.run(), first.run(), second.run()])
+  assert.equal(a, same)
+  assert.notEqual(a, b)
+  assert.notEqual(new URL(a).port, String(port))
+  assert.notEqual(new URL(b).port, String(port))
+  assert.equal(await (await fetch(a)).text(), readFileSync(join(first.dir, 'viewer.html'), 'utf8'))
+  assert.equal((await fetch(a + 'launch.mjs')).status, 404)
+  assert.equal((await fetch(a + '.zoo-viewer.sock')).status, 404)
+  assert.equal(await first.run(), a)
+  const pet = localAnimal({ name: 'Pip', species: 'fox', color: '#ffaa44' })
+  writeFileSync(join(first.dir, 'mine.js'), pet)
+  assert.equal(await (await fetch(a + 'mine.js')).text(), pet)
+  await first.run('--stop')
+  await first.run('--stop')
+  await assert.rejects(fetch(a))
+  assert.equal(await second.run(), b)
+  assert.equal(await (await fetch(b + 'mine.js')).text(), Buffer.from(bundle['mine.js']).toString())
+  const restarted = await first.run()
+  assert.equal(await (await fetch(restarted + 'mine.js')).text(), pet)
+})
+
+test(
+  'a dead control socket is recovered and a conflicting user file is never replaced',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { dir, run } = managed(t)
+    const path = join(dir, '.zoo-viewer.sock')
+    writeFileSync(path, 'unrelated data')
+    try {
+      await assert.rejects(run(), /No files changed/)
+      await assert.rejects(run('--stop'), /No files changed/)
+      assert.equal(readFileSync(path, 'utf8'), 'unrelated data')
+    } finally {
+      rmSync(path, { force: true })
+    }
+    // Exit without closing the socket to simulate a crashed process.
+    await promisify(execFile)(
+      process.execPath,
+      ['-e', "require('node:net').createServer().listen('./.zoo-viewer.sock', () => process.exit(0))"],
+      { cwd: dir, timeout: 4000 },
+    )
+    assert.ok(lstatSync(path).isSocket())
+    const url = await run()
+    assert.equal(lstatSync(path).mode & 0o077, 0)
+    assert.equal((await fetch(url)).status, 200)
+  },
+)
 
 test('extracted Zoo runs without dependencies, serves local modules, rejects unrelated files and origins', async (t) => {
   const occupied = createServer().listen(0, '127.0.0.1')

@@ -5,6 +5,7 @@ import { clamp } from './field.js'
 import { readReply, starterPrompt } from './design.js'
 
 export function panels({
+  startEditing,
   updateStarter,
   p,
   state: s,
@@ -338,16 +339,8 @@ export function panels({
           } catch {
             if (window.prompt(copy, text) === null) return
           }
-          if (session && s.data === d) {
-            d.session = session
-            net.watchDraft(
-              session,
-              () => s.data === d && d.session === session,
-              (patch) => updateStarter(d, patch),
-            )
-          }
           if (s.data !== d) return
-          d.started = true
+          startEditing(d, session)
           s.focus = null
           s.error = ''
         } finally {
@@ -393,8 +386,8 @@ export function panels({
         gap(7)
         const hint = net.localFiles
           ? L(
-              'Codex or Claude Code updates this preview from your Zoo folder. In other chats, copy the reply back here.',
-              '在 Zoo 文件夹中用 Codex 或 Claude Code 修改，预览会自动更新。其他对话请把回复粘贴回来。',
+              'Codex, Cursor or Claude Code can update this preview from your Zoo folder. In other chats, paste the reply here.',
+              '在 Zoo 文件夹中用 Codex、Cursor 或 Claude Code 修改，预览会自动更新。其他对话请把回复粘贴回来。',
             )
           : L('Paste each reply here to see your changes.', '每次把回复粘贴回来，就能看到改动。')
         block(s.error || hint, { size: 13, color: s.error ? spot : muted })
@@ -419,7 +412,7 @@ export function panels({
         try {
           await set('pet', { ...draft, sketch: draft.sketch ?? null })
           if (s.data !== d) return
-          if (!d.starter || s.trail.length === 1) close()
+          if (!d.starter || s.trail.length <= 1) close()
           else {
             // Return past the picker to My character, ready to edit in chat.
             back()
@@ -446,7 +439,10 @@ export function panels({
       else {
         button(L('Save', '保存'), save, { primary: true })
         gap(8)
-        let hint = L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')
+        let hint = L(
+          'This draft survives a refresh. Save to keep it or close to discard.',
+          '刷新会保留草稿。点「保存」应用修改，关闭则放弃。',
+        )
         if (renamed) {
           hint = sameAppearance({ ...original, name: draft.name }, draft)
             ? L(

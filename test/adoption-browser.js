@@ -306,9 +306,11 @@ async function chatEdits() {
   // A starter stays a preview until Save, then becomes the AI's local edit target.
   const starter = { name: 'Lumi', species: 'rabbit', color: '#b6a0ef' }
   const rabbit = { ...starter, name: 'Mist', color: '#8ca6d1' }
-  await page.evaluate(() => {
+  const mockClipboard = () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.promptText = text) } })
-  })
+  }
+  await page.addInitScript(mockClipboard)
+  await page.evaluate(mockClipboard)
   await choose(page, 'Milo')
   await page.waitForFunction(() => window.painted.has('Choose a starter'))
   await choose(page, 'Choose a starter')
@@ -319,6 +321,7 @@ async function chatEdits() {
   await choose(page, 'Copy to edit this look. Paste into your current AI chat to continue.')
   await page.waitForFunction(() => window.promptText)
   const livePrompt = await page.evaluate(() => window.promptText)
+  assert.match(livePrompt, /Keep that tab open/)
   const live = livePrompt.match(/node edit\.mjs live (http:\/\/127\.0\.0\.1:\d+\/) ([\da-f-]{36})/i)
   assert.equal(live?.[1], base)
   assert.deepEqual(JSON.parse(livePrompt.split('\n').at(-1)), starter)
@@ -338,11 +341,19 @@ async function chatEdits() {
     assert.equal(result.request().headers()['x-zoo-local'], '1')
     assert.deepEqual(await result.json(), { revision, design })
     await page.waitForFunction((name) => window.painted.has(name) && window.painted.has('Save'), design.name)
+    if (design.name === 'Haze') {
+      // The second live command must reach the reloaded tab with the original session ID.
+      await page.reload()
+      await page.waitForFunction(() => window.painted.has('Haze') && window.painted.has('Save'))
+    }
     assert.deepEqual(writes, [])
     assert.deepEqual(show(), starterAnimal)
   }
   await save(204)
   assert.equal((await fetch(endpoint, { headers: { 'X-Zoo-Local': '1' } })).status, 204)
+  const home = page.locator('canvas[aria-label="Mist (yours), Capybara, Yuzu"]')
+  await home.or(page.locator('canvas[aria-label="Mist · by you"]')).waitFor()
+  if (await home.isVisible()) await choose(page, 'Mist')
   await page.locator('canvas[aria-label="Mist · by you"]').waitFor()
   assert.deepEqual(show(), rabbit)
   assert.deepEqual(writes, [['PUT', base + 'mine.js']])
@@ -352,11 +363,12 @@ async function chatEdits() {
   await choose(page, 'Edit')
   await page.waitForFunction(() => window.painted.has('Copy desktop prompt'))
   const guide = await page.evaluate(() => [...window.painted].join(' '))
-  assert.match(guide, /ChatGPT mobile can['’]t open this folder/i)
-  assert.match(guide, /zoo\.voce\.chat/)
+  for (const app of ['Codex', 'Cursor', 'Claude Code']) assert.ok(guide.includes(app))
   await choose(page, 'Copy desktop prompt')
   await page.waitForFunction(() => window.painted.has('Paste into your desktop chat'))
   const prompt = await page.evaluate(() => window.promptText)
+  assert.match(prompt, /built-in browser/)
+  assert.match(prompt, /Reuse my Zoo tab/)
   for (const part of ['AGENTS.md', 'node edit.mjs show', 'node edit.mjs preview', new URL(base).origin]) {
     assert.ok(prompt.includes(part), 'Missing local edit instruction ' + part)
   }
@@ -367,6 +379,9 @@ async function chatEdits() {
   assert.deepEqual(writes, [])
 
   await page.goto(preview({ name: 'Pip', species: 'fox', color: '#91d9bd' }))
+  await page.waitForFunction(() => window.painted.has('Pip') && window.painted.has('Save'))
+  assert.equal(page.url(), viewer)
+  await page.reload()
   await page.waitForFunction(() => window.painted.has('Pip') && window.painted.has('Save'))
   assert.equal(page.url(), viewer)
   assert.deepEqual(writes, [])
@@ -385,6 +400,7 @@ async function chatEdits() {
   assert.equal(readFileSync(mine, 'utf8'), localAnimal(newer))
   await page.reload()
   await page.locator('canvas[aria-label="Echo (yours), Capybara, Yuzu"]').waitFor()
+  assert.equal(await page.evaluate(() => window.painted.has('Save')), false, 'Discard the stale preview')
 
   // A cumulative follow-up patch must keep the original drawing, even
   // though neither prompt nor preview URL contains the owner's sketch.

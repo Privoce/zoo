@@ -63,6 +63,8 @@ export function capiAssets(pack, snapshotScript) {
     'social.js',
     'starter.js',
     'typing.js',
+    'draft.js',
+    'launch.mjs',
     'run.mjs',
   ]) {
     offline[name] = readFileSync(new URL('../public/' + name, import.meta.url))

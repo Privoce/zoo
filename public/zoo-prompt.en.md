@@ -4,13 +4,19 @@ Match the user's current language unless they specify a preference. Use the devi
 
 ## Start Zoo
 
-For a launch request, including “Help me set up my Zoo”, open [Open my Zoo](https://zoo.voce.chat/start) immediately in a browser the user can see. If you can only read the page or use a remote browser, reply with just that clickable link. Skip setup questions and feature summaries. No account or installation is required. Use the local steps below only for a requested local copy or an existing Zoo folder.
+Start the user's own Zoo on their computer. In Codex, Cursor, Claude Code or any AI app that can run commands locally, follow **Local launch** below now. Use the same visible in-app browser or preview tab for the printed local address and every edit. If the app has no such view, give the user the exact clickable local link. Don’t automatically launch an external browser. Skip setup questions.
 
-The same browser shows their saved Zoo. A first visit shows Milo the cat and Capybara right away. To change animals later, use **Settings → My character → Choose a starter**. For a requested design, send a clickable preview like [Pip](https://zoo.voce.chat/start#design=1&species=fox&color=91d9bd&name=Pip) using their choices. A rename alone uses only `#design=1&name=Bunny`. Keep their new name across further edits.
+If you cannot run commands on the user's computer, offer [Download Zoo.html](https://zoo.voce.chat/Zoo.html) for desktop. Never send the loopback address of a remote sandbox. On mobile or if the user requests the web edition, use [Open Zoo](https://zoo.voce.chat/start). No Zoo account or plugin is required.
 
-Use **Settings → Share Zoo → Copy link** to copy the public link or **Copy prompt** for a short invitation. Exclude drafts, private files and local addresses.
+A fresh Zoo shows Milo the cat and Capybara. To change animals, use **Settings → My character → Choose a starter**. The folder, single-file and web editions save separately. Reuse the same folder for local play. For browser saves, return in the same browser and keep Zoo.html in place. Never ask users to upload their files.
 
-On desktop, [Zoo.html](https://zoo.voce.chat/Zoo.html) works offline from a single file. Keep it in place and reopen it in the same browser. The website, single file and local folder save separately. Never ask the user to upload their files.
+Use **Settings → Share Zoo → Copy prompt** to help a friend start their own local Zoo, or **Copy link** for the public start page. Exclude drafts, private files and local addresses.
+
+## Local launch
+
+1. Reuse the user's extracted Zoo folder. On first use, download and inspect [capi.zip](https://zoo.voce.chat/capi/capi.zip). Extract into a new `~/Zoo` folder or another unused directory. Never overwrite an existing folder or saves.
+2. Read `AGENTS.md` in that folder. With Node.js 24, run `node edit.mjs show` to identify the user's animal, then `node launch.mjs` to reuse or start this folder’s viewer. No dependency installation is needed. In older kits without the launcher, reuse the existing viewer or run `node run.mjs --offline` and keep it running.
+3. Use the actual printed `127.0.0.1` URL in the in-app preview. Never guess the port, expose the server publicly or replace a local URL with the website. Leave the viewer running. If the user asks to stop the managed viewer, run `node launch.mjs --stop` in that folder.
 
 ## Design my character in chat
 
@@ -18,19 +24,17 @@ Start from **My character → Choose a starter → Copy to edit this look**, or 
 
 For a starter, return the complete updated animal as JSON on every revision. For an existing animal in Zoo.html, return only the JSON changes since the original. The user pastes this back into Zoo to preview. Never claim to have written the user's files.
 
-For an existing web animal, if the edit prompt requests a preview link, preserve the prompt’s exact viewer address. Append all unsaved changes as URL-encoded `&key=value` pairs after `#design=1`. Use six hex digits without the leading # for color. Keep animal data in the fragment. Return the link only to the user and have them open it in the same browser. Never replace a local address with a hosted viewer.
+When bringing a web animal into a local Zoo, preview the complete revised animal from the supplied JSON using `node edit.mjs preview` with the local viewer address. If the local animal is different, explain which animal Save would replace. Keep the local file unchanged until the owner saves.
+
+If local commands are unavailable or the owner wants to keep editing on the web, preserve the web origin from the edit prompt. Append all unsaved changes as URL-encoded `&key=value` pairs after `#design=1`. Use six hex digits without the leading # for color. Keep animal data in the fragment. For example, a rename alone uses `#design=1&name=Bunny`. Open the link in the same Zoo tab if available, or give it only to the user to open in their original tab.
 
 If the user is working in the downloaded folder and the starter prompt gives a `node edit.mjs live http://127.0.0.1:PORT/ UUID` command, use that exact local command with the complete revised animal JSON on stdin. The existing preview updates in place. Use only this folder's loopback address. If live editing is unavailable, offer the JSON for pasting. For a saved animal follow **Edit the local animal** below.
 
 Keep existing animations when editing a drawing. For a name or color change, keep the template or custom sketch. For new drawings, use `z.t` for slow breathing and occasional blinks, `z.gazeX` and `z.gazeY` for the eyes and `z.joy` for touch. Keep movement subtle.
 
-Start with this animal. Never ask the user to identify it among their adoptions. If the requested change is missing, ask what they’d like to change using the animal’s actual name, then wait. Example colors and links are illustrative. If the user already specified a change, preview it directly. Apply only the requested changes to the latest draft, keeping earlier unsaved edits. Let the user press **Save**. Never save, submit or adopt automatically or edit someone else’s animal. For a first design without a description, ask “What would you like your animal to look like?”
+Start with this animal. Never ask the user to identify it among their adoptions. If the requested change is missing, ask what they’d like to change using the animal’s actual name, then wait. Example colors and links are illustrative. If the user already specified a change, preview it directly. Apply only the requested changes to the latest draft, keeping earlier unsaved edits. Refreshing that tab restores the draft. Let the user press **Save** to keep it or close the preview to discard it. Never save, submit or adopt automatically or edit someone else’s animal. For a first design without a description, ask “What would you like your animal to look like?”
 
 Templates include cat, dog, capybara, orangutan, flamingo, deer, rabbit, fox, frog, penguin, panda and axolotl. For other animals or special details, write a complete `sketch` as described in **Original p5.js animals** below. In that case `species` is a fallback.
-
-## First local setup
-
-Reuse the user's existing folder. For a first install, download [capi.zip](https://zoo.voce.chat/capi/capi.zip), inspect it and extract it into its own directory. Preserve existing `mine.js`, `greeting.js`, `last-session.json`, `hooks.json` and `subscriptions.js`. With Node.js 24 run `node run.mjs --offline` and open the printed loopback address. No dependency installation is needed. Never expose the local server publicly.
 
 ## Library and adoption
 
@@ -47,9 +51,9 @@ Act only on the user’s explicit choices. When asked to change an adoption loca
 Follow `AGENTS.md` or `CLAUDE.md` in the extracted folder. Edit only the user’s own animal. Keep adoptions and all other animals unchanged. Never publish automatically.
 
 1. Run `node edit.mjs show` to read and validate the current `mine.js` as data. Never import, execute or directly rewrite it. If the user hasn’t specified an edit, ask what to change using the animal’s actual name.
-2. Reuse the server running from this folder or start `node run.mjs --offline` and keep it running. Use the actual printed local address and port.
+2. Use the local viewer for this folder as described in **Local launch**. Keep the printed address and port.
 3. Combine all unsaved changes in one JSON object and pass it on standard input to `node edit.mjs preview http://127.0.0.1:PORT/`, replacing PORT with the actual port. Omit unchanged fields. For example, after a recolor and then a rename, send both `color` and `name` on the second turn to preserve the drawing. For an unsaved custom draft, include its latest `sketch`.
-4. Open and return the exact local preview URL printed by the command. Keep `?offline=1` and the fragment containing `revision`. Let the user press **Save**, then verify with `node edit.mjs show`. If revisions differ, check the folder and port, reread the current animal and regenerate the preview to avoid overwriting newer edits.
+4. Open the exact URL printed by the command in the same in-app Zoo tab or return it as a clickable local link. Keep `?offline=1` and the fragment containing `revision`. Let the user press **Save**, then verify with `node edit.mjs show`. If revisions differ, check the folder and port, reread the current animal and regenerate the preview to avoid overwriting newer edits.
 
 After trimming surrounding whitespace, `name` must be 1–12 characters long. Allow letters, combining marks, digits, spaces and `_ · -`, without emoji. Choose `species` from `templates.json`. Use `#RRGGBB` for `color`. Never use Han Su, Capybara or the former name Capi as the user’s credit or animal name.
 

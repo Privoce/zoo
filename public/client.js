@@ -468,7 +468,7 @@ export function client({ change, notify, storage = localStorage }) {
     save()
   }
   // Only the selected starter in an open desktop kit can receive these
-  // drafts. Never poll the public site or write a preview to storage.
+  // drafts. Never poll the public site or write a preview into the saved Zoo.
   async function watchDraft(id, active, receive) {
     if (!localFiles) return
     let last

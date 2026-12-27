@@ -357,7 +357,7 @@ function chatGuides(zh = false) {
       action: zh ? '编辑' : 'Edit',
       title: zh ? '编辑动物' : 'Edit character',
       id: 'edit',
-      tool: /viewer\.html#design=1/,
+      tool: /node edit\.mjs preview/,
     },
     { action: publish, title: publish, id: 'publish' },
     { action: share, title: share, id: 'share' },
@@ -474,8 +474,7 @@ async function chatActions(page, animal, zh = false) {
     if (id === 'edit') {
       assert.ok(labels.join('').includes(animal.name), 'The guide names the animal being edited')
       const guide = labels.join(zh ? '' : ' ')
-      assert.match(guide, zh ? /当前浏览器打开预览/ : /preview in this browser/i)
-      assert.match(guide, zh ? /手机.*复制链接/ : /phone.*copy the link/i)
+      assert.match(guide, zh ? /同一个标签页/ : /same tab/i)
       assert.ok(!labels.includes(zh ? '复制电脑版提示词' : 'Copy desktop prompt'))
       await label(page, zh ? '「把我家动物的毛色改成淡紫色。」' : '“Give my animal a lavender coat.”')
       await click(page, copy)
@@ -483,8 +482,9 @@ async function chatActions(page, animal, zh = false) {
       const prompt = await page.evaluate(() => window.copied)
       assert.match(prompt, tool)
       assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
-      assert.ok(prompt.includes('https://zoo.voce.chat/viewer.html#design=1'))
-      assert.match(prompt, zh ? /只用文字/ : /reply in text only/i)
+      assert.ok(prompt.includes('https://zoo.voce.chat/start#design=1'))
+      assert.doesNotMatch(prompt, /viewer\.html/)
+      assert.match(prompt, zh ? /当前 AI 应用内/ : /this AI app’s built-in browser/)
       assert.doesNotMatch(prompt, /design_animal|&color=b7a4df/)
       assert.doesNotMatch(prompt, /submit_character|share_link|confirmPublic|private drawing note|Capybara|Yuzu/)
       const target = JSON.parse(prompt.trimEnd().split('\n').at(-1))
@@ -603,9 +603,7 @@ function promptLaunch(message, zh = false) {
     setupPrompt((english, chinese) => (zh ? chinese : english)),
   )
   const link = message.split('\n').at(-1)
-  assert.equal(link, startURL)
-  // Follow the copied link on this test's isolated server.
-  return base + new URL(link).pathname
+  assert.equal(link, startURL + (zh ? '.zh.md' : '.en.md'))
 }
 
 async function invite(page, native, zh = false) {
@@ -613,6 +611,9 @@ async function invite(page, native, zh = false) {
   const copy = zh ? '复制提示词' : 'Copy prompt'
   await label(page, zh ? '分享 Zoo' : 'Share Zoo')
   await label(page, copy)
+  await label(page, startURL + (zh ? '.zh.md' : '.en.md'))
+  const last = await label(page, zh ? '复制链接' : 'Copy link')
+  assert.ok(last.y + last.h / 2 < page.viewportSize().height, 'Sharing actions fit beneath the invitation')
   await surface(page)
   assert.equal(await page.evaluate(() => window.copied), undefined)
   assert.deepEqual(await page.evaluate(() => window.shares), [])
@@ -654,13 +655,14 @@ async function landing(width, height, name) {
   assert.equal(await page.evaluate(() => window.copied), startURL)
   await click(page, 'Copy AI prompt')
   await label(page, 'Paste into your AI chat')
-  const launch = promptLaunch(await page.evaluate(() => window.copied))
+  promptLaunch(await page.evaluate(() => window.copied))
+  const launch = base + new URL(startURL).pathname
   if (width >= 600) {
     const download = page.waitForEvent('download')
     await click(page, 'Download Zoo.html')
     assert.equal((await download).suggestedFilename(), 'Zoo.html')
   }
-  // The AI's link and the landing button both show a playable Zoo before any choices.
+  // The web fallback and landing button still let visitors play without installing the kit.
   await page.goto(launch)
   await home(page)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
@@ -691,7 +693,7 @@ async function landing(width, height, name) {
   await click(page, 'Copy prompt')
   await label(page, 'Paste into ChatGPT')
   const prompt = await page.evaluate(() => window.copied)
-  assert.ok(prompt.includes(site + '/viewer.html#design=1') && prompt.includes('No installation'))
+  assert.ok(prompt.includes(site + '/start#design=1') && prompt.includes('No installation'))
   assert.equal(await page.evaluate(() => window.draft), undefined)
   // Preview a reply from an ordinary chat without installing anything.
   const example = new URL(prompt.match(/\]\((https:\/\/[^)]+#design=1[^)]*)\)/)[1])
@@ -758,7 +760,8 @@ async function languages() {
   await check('zh', '开始体验', null)
   await click(page, '复制 AI 提示词')
   await label(page, '粘贴到 AI 对话中')
-  const launch = promptLaunch(await page.evaluate(() => window.copied), true)
+  promptLaunch(await page.evaluate(() => window.copied), true)
+  const launch = base + new URL(startURL).pathname
   await photo(page, 'locale-home-zh')
   await page.goto(launch)
   await home(page)
@@ -1067,6 +1070,18 @@ async function narrowKeyboard() {
   }
 }
 
+async function reloadPreview(page, name, save = 'Save') {
+  await label(page, save)
+  assert.equal(new URL(page.url()).hash, '', 'Preview data stays out of the address bar')
+  const saved = () => page.evaluate(() => localStorage.getItem('zoo:local:v1'))
+  const before = await saved()
+  await page.reload()
+  await label(page, name)
+  await label(page, save)
+  assert.equal(new URL(page.url()).hash, '')
+  assert.equal(await saved(), before, 'Reloading a preview must not commit it')
+}
+
 async function chooseStarter() {
   for (const [width, height, zh] of [
     [1280, 780, false],
@@ -1163,6 +1178,19 @@ async function chooseStarter() {
     await click(page, keep)
     await label(page, pick)
     assert.deepEqual(await stored(), { ...initial, pet: { ...pet, name: custom.name } })
+
+    // A pasted starter can still receive the next AI reply after reloading.
+    await click(page, pick)
+    await click(page, rabbit)
+    await click(page, copy)
+    await label(page, paste)
+    await reply({ name: 'Sunny' })
+    await reloadPreview(page, 'Sunny', save)
+    await label(page, paste)
+    await reply({ color: '#ffd93d' })
+    await nextPaint(page)
+    await click(page, save)
+    assert.deepEqual((await stored()).pet, { ...pet, name: 'Sunny', color: '#ffd93d' })
   }
 }
 
@@ -1171,6 +1199,17 @@ async function designDraft() {
   const viewer = base + '/viewer.html'
   const preview = viewer + '#design=1&name=Pip&species=fox&color=91d9bd'
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
+  await page.goto(viewer + '#design=1&color=ffd93d')
+  await reloadPreview(page, 'Milo')
+  assert.deepEqual((await stored()).pet, starterAnimal)
+  await click(page, 'Save')
+  await home(page)
+  const initial = await stored()
+  assert.deepEqual(initial.pet, { ...starterAnimal, color: '#ffd93d' })
+  await page.reload()
+  await home(page)
+  assert.deepEqual(await stored(), initial)
+
   await page.goto(preview)
   await label(page, 'My character')
   await label(page, 'Pip')
@@ -1178,10 +1217,10 @@ async function designDraft() {
   await noManualEditor(page)
   await surface(page)
   await photo(page, 'chat-design-mobile')
-  const initial = await stored()
-  assert.deepEqual(initial.pet, starterAnimal)
   assert.equal(page.url(), viewer, 'The preview fragment is consumed on arrival')
   await page.keyboard.press('Escape')
+  await home(page)
+  await page.reload()
   await home(page)
   assert.deepEqual(await stored(), initial)
 
@@ -1230,17 +1269,14 @@ async function renameDrawing() {
     await label(page, name)
     assert.deepEqual(await saved(), { ...pet, name: before })
     if (name === 'Bunny') {
+      await reloadPreview(page, name)
       // A second partial AI reply can arrive before the owner has saved the rename.
       await page.evaluate(() => {
         location.hash = 'design=1&color=f8a5c3'
       })
       await page.waitForFunction(() => !location.hash)
       await nextPaint(page)
-      await label(page, 'Save')
-      assert.ok(
-        await page.evaluate(() => window.paintedText.some((t) => t.text === 'Bunny')),
-        'A color-only edit lost the pending rename',
-      )
+      await reloadPreview(page, name)
       assert.deepEqual(await saved(), pet)
       pet.color = '#f8a5c3'
     }
@@ -1309,9 +1345,9 @@ async function drawerPages() {
 
 async function stalePreview() {
   const first = await canvas(390, 844)
-  const second = await first.context().newPage()
   await first.goto(designURL(base, { name: 'Pip' }))
-  await label(first, 'Pip')
+  await reloadPreview(first, 'Pip')
+  const second = await first.context().newPage()
   await second.goto(designURL(base, { name: 'Echo' }))
   await label(second, 'Echo')
   await click(second, 'Save')

@@ -222,8 +222,23 @@ test('old browser links point to start and there are no other data endpoints or 
   assert.match(start.headers.get('content-security-policy'), /connect-src 'self';/)
 })
 
-test('one start link gives chat readers a short launch guide and browsers the playable Zoo', async (t) => {
+test('the start link guides AI apps to launch a personal local Zoo and still plays in a browser', async (t) => {
   const { get } = await serve(t, undefined, false)
+  function checkLaunch(guide) {
+    for (const step of [
+      'https://zoo.voce.chat/capi/capi.zip',
+      '~/Zoo',
+      'AGENTS.md',
+      'node edit.mjs show',
+      'node launch.mjs',
+      'node run.mjs --offline',
+      '127.0.0.1',
+      'https://zoo.voce.chat/Zoo.html',
+    ])
+      assert.ok(guide.includes(step), step)
+    assert.ok(guide.indexOf('node launch.mjs') < guide.indexOf('https://zoo.voce.chat/Zoo.html'))
+    assert.doesNotMatch(guide, /viewer\.html|#design=1/)
+  }
   for (const lang of ['zh-CN', 'en-US']) {
     const reply = await get('/start', {
       headers: { accept: 'text/markdown, text/html;q=0.8', 'accept-language': lang },
@@ -233,18 +248,23 @@ test('one start link gives chat readers a short launch guide and browsers the pl
     const guide = await reply.text()
     assert.ok(guide.includes(lang === 'zh-CN' ? '打开 Zoo' : 'Start Zoo'))
     const zh = lang === 'zh-CN'
-    const link = zh ? '[打开我的 Zoo](https://zoo.voce.chat/start)' : '[Open my Zoo](https://zoo.voce.chat/start)'
-    assert.equal(guide.split('\n')[2], link)
-    assert.ok(guide.includes(zh ? '只回复上面这条可点击的链接' : 'reply with just the clickable link above'))
+    checkLaunch(guide)
+    const direct = await get(zh ? '/start.zh.md' : '/start.en.md')
+    assert.match(direct.headers.get('content-type'), /text\/markdown/)
+    assert.equal(await direct.text(), guide)
+    assert.ok(guide.includes(zh ? '沿用同一个标签页' : 'Reuse that tab for edits'))
+    assert.ok(guide.includes(zh ? '不要启动外部浏览器' : 'Don’t launch an external browser'))
+    assert.ok(guide.includes(zh ? '远程沙盒' : 'remote sandbox'))
+    assert.ok(guide.includes(zh ? '恢复草稿' : 'restores the draft'))
     assert.doesNotMatch(guide, /greeting|session\.mjs|hook|publish|submit|问好|投稿|发布/i)
-    assert.ok(guide.includes('https://zoo.voce.chat/start#design=1&species=fox'))
   }
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
   const html = await page.text()
   assert.match(html, /id="start-guide"/)
   assert.match(html, /src="\/app.js"/)
-  assert.match(html, /reply with just the clickable link above/)
-  assert.match(html, /只回复上面可点击的「打开我的 Zoo」链接/)
+  checkLaunch(html)
+  assert.match(html, /built-in browser or preview/)
+  assert.match(html, /不要启动外部浏览器/)
   assert.match(await (await get('/robots.txt')).text(), /Allow: \//)
 })
 

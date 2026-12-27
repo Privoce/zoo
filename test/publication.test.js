@@ -23,19 +23,24 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('both invitations request an immediate launch with a link-only fallback and match the README', () => {
+test('both invitations launch a personal local Zoo in the AI app and match the README', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.match(request, translate(/Open this link in my browser now/, /直接在我的浏览器里打开/))
+    assert.match(request, translate(/Run my own local Zoo on this computer/, /在我电脑上运行自己的本地 Zoo/))
+    assert.match(request, translate(/reuse my Zoo folder or download the kit/, /复用我的 Zoo 文件夹或下载套件/))
     assert.match(
       request,
-      translate(/just a clickable “Open my Zoo” link/, /只回复一个可以点击的「打开我的 Zoo」链接/),
+      translate(/printed local URL in this AI app’s preview/, /当前 AI 应用内的预览.*本机地址/),
     )
-    assert.deepEqual(links, ['https://zoo.voce.chat/start'])
+    assert.match(request, translate(/reuse that tab for edits/, /后续修改复用这个标签页/))
+    assert.match(request, translate(/Send the local link/, /发本机链接/))
+    assert.match(request, translate(/Zoo\.html download/, /Zoo\.html 下载链接/))
+    assert.match(request, translate(/Don’t launch an external browser/, /不要启动外部浏览器/))
+    assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
     assert.ok(readme.includes('\n' + text + '\n'))
-    assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private/i)
+    assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private|viewer\.html|127\.0\.0\.1|localhost/i)
   }
 })
 

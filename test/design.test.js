@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  chatPrompt,
   designPreview,
   designURL,
   editPrompt,
@@ -10,6 +11,20 @@ import {
   validateDesign,
 } from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
+
+test('chat, web and local edits reuse the in-app preview with a link fallback', () => {
+  const folder = editPrompt(starterAnimal, { viewer: 'http://127.0.0.1:4999' })
+  for (const prompt of [chatPrompt(), editPrompt(starterAnimal), folder]) {
+    assert.match(prompt, /this AI app’s built-in browser or preview/)
+    assert.match(prompt, /Reuse my Zoo tab/)
+    assert.match(prompt, /If unavailable, send a clickable Markdown link/)
+    assert.match(prompt, /Don’t launch an external browser/)
+    assert.doesNotMatch(prompt, /reply in text only/i)
+    assert.match(prompt, /Only I save/)
+  }
+  assert.match(folder, /use the exact local URL it prints/)
+  assert.doesNotMatch(folder, /zoo\.voce\.chat|viewer\.html/)
+})
 
 test('Edit carries only the personal drawing into chat', () => {
   const pet = {
@@ -39,11 +54,15 @@ test('Edit carries only the personal drawing into chat', () => {
   )
 })
 
-test('web edit links keep the origin that owns the animal while new previews use Zoo’s domain', () => {
+test('web edits favor a personal local copy and keep the original web origin as fallback', () => {
   for (const viewer of [undefined, 'https://zoo.voce.chat', 'https://zoo-mcp-library.vercel.app']) {
     const text = editPrompt(starterAnimal, { viewer })
-    assert.ok(text.includes((viewer ?? 'https://zoo.voce.chat') + '/viewer.html#design=1'))
-    assert.doesNotMatch(text, /node edit\.mjs/)
+    const fallback = (viewer ?? 'https://zoo.voce.chat') + '/start#design=1'
+    assert.ok(text.includes(fallback))
+    assert.ok(text.includes('https://zoo.voce.chat/start.en.md'))
+    assert.match(text, /node edit\.mjs preview/)
+    assert.ok(text.indexOf('node edit.mjs preview') < text.indexOf(fallback))
+    assert.doesNotMatch(text, /viewer\.html/)
   }
 })
 

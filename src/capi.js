@@ -38,7 +38,9 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
     starter: starterAnimal,
     local: {
       guide: 'AGENTS.md',
-      start: 'node run.mjs --offline',
+      start: 'node launch.mjs',
+      stop: 'node launch.mjs --stop',
+      foreground: 'node run.mjs --offline',
       inspect: 'node edit.mjs show',
       preview: 'node edit.mjs preview http://127.0.0.1:PORT/',
     },

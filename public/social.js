@@ -331,16 +331,10 @@ export function socialPages({
         // The copy action remains available without a native share sheet.
       }
     }
-    block(
-      L(
-        'Send this to a friend. They can paste it into their AI chat.',
-        '发给朋友，粘贴到他们的 AI 对话里就能开始。',
-      ),
-      {
-        color: ink,
-        size: 17,
-      },
-    )
+    block(L('Paste this into an AI chat.', '把这段话粘贴到 AI 对话里。'), {
+      color: ink,
+      size: 17,
+    })
     block(text, { shade: true, size: 15, color: ink })
     if (d.native)
       button(
@@ -456,8 +450,8 @@ export function socialPages({
     block(
       net.localFiles
         ? L(
-            `To edit ${me.pet.name}, open this Zoo folder in Codex or Claude Code on your computer. Paste the prompt, then preview and save here.`,
-            `想改${me.pet.name}？在电脑上用 Codex 或 Claude Code 打开这个 Zoo 文件夹，粘贴提示词，再回到这里预览和保存。`,
+            `To edit ${me.pet.name}, open this Zoo folder in Codex, Cursor or Claude Code. Paste the prompt into that chat.`,
+            `想改${me.pet.name}？用 Codex、Cursor 或 Claude Code 打开这个 Zoo 文件夹，把提示词粘贴到对话里。`,
           )
         : L(
             `Tell your AI what you’d like to change about ${me.pet.name}. Choose Save when the preview feels right.`,
@@ -475,12 +469,12 @@ export function socialPages({
         }),
       net.localFiles
         ? L(
-            'ChatGPT mobile can’t open this folder directly. On your phone, use My character → Edit at zoo.voce.chat. Phone and computer saves are separate.',
-            '手机上的 ChatGPT 无法直接打开这个文件夹。用手机浏览器打开 zoo.voce.chat，点「我的动物 → 编辑」。手机和电脑的存档相互独立。',
+            'Keep this tab open in your AI app. If it gives you a local link, open it in the same tab. Save here to update your Zoo folder.',
+            '在 AI 应用里保留这个标签页。收到本机链接时，用同一个标签页打开。点「保存」即可更新本地文件夹。',
           )
         : L(
-            'Paste the prompt into ChatGPT Free or your AI chat. Open the preview in this browser. On a phone, you may need to copy the link from the app.',
-            '把提示词粘贴到 ChatGPT 免费版或其他 AI 对话里，再用当前浏览器打开预览。如果手机自动在 App 内打开链接，请复制链接到这个浏览器。',
+            'Paste the prompt into your AI chat. Open each preview in the same tab to keep your draft.',
+            '把提示词粘贴到 AI 对话里。每次都用同一个标签页打开预览，就能接着修改草稿。',
           ),
     )
     return L('Edit character', '编辑动物')

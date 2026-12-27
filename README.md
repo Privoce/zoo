@@ -1,45 +1,45 @@
 # Zoo
 
-**[Open Zoo · 打开动物园](https://zoo.voce.chat/start)**
+Your Zoo runs on your computer. Start it from your AI chat, or [download Zoo.html](https://zoo.voce.chat/Zoo.html) and open the file offline. On a phone, [open Zoo on the web](https://zoo.voce.chat/start). No Zoo account, plugin or AI subscription required.
 
-Your Zoo opens right away. On your first visit, you’ll see Milo the cat and Capybara. Return in the same browser to see your saved Zoo. No Zoo account, plugin or AI subscription required.
-
-第一次打开就能看到小猫 Milo 和水豚 Capybara。用同一个浏览器回来，就能看到自己保存的动物园。无需注册、安装插件或订阅 AI 服务。
+你的动物园在自己的电脑上运行。可以在 AI 对话里启动，也可以[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 后离线打开。手机上可以[打开网页版](https://zoo.voce.chat/start)。无需注册、安装插件或订阅 AI 服务。
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
 ## Start in chat · 从对话开始
 
-If you prefer to start in your AI chat, paste one of these messages. 也可以直接复制下面任意一段到当前 AI 对话。
+Paste either message into Codex, Cursor, Claude Code or another AI chat. A local assistant can start your Zoo and show it alongside the chat if the app has a built-in preview. Otherwise, follow the link it sends.
+
+将下面任意一段粘贴到 Codex、Cursor、Claude Code 或其他 AI 对话中。能操作本机的助手可以直接启动你的动物园。支持应用内预览时，可以边聊边玩。否则点 AI 回复的链接即可。
 
 ```text
-Open this link in my browser now. If you can’t, reply with just a clickable “Open my Zoo” link.
-https://zoo.voce.chat/start
+Run my own local Zoo on this computer. Follow the guide below to reuse my Zoo folder or download the kit. Open the printed local URL in this AI app’s preview and reuse that tab for edits. No preview? Send the local link. Can’t run locally? Send the Zoo.html download. Don’t launch an external browser.
+https://zoo.voce.chat/start.en.md
 ```
 
 ```text
-请直接在我的浏览器里打开下面的链接。如果无法打开，只回复一个可以点击的「打开我的 Zoo」链接。
-https://zoo.voce.chat/start
+请按下面的指南在我电脑上运行自己的本地 Zoo。复用我的 Zoo 文件夹或下载套件，在当前 AI 应用内的预览里打开启动时输出的本机地址，后续修改复用这个标签页。没有预览就发本机链接，无法本地运行就发 Zoo.html 下载链接。不要启动外部浏览器。
+https://zoo.voce.chat/start.zh.md
 ```
 
 ## Make it yours · 设计你的动物
 
 1. Open **Settings → My character**. Use **Edit → Copy prompt** to edit your animal, or **Choose a starter** to try another one. On a starter, choose **Use as is** or **Copy to edit this look**.
 2. Paste the prompt into your current AI chat and describe a change. Try “Give Bean a lavender coat.”
-3. Paste the reply back into Zoo for a starter or the single-file edition. For an existing web character, open the preview link in the same browser. Keep refining the design in chat. Choose **Save** when you like it.
+3. Keep the same Zoo tab open for previews. The folder edition can update a starter directly. For a web starter or any edit in Zoo.html, paste the reply back into Zoo. Refreshing the same tab restores your draft. Choose **Save** to keep it or close the preview to discard it.
 
-在「设置 → 我的动物」里，点「编辑」复制提示词。想换一只就点「选择初始动物」，然后点「直接使用」或「复制提示词，修改造型」。粘贴到当前 AI 对话，说「把我的动物变成淡紫色」。新建动物或使用单文件版时，把回复粘回 Zoo 预览。修改已有网页动物时，在同一浏览器打开预览链接，满意再保存。手机和电脑浏览器都可以这样做。
+在「设置 → 我的动物」里，点「编辑」复制提示词。想换一只就点「选择初始动物」，然后点「直接使用」或「复制提示词，修改造型」。粘贴到当前 AI 对话，说「把我的动物变成淡紫色」。在原标签页里预览，刷新后草稿仍在。文件夹版可以直接更新初始动物。网页版新建动物或使用单文件版时，把回复粘回 Zoo。满意就点「保存」，关闭预览则放弃草稿。
 
-**Settings → Share Zoo → Copy link** copies [the start link](https://zoo.voce.chat/start). **Copy prompt** gives friends a short setup message. Neither includes your character or saved data.
+**Settings → Share Zoo → Copy link** copies [the start link](https://zoo.voce.chat/start). **Copy prompt** lets friends start their own local Zoo. Neither includes your character or saved data.
 
-点「设置 → 分享 Zoo → 复制链接」把入口发给朋友，也可复制简短的设置提示词。朋友会打开自己的动物园。
+点「设置 → 分享 Zoo → 复制链接」把入口发给朋友，也可以复制提示词，让朋友在自己的电脑上启动 Zoo。
 
 ## Play offline · 离线使用
 
 - [**Zoo.html**](https://zoo.voce.chat/Zoo.html) — Download this one file on a computer. Open it in a browser and keep it in the same place. 双击打开，离线即可使用。下次用相同浏览器打开原文件。
-- [**Codex / Claude Code**](https://zoo.voce.chat/capi/capi.zip) — Extract the folder, open it in your AI app and run `node run.mjs --offline` with Node.js 24. The starter prompt lets your local AI update the live canvas. 解压后用 AI 打开文件夹，运行上述命令。将初始动物的提示词粘贴到对话，AI 可直接更新本机预览。无需安装依赖。
+- [**Codex / Cursor / Claude Code**](https://zoo.voce.chat/capi/capi.zip) — Extract the folder, open it in your AI app and run `node launch.mjs` with Node.js 24. Reuse that folder next time. The starter prompt lets your local AI update the live canvas. 解压后用 AI 打开文件夹，运行上述命令。将初始动物的提示词粘贴到对话，AI 可直接更新本机预览。无需安装依赖。
 
-The web, single-file and folder editions have separate saves. Clearing browser data can erase browser saves. 网页、单文件和文件夹各自保存。清除浏览器数据可能会丢失存档。
+The folder edition keeps saves in your Zoo folder. Web and single-file saves stay in their original browser. Changing browsers or clearing browser data can hide or erase them. 文件夹版把存档保存在自己的 Zoo 文件夹里。网页版和单文件版分别保存在原浏览器里，切换浏览器或清理数据可能导致存档无法读取。
 
 [Local setup · 本地操作](docs/local.md) · [English AI guide](public/zoo-prompt.en.md) · [中文 AI 指南](public/zoo-prompt.md)
 
