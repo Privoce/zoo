@@ -1,5 +1,5 @@
 import { portrait } from './animals.js'
-import { chatPrompt, publicationPrompt, setupPrompt } from './design.js'
+import { editPrompt, publicationPrompt, setupPrompt } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
@@ -170,8 +170,9 @@ export function socialPages({
   if (page === 'menu') {
     const pet = me.pet
     const actions = [
-      { title: publishTitle, icon: 'right', run: () => open('publish') },
-      { title: shareTitle, icon: 'right', run: () => open('share') },
+      { title: L('Edit', '编辑'), run: () => open('edit') },
+      { title: publishTitle, run: () => open('publish') },
+      { title: shareTitle, run: () => open('share') },
     ]
     const feed = { title: feedTitle(), run: () => open('journal') }
     const voice = {
@@ -187,10 +188,6 @@ export function socialPages({
           voice,
           { title: 'MCP', run: () => open('connect') },
           { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download() },
-          {
-            title: L('Copy AI prompt', '复制 AI 提示词'),
-            run: () => clipboard(net.localFiles ? chatPrompt(undefined, location.origin) : chatPrompt()),
-          },
         ]
     animalDetail({ ...pet, author: me.sketchAuthor }, actions, more, profileLink(me.sketchAuthor))
     return pet.name
@@ -462,6 +459,58 @@ export function socialPages({
     }
     return 'MCP'
   }
+  function chatGuide(example, prompt, hint) {
+    if (widget && (!widget.chatPrompt || d.manual)) {
+      block(L('Ask in this chat', '在当前对话中说'))
+      block(example, { size: 17, color: ink, shade: true })
+      return
+    }
+    if (page === 'edit') block(example, { size: 17, color: ink, shade: true })
+    if (widget) {
+      button(
+        L('Continue in chat', '在对话中继续'),
+        async () => {
+          if (d.busy) return
+          const text = prompt()
+          d.busy = true
+          try {
+            await widget.chatPrompt(text)
+            if (s.data === d) close()
+          } catch {
+            d.manual = true
+          } finally {
+            d.busy = false
+          }
+        },
+        { primary: true },
+      )
+    } else {
+      block(hint)
+      button(
+        L('Copy prompt', '复制提示词'),
+        () => clipboard(prompt(), L('Paste into your AI chat', '粘贴到 AI 对话中')),
+        { primary: true },
+      )
+    }
+  }
+  if (page === 'edit') {
+    block(
+      L(
+        'Tell your AI what you’d like to change. Choose Save when the preview feels right.',
+        '告诉 AI 你想怎么改。预览满意后，点「保存」。',
+      ),
+      { size: 17, color: ink },
+    )
+    chatGuide(
+      L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
+      () => editPrompt({ inChat: Boolean(widget), viewer: net.localFiles ? location.origin : undefined }),
+      L(
+        'Paste the prompt into your AI chat, then open the preview link in this browser.',
+        '把提示词粘贴到 AI 对话里，再用这个浏览器打开预览链接。',
+      ),
+    )
+    return L('Edit character', '编辑动物')
+  }
   if (page === 'publish' || page === 'share') {
     const publishing = page === 'publish'
     const ask = publishing
@@ -483,47 +532,19 @@ export function socialPages({
     if (publishing && me.pet.sketch)
       block(L('Your drawing includes its code and comments.', '作品包含绘图源码和注释。'))
     gap(6)
-    if (widget) {
-      if (widget.chatPrompt && !d.manual) {
-        button(
-          L('Continue in chat', '在对话中继续'),
-          async () => {
-            if (d.busy) return
-            const text = prompt()
-            d.busy = true
-            try {
-              await widget.chatPrompt(text)
-              if (s.data === d) close()
-            } catch {
-              d.manual = true
-            } finally {
-              d.busy = false
-            }
-          },
-          { primary: true },
-        )
-      } else {
-        block(L('Ask in this chat', '在当前对话中说'))
-        block(ask, { size: 17, color: ink, shade: true })
-      }
-    } else {
-      block(
-        publishing
-          ? L(
-              'Paste this prompt into ChatGPT or another AI connected to Zoo.',
-              '把提示词粘贴到已连接 Zoo 的 ChatGPT 或其他 AI 对话中。',
-            )
-          : L(
-              'Paste this prompt into the chat where you published your animal.',
-              '把提示词粘贴到当初发布这只动物的对话中。',
-            ),
-      )
-      button(
-        L('Copy prompt', '复制提示词'),
-        () => clipboard(prompt(), L('Paste into your AI chat', '粘贴到 AI 对话中')),
-        { primary: true },
-      )
-    }
+    chatGuide(
+      ask,
+      prompt,
+      publishing
+        ? L(
+            'Paste this prompt into ChatGPT or another AI connected to Zoo.',
+            '把提示词粘贴到已连接 Zoo 的 ChatGPT 或其他 AI 对话中。',
+          )
+        : L(
+            'Paste this prompt into the chat where you published your animal.',
+            '把提示词粘贴到当初发布这只动物的对话中。',
+          ),
+    )
     return publishing ? publishTitle : shareTitle
   }
 }

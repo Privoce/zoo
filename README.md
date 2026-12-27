@@ -6,7 +6,7 @@
 https://zoo-mcp-library.vercel.app/mcp
 ```
 
-**在 AI 对话里设计你的动物**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，或在网页版和本地版点「我的动物 → ••• → 复制 AI 提示词」。粘贴到对话，告诉 AI「把我的动物变成一只薄荷绿的小狐狸，叫小满」。可以接着说「耳朵再短一点」。预览时原来的动物保持不变，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
+**在 AI 对话里设计你的动物**　点「我的动物 → 编辑 → 复制提示词」，或在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」。将提示词粘贴到 AI 对话，说「把我的动物变成一只薄荷绿的小狐狸，叫小满」。在 ChatGPT 组件里可以点「在对话中继续」，也可以直接在原对话里说。看过预览后，可以接着说「耳朵再短一点」，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
 
 **ChatGPT 桌面版**　也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
 
@@ -28,7 +28,7 @@ https://zoo-mcp-library.vercel.app/mcp
 
 在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
 
-**你的第一只动物是 Milo。** 这只英短蓝猫有一双琥珀色的眼睛。点它，选择「想发布你的动物吗？」或「有什么想分享的吗？」，把提示词带到 AI 对话中。改名和改形象都在 AI 对话里完成。网页版保存在当前浏览器，使用本地版时可以直接请 Codex 修改 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
+**你的第一只动物是 Milo。** 这只英短蓝猫有一双琥珀色的眼睛。只有自己的动物会显示「编辑」按钮。打开「我的动物」还可以选择「想发布你的动物吗？」或「有什么想分享的吗？」，把提示词带到 AI 对话中。网页版保存在当前浏览器，使用本地版时可以直接请 Codex 修改 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 

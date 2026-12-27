@@ -91,7 +91,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   }
 
   function draw(right, cy) {
-    const { ink, paper, spot, line } = state.theme
+    const { ink, paper, spot } = state.theme
     const amount = progress()
     const size = p.width < 600 ? 15 : 17
     if (!state.settings) {
@@ -133,13 +133,9 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     ui.rule(x, top + header - 1, r, top + header - 1, ink)
     items.forEach((item, i) => {
       const y = top + header + i * row
-      const center = y + row / 2
       const active = state.settings && ui.hit(item.key, item.name(), left, y, pane, row, () => choose(item.key))
-      const color = active ? spot : ink
-      ui.label(item.name(), x, center, 17, { color, weight: 520 })
-      if (!nested) ui.glyph('right', r - 10, center, 20, color)
-      else if (item.key === language()) ui.glyph('check', r - 10, center, 20, spot)
-      ui.rule(x, y + row, r, y + row, line, 0.8)
+      const icon = nested ? (item.key === language() ? 'check' : null) : 'right'
+      ui.drawerRow(item.name(), x, r, y, row, active, icon)
     })
   }
   return {

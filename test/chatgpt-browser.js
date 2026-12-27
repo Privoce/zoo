@@ -156,7 +156,12 @@ async function check(resource, view, message, decline = false) {
     })
     let count = 0
     const publish = 'Ready to publish?'
-    for (const action of [publish, 'Have something to share?']) {
+    for (const [action, example] of [
+      ['Edit', '“Give my animal a lavender coat.”'],
+      [publish, '“Publish my animal to Zoo.”'],
+      ['Have something to share?', '“Share this link on my animal’s feed.”'],
+    ]) {
+      const title = action === 'Edit' ? 'Edit character' : action
       await focusAction('Milo')
       await canvas.press('Enter')
       await labelled('Milo · by you')
@@ -165,8 +170,9 @@ async function check(resource, view, message, decline = false) {
       await canvas.press('Enter')
       const guidance = 'Ask in this chat'
       await waitForPaint(acceptsText ? 'Continue in chat' : guidance)
-      await labelled(action)
-      await waitForPaint(action)
+      await labelled(title)
+      await waitForPaint(title)
+      if (action === 'Edit') await waitForPaint(example)
       assert.equal(await page.evaluate(() => window.messages.length), count, 'Opening a page must not send')
       if (acceptsText) {
         await focusAction('Continue in chat')
@@ -176,8 +182,11 @@ async function check(resource, view, message, decline = false) {
         const sent = await page.evaluate(() => window.messages.at(-1))
         const text = sent.content[0].text
         assert.deepEqual(sent, { role: 'user', content: [{ type: 'text', text }] })
-        assert.match(text, /confirmPublic=false/)
-        if (action === publish) {
+        if (action !== 'Edit') assert.match(text, /confirmPublic=false/)
+        if (action === 'Edit') {
+          assert.match(text, /design_animal/)
+          assert.doesNotMatch(text, /submit_character|share_link|confirmPublic/)
+        } else if (action === publish) {
           assert.match(text, /submit_character/)
           assert.deepEqual(JSON.parse(text.split('\n').at(-1)), starterAnimal)
         } else {
@@ -187,9 +196,7 @@ async function check(resource, view, message, decline = false) {
       }
       if (!acceptsText || decline) {
         await waitForPaint(guidance)
-        await waitForPaint(
-          action === publish ? '“Publish my animal to Zoo.”' : '“Share this link on my animal’s feed.”',
-        )
+        await waitForPaint(example)
         await canvas.press('Tab')
         await labelled('Back')
         await canvas.press('Escape')

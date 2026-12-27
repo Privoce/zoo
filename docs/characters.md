@@ -23,7 +23,7 @@ function drawAnimal(p, z) {
 ```
 
 - **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
-- **Change your animal in chat.** On the web or in your local Zoo, choose **My character → ••• → Copy AI prompt**. The [homepage](https://zoo-mcp-library.vercel.app/) also offers **Copy for ChatGPT**. Paste the prompt into chat and describe your changes or share your drawing. Refine the preview in chat. Your animal stays as it was until you press **Save**. With a local folder, you can also ask Codex to update `mine.js` directly.
+- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. In the ChatGPT widget, choose **Continue in chat** or ask directly in the same conversation. Refine the preview and press **Save** when you’re ready. With a local folder, you can also ask Codex to update `mine.js` directly.
 - **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor. For a `ZOO/2` sketch, edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
 ## Submit your drawing

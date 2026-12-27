@@ -178,6 +178,20 @@ async function chatEdits() {
     assert.equal(readFileSync(subscriptions, 'utf8'), adopted)
   }
   const viewer = base + 'viewer.html'
+  // The local handoff must stay in this kit, even when the AI has no MCP.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.promptText = text) } })
+  })
+  await choose(page, 'Milo')
+  await page.waitForFunction(() => window.painted.has('Edit'))
+  await choose(page, 'Edit')
+  await page.waitForFunction(() => window.painted.has('Copy prompt'))
+  await choose(page, 'Copy prompt')
+  const prompt = await page.evaluate(() => window.promptText)
+  assert.ok(prompt.includes(viewer + '#design=1&color=b7a4df'))
+  assert.doesNotMatch(prompt, /vercel\.app|submit_character|share_link/)
+  assert.deepEqual(writes, [])
+
   await page.goto(viewer + '#design=1&name=Pip&species=fox&color=91d9bd')
   await page.waitForFunction(() => window.painted.has('Pip') && window.painted.has('Save'))
   assert.equal(page.url(), viewer)

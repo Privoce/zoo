@@ -124,6 +124,14 @@ export function press(p, state) {
     } else c.stroke(new Path2D(paths[name] || paths.right))
     c.restore()
   }
+  function drawerRow(title, x, right, y, height, active, icon = 'right') {
+    const { ink, spot, line } = state.theme
+    const color = active ? spot : ink
+    const center = y + height / 2
+    label(title, x, center, 17, { color, weight: 520, max: right - x - 30 })
+    if (icon) glyph(icon, right - 10, center, 20, icon === 'check' ? spot : color)
+    rule(x, y + height, right, y + height, line, 0.8)
+  }
   function logo(x, y, h, t) {
     const ink = state.theme.ink
     c.save()
@@ -172,6 +180,7 @@ export function press(p, state) {
     hit,
     find,
     glyph,
+    drawerRow,
     logo,
     finish,
     font,

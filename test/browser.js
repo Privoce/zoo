@@ -38,10 +38,12 @@ function observePaint() {
     stroke.call(this, x, y, w, h)
     if (!this.canvas.isConnected) return
     const rect = this.canvas.getBoundingClientRect()
-    const center = this.getTransform().transformPoint({ x: x + w / 2, y: y + h / 2 })
+    const transform = this.getTransform()
+    const center = transform.transformPoint({ x: x + w / 2, y: y + h / 2 })
     window.focusCenter = {
       x: rect.left + (center.x * rect.width) / this.canvas.width,
       y: rect.top + (center.y * rect.height) / this.canvas.height,
+      width: (w * transform.a * rect.width) / this.canvas.width,
     }
   }
   const paint = proto.fillText
@@ -269,7 +271,16 @@ async function start(width, height, screenshot) {
   for (const item of ['by', 'Han Su', 'Feed', 'Remove from Zoo']) await label(page, item)
   await singleAdoptionChoice(page)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Local ability', publishLabel, shareLabel])
+  for (const action of [
+    'Edit',
+    'Appearance',
+    'Name',
+    'Save',
+    'Ability',
+    'Local ability',
+    publishLabel,
+    shareLabel,
+  ])
     assert.ok(!labels.includes(action), 'readers must not see ' + action)
   await surface(page)
   if (width < 600) {
@@ -309,27 +320,59 @@ async function noManualEditor(page) {
   assert.equal(await page.getByRole('textbox').count(), 0)
 }
 
-async function personalActions(page, publish = publishLabel, share = shareLabel) {
+function chatGuides(zh = false) {
+  const publish = zh ? publishLabelZh : publishLabel
+  const share = zh ? shareLabelZh : shareLabel
+  return [
+    {
+      action: zh ? '编辑' : 'Edit',
+      title: zh ? '编辑动物' : 'Edit character',
+      id: 'edit',
+      tool: /design_animal/,
+    },
+    { action: publish, title: publish, id: 'publish', tool: /submit_character/ },
+    { action: share, title: share, id: 'share', tool: /share_link/ },
+  ]
+}
+
+async function personalActions(page, zh = false) {
   const { width, height } = page.viewportSize()
   const left = width < 680 ? 0 : width - Math.min(width * 0.58, 476)
-  const first = await label(page, publish)
-  const second = await label(page, share)
-  for (const { x, y, w, h, text } of [first, second]) {
+  const inset = width < 680 ? 21 : 31
+  const author = await label(page, zh ? '作者  你' : 'by you')
+  const rows = await Promise.all(chatGuides(zh).map(({ action }) => label(page, action)))
+  let bottom = author.y + author.h / 2
+  for (const { x, y, w, h, text } of rows) {
+    assert.ok(y - h / 2 > bottom, `“${text}” must be in its own row below the preceding text`)
+    assert.ok(Math.abs(x - w / 2 - left - inset) < 4, `“${text}” must align with the Settings rows`)
     assert.ok(
-      x - w / 2 >= left && x + w / 2 <= width && y - h / 2 >= 0 && y + h / 2 <= height,
-      `“${text}” must fit in the ${width}px view`,
+      x + w / 2 < width - inset - 18 && y + h / 2 <= height,
+      `“${text}” must fit before the right arrow at ${width}px`,
     )
+    bottom = y + h / 2
   }
+  // The arrows are canvas paths. Check for visible ink at the end of each row.
   assert.ok(
-    first.x + first.w / 2 < second.x - second.w / 2 || first.y + first.h / 2 < second.y - second.h / 2,
-    `My character actions overlap at ${width}px`,
+    await page.locator('canvas:visible').evaluate(
+      (canvas, { rows, inset }) => {
+        const ctx = canvas.getContext('2d')
+        const scale = canvas.width / canvas.clientWidth
+        return rows.every(({ y }) => {
+          const x = canvas.width - (inset + 20) * scale
+          const pixels = ctx.getImageData(x, (y - 10) * scale, 20 * scale, 20 * scale).data
+          return pixels.some((value, i) => i % 4 === 1 && value < 150)
+        })
+      },
+      { rows, inset },
+    ),
+    'Each row has an arrow at the right edge',
   )
+  return width - left
 }
 
 async function personalPanel(page, screenshot) {
   await openPet(page, 'Milo')
-  await label(page, 'by you')
-  await personalActions(page)
+  const rowWidth = await personalActions(page)
   await noManualEditor(page)
   const menu = await page.evaluate(() => window.paintedText.map((p) => p.text))
   for (const old of [
@@ -349,49 +392,58 @@ async function personalPanel(page, screenshot) {
   await photo(page, screenshot)
   // The old name field and icon grid must also be gone from keyboard navigation.
   const canvas = page.locator('canvas:visible')
-  for (const name of [publishLabel, shareLabel, 'More', 'Close', publishLabel]) {
+  for (const name of ['Edit', publishLabel, shareLabel, 'More', 'Close', 'Edit']) {
     await page.keyboard.press('Tab')
     await nextPaint(page)
     assert.equal(await canvas.getAttribute('aria-label'), name)
+    if (name !== 'More' && name !== 'Close')
+      assert.ok((await page.evaluate(() => window.focusCenter.width)) >= rowWidth - 1, name + ' spans the row')
   }
   await page.keyboard.press('Escape')
   await home(page)
 }
 
 async function chatActions(page, animal, zh = false) {
-  const publish = zh ? publishLabelZh : publishLabel
-  const share = zh ? shareLabelZh : shareLabel
   const copy = zh ? '复制提示词' : 'Copy prompt'
   const requests = []
   const track = (request) => requests.push(request.url())
   const before = await page.evaluate(() => localStorage.getItem('zoo:local:v1'))
   const suffix = zh ? '-zh' : page.viewportSize().width < 600 ? '-mobile' : ''
   page.on('request', track)
-  for (const action of [publish, share]) {
+  for (const { action, title, id, tool } of chatGuides(zh)) {
     const previous = await page.evaluate(() => window.copied)
-    await click(page, action)
+    // Test both ends of the full-width rows. Touch the arrow on mobile.
+    const row = await label(page, action)
+    const { width } = page.viewportSize()
+    await tap(page, width < 600 ? { x: width - 30, y: row.y } : row)
     await label(page, copy)
-    await label(page, action)
+    await label(page, title)
     await noManualEditor(page)
     await surface(page)
     assert.equal(await page.evaluate(() => window.copied), previous, 'Opening a page must not copy anything')
     const labels = await page.evaluate(() => window.paintedText.map((t) => t.text))
+    if (id === 'edit')
+      await label(page, zh ? '「把我家动物的毛色改成淡紫色。」' : '“Give my animal a lavender coat.”')
     for (const field of ['GitHub username', 'GitHub 用户名', 'Display name', '显示名', 'URL', 'Review', '预览'])
       assert.ok(!labels.includes(field))
-    await photo(page, (action === publish ? 'publish-chat' : 'share-chat') + suffix)
+    await photo(page, id + '-chat' + suffix)
     await click(page, copy)
     await label(page, zh ? '粘贴到 AI 对话中' : 'Paste into your AI chat')
     const prompt = await page.evaluate(() => window.copied)
+    assert.match(prompt, tool)
     assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
-    if (action === publish) {
+    if (id === 'edit') {
+      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/mcp'))
+      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/viewer.html#design=1&color=b7a4df'))
+      assert.match(prompt, zh ? /动物/ : /animal/i)
+      assert.doesNotMatch(prompt, /submit_character|share_link|drawAnimal/)
+    } else if (id === 'publish') {
       const lines = prompt.trimEnd().split('\n')
       assert.deepEqual(JSON.parse(lines.pop()), animal)
       const instructions = lines.join('\n')
-      assert.match(instructions, /submit_character/)
       assert.match(instructions, /confirmPublic.*false/)
       assert.match(instructions, zh ? /署名|名字|名称/ : /name/i)
     } else {
-      assert.match(prompt, /share_link/)
       assert.doesNotMatch(prompt, /"species"|"color"|"sketch"|drawAnimal/)
       assert.ok(!prompt.includes(animal.color))
     }
@@ -399,7 +451,7 @@ async function chatActions(page, animal, zh = false) {
     await label(page, '•••')
   }
   page.off('request', track)
-  assert.deepEqual(requests, [], 'The two chat handoffs must not submit or fetch anything')
+  assert.deepEqual(requests, [], 'The chat handoffs must not submit or fetch anything')
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), before)
 }
@@ -600,6 +652,7 @@ async function languages() {
   await label(page, 'Han Su')
   await click(page, '领养')
   await label(page, '取消领养')
+  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== '编辑')))
   await singleAdoptionChoice(page)
   await photo(page, 'locale-yuzu-zh')
   await emptyYuzuFeed(true)
@@ -625,16 +678,14 @@ async function languages() {
   await page.goto(base + '/viewer.html')
   await openSettings(page)
   await click(page, '我的动物')
-  await personalActions(page, publishLabelZh, shareLabelZh)
-  await noManualEditor(page)
-  await click(page, '•••')
-  await label(page, '复制 AI 提示词')
+  await personalActions(page, true)
   await noManualEditor(page)
   await photo(page, 'locale-my-character-zh')
-  await click(page, '复制 AI 提示词')
-  const prompt = await page.evaluate(() => window.copied)
-  assert.match(prompt, /#design=1&species=fox/)
-  assert.match(prompt, /动物/)
+  await click(page, '•••')
+  await label(page, '导出 .js')
+  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== '复制 AI 提示词')))
+  await page.keyboard.press('Escape')
+  await nextPaint(page)
   await chatActions(page, starterAnimal, true)
 
   // A name can itself be a translated species label. Keep the two independent.
@@ -910,27 +961,21 @@ async function narrowKeyboard() {
   assert.equal(await field.getAttribute('aria-label'), 'More')
   await page.keyboard.press('Enter')
   await label(page, 'Turn sound on')
-  // Only secondary utilities belong in More. The two actions behind it
+  // Only secondary utilities belong in More. The actions behind it
   // stay painted but must not be keyboard targets while the menu is open.
-  for (const target of [
-    'Zoo Feed',
-    'Ability',
-    'Turn sound on',
-    'MCP',
-    'Export .js',
-    'Copy AI prompt',
-    'Zoo Feed',
-  ]) {
+  for (const target of ['Zoo Feed', 'Ability', 'Turn sound on', 'MCP', 'Export .js', 'Zoo Feed']) {
     await page.keyboard.press('Tab')
     await nextPaint(page)
     assert.equal(await field.getAttribute('aria-label'), target)
   }
-  assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'Library')))
+  assert.ok(
+    await page.evaluate(() => window.paintedText.every((t) => !['Library', 'Copy AI prompt'].includes(t.text))),
+  )
   await page.keyboard.press('Escape')
   await nextPaint(page)
   await page.keyboard.press('Escape')
   await home(page)
-  for (const [index, action] of [publishLabel, shareLabel].entries()) {
+  for (const [index, { action, title, id, tool }] of chatGuides().entries()) {
     await openPet(page, 'Milo')
     for (let i = 0; i <= index; i++) {
       await page.keyboard.press('Tab')
@@ -939,7 +984,7 @@ async function narrowKeyboard() {
     assert.equal(await field.getAttribute('aria-label'), action)
     await page.keyboard.press('Enter')
     await label(page, 'Copy prompt')
-    await label(page, action)
+    await label(page, title)
     await noManualEditor(page)
     for (const target of ['Copy prompt', 'Back', 'Close', 'Copy prompt']) {
       await page.keyboard.press('Tab')
@@ -948,10 +993,10 @@ async function narrowKeyboard() {
     }
     const copy = await label(page, 'Copy prompt')
     assert.ok(copy.y < 568 && copy.y > 78)
-    await photo(page, index === 0 ? 'publish-chat-narrow' : 'share-chat-narrow')
+    await photo(page, id + '-chat-narrow')
     await page.keyboard.press('Enter')
     await label(page, 'Paste into your AI chat')
-    assert.match(await page.evaluate(() => window.copied), index === 0 ? /submit_character/ : /share_link/)
+    assert.match(await page.evaluate(() => window.copied), tool)
     await page.keyboard.press('Escape')
     await label(page, '•••')
     await page.keyboard.press('Escape')
@@ -1022,11 +1067,10 @@ async function drawerPages() {
       await label(page, inside)
       if (row === 'My character') {
         await noManualEditor(page)
-        await click(page, '•••')
-        await label(page, 'Copy AI prompt')
+        await click(page, 'Edit')
+        await label(page, 'Edit character')
         await noManualEditor(page)
-        await click(page, 'Copy AI prompt')
-        assert.match(await page.evaluate(() => window.copied), /#design=1&species=fox/)
+        await tap(page, { x, y })
         await label(page, inside)
       }
       if (row === 'Language') await photo(page, 'language-' + width)
@@ -1159,6 +1203,7 @@ async function adoption() {
     assert.equal(initial, 1, 'only the founder starts adopted')
   }
   await click(a, 'Milo')
+  await label(a, 'Edit')
   await label(a, shareLabel)
   await noManualEditor(a)
   await a.keyboard.press('Escape')

@@ -210,7 +210,8 @@ export function panels({
     function animalDetail(a, actions, more, authorLink) {
       tools = more
       const center = x + l / 2
-      // Keep a gap between the two tap targets. Give longer translations
+      const personal = page === 'menu'
+      // Keep a gap between the two guest actions. Give longer translations
       // their own rows instead of clipping a question or shrinking the type.
       const pair = actions.length === 2
       const fits = (font) => actions.reduce((sum, a) => sum + width(a.title, font, 550) + 26, 24) <= l
@@ -218,13 +219,20 @@ export function panels({
       while (pair && font > 15 && !fits(font)) font--
       const stacked = pair && !fits(font)
       if (stacked) font = 17
-      const row = stacked ? clamp(h * 0.066, 46, 58) : clamp(h * 0.11, 60, 92)
-      const bar = stacked ? 2 * row : row
-      const room = h - bar - top
+      const row = personal
+        ? clamp(h * 0.14, 44, 66)
+        : stacked
+          ? clamp(h * 0.066, 46, 58)
+          : clamp(h * 0.11, 60, 92)
+      const bar = personal || stacked ? actions.length * row : row
+      // Allow short embedded views to scroll instead of squeezing the portrait.
+      const available = h - bar - top
+      const room = personal ? Math.max(140, available) : available
+      const offset = personal ? s.scroll : 0
       const nameSize = Math.min(clamp(room * 0.1, 24, 44), Math.max(19, (l * 36) / width(a.name, 36, 600)))
       const space = clamp(room * 0.06, 9, 40)
       const size = Math.max(40, Math.min(l * 0.7, (room - nameSize - 40) * 0.69, 302))
-      const start = top + (room - size - space - nameSize - 40) * 0.45
+      const start = top - offset + (room - size - space - nameSize - 40) * 0.45
       const cy = start + size / 2
       drawPreview(a, center, cy, size)
       label(a.name, center, start + size + space + nameSize / 2, nameSize, {
@@ -252,8 +260,17 @@ export function panels({
         label(byline, center, byY, 16, { align: 'center', color: muted })
       }
 
-      const barY = h - bar
+      const barY = top + room - offset
       rule(x, barY, r, barY, ink)
+      if (personal) {
+        actions.forEach(({ title, run }, index) => {
+          const y = barY + index * row
+          const active = hit('action-' + index, title, left, y, pane, row, run)
+          ui.drawerRow(title, x, r, y, row, active)
+        })
+        if (room > available) y = barY + bar
+        return
+      }
       if (stacked) rule(x, barY + row, r, barY + row, line, 0.8)
       actions.forEach(({ title, icon, run }, index) => {
         const y = barY + (stacked ? index * row : 0)
@@ -304,6 +321,7 @@ export function panels({
         'other',
         'library',
         'journal',
+        'edit',
         'publish',
         'post',
         'excerpt',

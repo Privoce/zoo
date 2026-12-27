@@ -22,18 +22,37 @@ export function setupPrompt(translate = L) {
   )
 }
 
-export function chatPrompt(endpoint = site + '/mcp', viewer = site) {
-  const example = designURL(viewer, { species: 'fox', color: '91d9bd', name: 'Pip' })
+export function chatPrompt(endpoint = site + '/mcp') {
+  const example = designURL(site, { species: 'fox', color: '91d9bd', name: 'Pip' })
   const types = Object.keys(species).join(', ')
-  if (viewer !== site)
-    return L(
-      `Help me redesign only my animal in my local Zoo. Ask what I want if I haven’t described it yet. Use my local zoo-prompt.md if available. Show a clickable preview like ${example} with my changes. Templates include ${types}. Omit unchanged fields. Keep this in my local Zoo and let me press Save after we refine it in chat. Don’t publish or change adoptions.`,
-      `帮我在本机 Zoo 里设计我自己的动物。如果我还没描述，先问我想要什么样的动物。有本地 zoo-prompt.md 时请参考它。根据我的要求生成本机预览链接，例如 ${example} 。模板有 ${types}。省略不需要改动的字段。我会在对话里继续调整，最后自己点保存。不要发布或改动领养记录。`,
-    )
   return L(
     `Open ${endpoint} in the built-in browser if available. Help me design my Zoo animal. Ask what I want if I haven’t described it yet. Use design_animal if connected. Otherwise show a clickable preview like ${example} with my choices. Templates include ${types}. For other animals see ${site}/zoo-prompt.md for custom drawings. Let me refine it in chat and press Save myself.`,
     `有内置浏览器就打开 ${endpoint} 。帮我设计我的 Zoo 动物。如果我还没描述，先问我想要什么样的动物。已连接 Zoo 时用 design_animal，否则根据我的描述生成可点击的预览链接，例如 ${example} 。模板有 ${types}。其他动物按 ${site}/zoo-prompt.md 自绘。我可以继续在对话中调整，最后由我点保存。`,
   )
+}
+
+// A patch is applied to the owner's saved animal in its original browser or
+// widget. The chat doesn't need their drawing, profile or adoption history.
+export function editPrompt({ inChat = false, viewer = site } = {}) {
+  const request = L(
+    'Help me edit my own Zoo animal. Ask what I’d like to change if I haven’t said yet. Preview only the changes I request. Let me choose Save myself.',
+    '帮我修改自己的 Zoo 动物。如果我还没说想改什么，先问我。只预览我要求的改动，最后由我自己点保存。',
+  )
+  if (inChat) return request + L(' Use design_animal in this chat.', '请在当前对话里使用 design_animal。')
+  const example = designURL(viewer, { color: 'b7a4df' })
+  const source =
+    viewer === site
+      ? L(`Use design_animal at ${site}/mcp if connected.`, `已连接 ${site}/mcp 时使用 design_animal。`)
+      : L('Use my local zoo-prompt.md if available.', '有本地 zoo-prompt.md 时请参考它。')
+  const types = Object.keys(species).join(', ')
+  return [
+    request,
+    source,
+    L(
+      `Give me a clickable preview link. For example, ${example} changes only the coat to lavender. Omit unchanged fields. Templates include ${types}.`,
+      `按这个格式给我可点击的预览链接，例如只改成淡紫色时用 ${example} 。省略未改动的字段。可用模板有 ${types}。`,
+    ),
+  ].join('\n')
 }
 
 // Both a ChatGPT tool result and a link are untrusted proposals. Neither can
