@@ -29,7 +29,6 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     fill() {
       frame.colors.add(this.fillStyle)
       if (this.fillStyle === '#321a16') frame.faceFills++
-      if (this.fillStyle === '#fff') frame.glints++
     },
     translate(x, y) {
       frame.positions.push([x, y])
@@ -94,7 +93,6 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
         ellipses: [],
         strokes: 0,
         faceFills: 0,
-        glints: 0,
         ariaLabel,
       }
       p.draw()
@@ -114,14 +112,16 @@ test('Capybara tracks a nearby pointer with two highlighted black pupils and ign
     const frame = viewer.draw(350)
     assert.deepEqual(frame.colors, rest.colors)
     assert.deepEqual(frame.labels, ['Capybara'])
-    const dots = frame.ellipses
+    const dots = frame.ellipses.filter((e) => e.color === '#000')
+    const glints = frame.ellipses.filter((e) => e.color === '#fff')
     assert.equal(dots.length, 2)
-    assert.equal(frame.glints, 2)
-    for (const dot of dots) {
-      assert.equal(dot.color, '#000')
+    assert.equal(glints.length, 2)
+    for (const [i, dot] of dots.entries()) {
       // Each eye spans about one tenth of the 100-unit body.
       assert.ok(dot.rx >= 4.5 && dot.rx <= 5.5)
       assert.ok(dot.ry >= dot.rx * 0.9 && dot.ry < dot.rx)
+      const area = (glints[i].rx * glints[i].ry) / (dot.rx * dot.ry)
+      assert.ok(area > 0.04 && area < 0.08)
     }
     return dots
   }
@@ -138,7 +138,7 @@ test('Capybara tracks a nearby pointer with two highlighted black pupils and ign
 test('Capybara rests with two closed lids and wakes for a nearby pointer or greeting', () => {
   const viewer = sketch()
   const open = viewer.draw(500)
-  assert.equal(open.ellipses.length, 2)
+  assert.equal(open.ellipses.length, 4)
   // The muzzle sits well below the eyes, with room for the lip above the chin.
   for (const ms of [500, 2600, 4200]) {
     const frame = viewer.draw(ms)
@@ -148,19 +148,17 @@ test('Capybara rests with two closed lids and wakes for a nearby pointer or gree
   for (const t of [1600, 2600, 3600, 12000]) {
     const rest = viewer.draw(t)
     assert.equal(rest.ellipses.length, 0)
-    assert.equal(rest.glints, 0)
     assert.equal(rest.faceFills, open.faceFills + 2)
     assert.equal(rest.strokes, open.strokes)
   }
-  assert.equal(viewer.draw(4200).ellipses.length, 2)
+  assert.equal(viewer.draw(4200).ellipses.length, 4)
   viewer.p.mouseY = 282
   viewer.p.mouseX = 895
   assert.equal(viewer.draw(2600).ellipses.length, 0)
   viewer.p.mouseX = 455
-  assert.equal(viewer.draw(2600).ellipses.length, 2)
+  assert.equal(viewer.draw(2600).ellipses.length, 4)
   const hello = sketch('#greet', () => ({ joy: 1 })).draw(2600)
   assert.equal(hello.ellipses.length, 0)
-  assert.equal(hello.glints, 0)
   assert.equal(hello.faceFills, open.faceFills)
   assert.equal(hello.strokes, open.strokes + 2)
 })

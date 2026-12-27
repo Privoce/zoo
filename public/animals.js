@@ -173,15 +173,9 @@ export function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amoun
         disk(px, py, pupil, pupil * 0.94 * open, '#000')
         // A tilted glint follows the pupil and flattens with the blink.
         c.translate(px, py)
-        c.scale(pupil / 5, (pupil / 5) * open)
+        c.scale(1, open)
         c.rotate(0.32)
-        c.fillStyle = '#fff'
-        c.fill(
-          new Path2D(
-            'M-3.55 -1.1 C-2.9 -4.2 2.9 -4.2 3.55 -1.1 ' +
-              'Q3.7 -0.3 2.9 -0.4 Q0 -0.65 -2.9 -0.4 Q-3.7 -0.3 -3.55 -1.1Z',
-          ),
-        )
+        disk(0, -pupil * 0.42, pupil * 0.37, pupil * 0.15, '#fff')
       }
     })
     c.translate(lx * 0.54, 14 + ly * 0.34)
