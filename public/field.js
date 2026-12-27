@@ -62,24 +62,41 @@ export function field(p) {
     const ears = lower.pet.species === 'rabbit' ? lower.size * 0.15 : 0
     return (a.size + b.size) * 0.58 + abs(vertical) * (32 + ears)
   }
-  // Slide the other animal toward a free direction, even in a corner.
-  function yieldSpace(anchor, other, box, dt) {
-    const margin = other.size * 0.61
-    const top = box.y + other.size * 0.57
-    const bottom = box.y + box.h - other.size * 0.55 - 17
-    const angle = Math.atan2(other.y - anchor.y, other.x - anchor.x)
-    for (let i = 0; i < 32; i++) {
-      const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 16)
-      const space = spacing(anchor, other, sin(a))
-      const x = anchor.x + cos(a) * space
-      const y = anchor.y + sin(a) * space
-      if (x < margin || x > box.w - margin || y < top || y > bottom) continue
-      const amount = i ? min(1, dt * 10) : 1
-      other.x += (x - other.x) * amount
-      other.y += (y - other.y) * amount
-      return true
+  // Solve destinations before moving. Feeding an eased position back into
+  // collision detection made animals repeatedly walk into the same obstacle.
+  function settle(o, taken, box) {
+    const margin = o.size * 0.69
+    const top = box.y + o.size * (o.pet.species === 'rabbit' ? 0.73 : 0.54)
+    const bottom = box.y + box.h - o.size * 0.58 - 21
+    const x = clamp(o.tx, margin, box.w - margin)
+    const y = clamp(o.ty, top, bottom)
+    o.tx = x
+    o.ty = y
+    function clearance(a, px, py) {
+      const dy = py - a.ty
+      const d = Math.hypot(px - a.tx, dy)
+      return d - spacing(a, o, dy / (d || 1))
     }
-    return false
+    const anchor = taken.find((a) => clearance(a, x, y) < 0)
+    if (!anchor) return
+    const angle = Math.atan2(y - anchor.ty, x - anchor.tx)
+    let best = -Infinity
+    // Try both sides of the obstruction, including the next row in a crowd.
+    for (const extra of [0, o.size * 0.65, o.size * 1.3]) {
+      for (let i = 0; i < 32; i++) {
+        const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 16)
+        const space = spacing(anchor, o, sin(a)) + extra
+        const px = clamp(anchor.tx + cos(a) * space, margin, box.w - margin)
+        const py = clamp(anchor.ty + sin(a) * space, top, bottom)
+        let gap = Infinity
+        for (const other of taken) gap = min(gap, clearance(other, px, py))
+        if (gap <= best) continue
+        best = gap
+        o.tx = px
+        o.ty = py
+        if (gap >= -0.001) return
+      }
+    }
   }
   function arrange(box, env) {
     const { t, dt, mx, my, drag } = env
@@ -115,20 +132,27 @@ export function field(p) {
               ? (stacked ? tallQuartet : quartet)[i]
               : (slim && !flat ? pocket : positions)[k % 6]
       const size = base * weight * (pet.mine && k !== 0 ? 1.13 : 1)
-      const phase = 2.33 * k + 1
-      let ix, iy
-      if (o === held) {
-        ix = mx + drag.dx
-        iy = my + drag.dy
-      } else if (o.position) {
-        ix = w * o.position.x
-        iy = y + h * o.position.y
-      } else {
-        ix = w * sx + min(32, w * 0.024) * sin(t * 0.34 + phase) + w * 0.005 * sin(t * 0.91 + k)
-        iy = y + sy * h + min(18, h * 0.025) * cos(t * 0.38 - phase)
-      }
-      const targetX = clamp(ix, size * 0.69, w - size * 0.69)
-      const targetY = clamp(iy, y + size * (pet.species === 'rabbit' ? 0.73 : 0.54), y + h - size * 0.58 - 21)
+      o.tx = o === held ? mx + drag.dx : w * (o.position?.x ?? sx)
+      o.ty = o === held ? my + drag.dy : y + h * (o.position?.y ?? sy)
+      o.size = size
+      // Protect the current grab first, then the most recent drop. Keep
+      // the original layout priority until the user rearranges the field.
+      o.priority = o === held ? Infinity : (o.position?.order ?? (pet.mine ? 0 : -1))
+      o.joy = max(0, o.joy - dt * 0.96)
+    })
+    const taken = []
+    for (const o of [...ordered].sort((a, b) => b.priority - a.priority)) {
+      settle(o, taken, box)
+      taken.push(o)
+    }
+    const tracking = !env.page && !env.settings && mx != null && my != null
+    for (const o of ordered) {
+      // Cats breathe in place. A small drift for other roaming animals is
+      // visual only and cannot move a neighbour's destination.
+      const drift = o === held || o.position || o.pet.species === 'cat' ? 0 : o.size * 0.03
+      const phase = 2.33 * o.pet.slot + 1
+      const targetX = o.tx + drift * sin(t * 0.34 + phase)
+      const targetY = o.ty + drift * cos(t * 0.38 - phase)
       if (o === held || o.x == null || o.w !== w || o.h !== h) {
         o.x = targetX
         o.y = targetY
@@ -136,49 +160,10 @@ export function field(p) {
         o.h = h
       }
       const gap = Math.hypot(targetX - o.x, targetY - o.y)
-      const f = min(1, dt * 5, (dt * 540) / max(gap, 1))
+      const f = min(1 - Math.exp(-dt * 6), (dt * 540) / max(gap, 1))
       o.x += (targetX - o.x) * f
       o.y += (targetY - o.y) * f
       o.walk = clamp((gap - 10) / 70, 0, 1)
-      o.size = size
-      // Protect the current grab first, then the most recent drop. Keep
-      // the original layout priority until the user rearranges the field.
-      o.priority = o === held ? Infinity : (o.position?.order ?? (pet.mine ? 0 : -1))
-      o.joy = max(0, o.joy - dt * 0.96)
-    })
-    for (let run = 0; run < 2; run++) {
-      for (let i = 0; i < n; i++)
-        for (let j = i + 1; j < n; j++) {
-          const a = ordered[i],
-            b = ordered[j],
-            dx = b.x - a.x,
-            dy = b.y - a.y
-          const d = Math.hypot(dx, dy)
-          const overlap = spacing(a, b, dy / (d || 1)) - d
-          if (overlap <= 0) continue
-          const anchor = a.priority === b.priority ? null : a.priority > b.priority ? a : b
-          if (anchor && yieldSpace(anchor, anchor === a ? b : a, box, dt)) continue
-          for (const [node, side] of [
-            [a, -1],
-            [b, 1],
-          ]) {
-            if (node === anchor) continue
-            const fraction = anchor ? 1 : 0.5
-            node.x = clamp(
-              node.x + side * (d ? dx / d : 1) * overlap * fraction,
-              node.size * 0.61,
-              w - node.size * 0.61,
-            )
-            node.y = clamp(
-              node.y + side * (dy / (d || 1)) * overlap * fraction,
-              y + node.size * 0.57,
-              y + h - node.size * 0.55 - 17,
-            )
-          }
-        }
-    }
-    const tracking = !env.page && !env.settings && mx != null && my != null
-    for (const o of ordered) {
       const gaze = gazeFor(o.pet, tracking ? mx - o.x : null, tracking ? my - o.y : null, o.size, t)
       // Notice nearby movement quickly, then ease back to wandering at a slower rate.
       const ease = 1 - Math.exp(-dt * (6 + 8 * gaze.attention))

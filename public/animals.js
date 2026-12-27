@@ -96,19 +96,19 @@ export function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amoun
   // Match the blue coat rather than the name so Milo can be renamed, exported
   // and adopted without changing the appearance of other cats.
   if (s === 'cat' && ink.toLowerCase() === '#8297b1') {
-    const breath = sin(q * 1.55)
-    const turn = gl * (0.55 + 0.45 * attention)
-    const bounce = joy * sin(t * 12)
-    const size = (D / 100) * (1 + 0.012 * breath + 0.03 * joy)
+    // A slow breath and small local movements keep the head steady at rest.
+    const breath = sin(q * 1.04)
+    const turn = gl * (0.22 + 0.78 * attention)
+    const size = (D / 100) * (1 + 0.006 * breath + 0.012 * joy)
     c.save()
-    c.translate(x + D * 0.019 * gl, y + D * (0.016 * gt - 0.035 * lift - 0.025 * joy))
-    c.rotate(0.027 * beat + 0.055 * gl + 0.048 * bounce)
-    c.scale(size * (1 - 0.018 * bounce), size * (1 + 0.018 * bounce))
+    c.translate(x, y - D * (0.01 * lift + 0.012 * joy))
+    c.rotate(0.024 * gl * attention)
+    c.scale(size, size)
 
     // One outline flows from the ear tips into the broad, rounded cheeks.
-    const crown = -39 + breath
-    const cheek = 49 + sin(q * 0.92)
-    const ear = (k) => -46 + 1.25 * sin(q * 1.4 + k) - joy * 2
+    const crown = -39 + 0.4 * breath
+    const cheek = 49 + 0.45 * sin(q * 0.78)
+    const ear = (k) => -46 + 0.55 * sin(q * 0.93 + k) - joy * 2
     const head = new Path2D(
       `M0 ${crown}
        Q12 ${crown} 21 -35
@@ -125,7 +125,7 @@ export function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amoun
     c.fillStyle = ink
     for (let i = amount ? 2 : 0; i > 0; i--) {
       c.save()
-      const drift = 0.014 * sin(q + i * 2)
+      const drift = 0.007 * sin(q * 0.72 + i * 2)
       c.scale(1 + i * 0.085 + drift, 1 + i * 0.085 - drift)
       c.globalAlpha *= i === 1 ? 0.16 : 0.08
       c.fill(head)
@@ -180,8 +180,8 @@ export function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amoun
 
     // Two paws tucked under the cheeks. Petting lifts one before the other.
     both((k) => {
-      c.translate(23 + 3 * k * turn, 35 + k * beat - joy * (4 + 3 * sin(10 * t + k)))
-      c.rotate(-0.18 - 0.14 * k * bounce)
+      c.translate(23 + 3 * k * turn, 35 + 0.35 * k * breath - joy * (4 + 1.5 * sin(4 * t + k)))
+      c.rotate(-0.18 - 0.08 * k * joy)
       disk(0, -0.7, 10.8, 9.1, '#627893')
       disk(0, 0.8, 10.5, 8.8, '#a4b6ca')
       stroke('M-2 -7.5 Q-3 -5.4 -2.5 -3.5', 1.15, '#627893')

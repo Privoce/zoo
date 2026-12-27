@@ -1,21 +1,22 @@
 // ZOO/2 {"name":"Yuzu","color":"#ff962f","species":"cat"}
 function drawAnimal(p, z) {
   const t = z.t % (200 * p.PI)
-  const breath = p.sin(t * 1.7)
-  const walk = z.step * p.sin(8 * t)
-  const twitch = p.pow(p.max(0, p.cos(1.2 * t)), 24) * p.sin(17 * t)
-  const left = 2.7 * twitch - 1.4 * z.joy
-  const right = p.sin(2.4 * t) - 1.4 * z.joy
+  const breath = p.sin(t * 0.95)
+  const walk = z.step * p.sin(5 * t)
+  // A small ear flick once per cycle, independent of the resting head.
+  const twitch = p.pow(p.max(0, p.cos(0.7 * t + 2)), 24)
+  const left = 1.5 * twitch - 1.4 * z.joy
+  const right = 0.45 * p.sin(t + 1) - 1.4 * z.joy
   p.push()
-  p.translate(0, 2 + 0.7 * breath - 1.8 * z.joy - 1.5 * p.abs(walk))
-  p.rotate(0.026 * p.sin(1.4 * t) + 0.05 * z.gazeX + 0.045 * walk)
-  p.scale(1 + 0.012 * breath, 1 - 0.016 * breath)
+  p.translate(0, 2 - 1.2 * z.joy - 0.6 * p.abs(walk))
+  p.rotate(0.015 * walk)
+  p.scale(1 + 0.004 * breath, 1 + 0.007 * breath)
 
   // One soft contour, repeated faintly around the edges.
   p.noStroke()
   for (let i = 0; i < 3; i++) {
     const h = 2 - i
-    const drift = p.sin(1.3 * t + h * 2)
+    const drift = 0.45 * p.sin(0.85 * t + h * 2)
     p.push()
     p.scale(1 + h * (0.078 + 0.005 * breath))
     if (h > 0) p.fill(255, 150, 47, 48 - h * 14)
@@ -32,7 +33,7 @@ function drawAnimal(p, z) {
   }
 
   // Follow the moving edge of the crown with soft ginger markings.
-  const sway = p.sin(1.3 * t)
+  const sway = 0.45 * p.sin(0.85 * t)
   p.fill('#e88024')
   for (let k = 0; k < 3; k++) {
     const s = k - 1
