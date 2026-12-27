@@ -446,20 +446,22 @@ export function panels({
       else {
         button(L('Save', '保存'), save, { primary: true })
         gap(8)
-        block(
-          s.error ||
-            (!sameAppearance(original, s.me.pet)
-              ? L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试')
-              : s.sessionOnly
-                ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
-                : renamed
-                  ? L(
-                      'Save to rename ' + original.name + ' to ' + draft.name + '.',
-                      '点「保存」将 ' + original.name + ' 改名为 ' + draft.name + '。',
-                    )
-                  : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
-          { size: 13, color: s.error ? spot : muted },
-        )
+        let hint = L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')
+        if (renamed) {
+          hint = sameAppearance({ ...original, name: draft.name }, draft)
+            ? L(
+                'Save to rename ' + original.name + ' to ' + draft.name + '.',
+                '点「保存」将 ' + original.name + ' 改名为 ' + draft.name + '。',
+              )
+            : L(
+                'Save to keep ' + draft.name + ' in your Zoo.',
+                '点「保存」让 ' + draft.name + ' 留在你的动物园。',
+              )
+        }
+        if (s.sessionOnly) hint = L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
+        if (!sameAppearance(original, s.me.pet))
+          hint = L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试')
+        block(s.error || hint, { size: 13, color: s.error ? spot : muted })
       }
     }
     if (

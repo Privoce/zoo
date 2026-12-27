@@ -10,6 +10,19 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/start",
+      "has": [
+        { "type": "header", "key": "accept", "value": "text/markdown(.*)" },
+        { "type": "header", "key": "accept-language", "value": "zh(.*)" }
+      ],
+      "destination": "/zoo-prompt.md"
+    },
+    {
+      "source": "/start",
+      "has": [{ "type": "header", "key": "accept", "value": "text/markdown(.*)" }],
+      "destination": "/zoo-prompt.en.md"
+    },
     { "source": "/start", "destination": "/start.html" },
     { "source": "/health", "destination": "/health.json" },
     { "source": "/@:handle", "destination": "/profile.html" },
@@ -18,6 +31,10 @@
     { "source": "/mcp/:id", "destination": "/api/index" }
   ],
   "headers": [
+    {
+      "source": "/start",
+      "headers": [{ "key": "Vary", "value": "Accept, Accept-Language" }]
+    },
     {
       "source": "/Zoo.html",
       "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"Zoo.html\"" }]

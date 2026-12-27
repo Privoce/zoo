@@ -222,6 +222,24 @@ test('old browser links point to start and there are no other data endpoints or 
   assert.match(start.headers.get('content-security-policy'), /connect-src 'self';/)
 })
 
+test('one start link supports text readers and the browser picker', async (t) => {
+  const { get } = await serve(t, undefined, false)
+  for (const lang of ['zh-CN', 'en-US']) {
+    const reply = await get('/start', {
+      headers: { accept: 'text/markdown, text/html;q=0.8', 'accept-language': lang },
+    })
+    assert.match(reply.headers.get('content-type'), /text\/markdown/)
+    assert.match(reply.headers.get('vary'), /Accept-Language/)
+    const guide = await reply.text()
+    assert.ok(guide.includes(lang === 'zh-CN' ? '打开 Zoo' : 'Start Zoo'))
+    assert.ok(guide.includes('node run.mjs --offline'))
+    assert.ok(guide.includes('https://zoo.voce.chat/start#design=1&species=fox'))
+  }
+  const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
+  assert.match(await page.text(), /id="start-guide"/)
+  assert.match(await (await get('/robots.txt')).text(), /Allow: \//)
+})
+
 test('the public catalog refresh is uncached and mirrors both bundled catalog snapshots', async (t) => {
   const { get } = await serve(t, undefined, false)
   const response = await get('/api/catalog.json', { headers: { origin: 'null' } })

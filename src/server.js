@@ -92,7 +92,16 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
       res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' })
       next()
     })
-    app.get('/start', (_, res) => res.sendFile(file('../public/start.html')))
+    // Prefer a readable guide for chat clients explicitly requesting Markdown.
+    // All other readers get the same bilingual HTML as the interactive picker.
+    app.get('/start', (req, res) => {
+      res.vary('Accept').vary('Accept-Language')
+      if (req.get('accept')?.startsWith('text/markdown')) {
+        const zh = req.get('accept-language')?.startsWith('zh')
+        return res.sendFile(file(zh ? '../public/zoo-prompt.md' : '../public/zoo-prompt.en.md'))
+      }
+      return res.sendFile(file('../public/start.html'))
+    })
     app.get('/@:handle', (_, res) => res.sendFile(file('../public/profile.html')))
     const files = staticFiles(libraryAt(origin, creators))
     app.get('/Zoo.html', async (_, res) => {
