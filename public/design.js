@@ -8,6 +8,20 @@ const fields = ['name', 'species', 'color', 'sketch']
 const invalid = () => Error(L('Ask for a new animal preview.', '请让 AI 重新生成动物预览。'))
 
 const site = 'https://zoo-mcp-library.vercel.app'
+// Invitations work from a local kit, a creator profile or a chat widget.
+// Never forward the sender's current URL, drawing or private feed receipt.
+export function setupPrompt(translate = L) {
+  return (
+    translate(
+      'Help me set up my own Zoo. Open it in this chat or a browser, then ask what animal I’d like to create.',
+      '帮我设置自己的 Zoo。在这个对话或浏览器里打开它，再问我想创造一只什么样的动物。',
+    ) +
+    '\n' +
+    site +
+    '/mcp'
+  )
+}
+
 export function chatPrompt(endpoint = site + '/mcp', viewer = site) {
   const example = designURL(viewer, { species: 'fox', color: '91d9bd', name: 'Pip' })
   const types = Object.keys(species).join(', ')

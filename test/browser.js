@@ -179,12 +179,17 @@ async function openSettings(page) {
   const { text } = await label(page, /^(Settings|设置)$/)
   const entries =
     text === 'Settings'
-      ? ['Library', 'My character', 'Language', 'ChatGPT setup']
-      : ['动物库', '我的动物', '语言', '连接 ChatGPT']
+      ? ['Library', 'My character', 'Language', 'Share Zoo']
+      : ['动物库', '我的动物', '语言', '分享 Zoo']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const item of entries) assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
+  assert.ok(
+    await page.evaluate(() =>
+      window.paintedText.every((item) => !/^(ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
+    ),
+  )
   // Wait for the moving rows to reach their resting positions.
   await page.waitForFunction((name) => {
     const row = window.paintedText.find((item) => item.text === name)
@@ -434,9 +439,56 @@ async function mockClipboard(page) {
   )
 }
 
+async function mockShare(page, mode) {
+  await page.addInitScript((mode) => {
+    window.shares = []
+    // Never invoke the platform share sheet, even on a device that supports it.
+    const share = async (data) => {
+      window.shares.push(data)
+      if (window.shares.length === 1) throw new DOMException('Cancelled', 'AbortError')
+    }
+    Object.defineProperties(navigator, {
+      share: { value: mode === 'absent' ? undefined : share },
+      canShare: { value: () => mode === 'supported' },
+    })
+  }, mode)
+}
+
+async function invite(page, native, zh = false) {
+  const action = zh ? '分享…' : 'Share…'
+  const copy = zh ? '复制提示词' : 'Copy prompt'
+  await label(page, zh ? '分享 Zoo' : 'Share Zoo')
+  await label(page, copy)
+  await surface(page)
+  assert.equal(await page.evaluate(() => window.copied), undefined)
+  assert.deepEqual(await page.evaluate(() => window.shares), [])
+  assert.equal(await page.evaluate((name) => window.paintedText.some((t) => t.text === name), action), native)
+  await photo(page, 'share-zoo-' + (zh ? 'zh' : page.viewportSize().width))
+  if (native) {
+    await click(page, action)
+    assert.equal(await page.evaluate(() => window.shares.length), 1)
+    assert.equal(await page.evaluate(() => window.copied), undefined, 'Cancellation must not copy the prompt')
+    await click(page, action)
+    assert.equal(await page.evaluate(() => window.copied), undefined)
+  }
+  await click(page, copy)
+  await label(page, zh ? '提示词已复制' : 'Prompt copied')
+  const prompt = await page.evaluate(() => window.copied)
+  assert.match(prompt, zh ? /设置/ : /set up/i)
+  assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/mcp'))
+  assert.doesNotMatch(
+    prompt,
+    /localhost|127\.0\.0\.1|#design|drawAnimal|creator_|zoo_(web|mcp|hook|feed)_|兔子|Yuzu/i,
+  )
+  const payload = { title: 'Zoo', text: prompt }
+  assert.deepEqual(await page.evaluate(() => window.shares), native ? [payload, payload] : [])
+  assert.equal(await page.evaluate(() => window.draft), undefined)
+}
+
 async function landing(width, height, name) {
   const page = await canvas(width, height)
   await mockClipboard(page)
+  await mockShare(page, width < 600 ? 'supported' : 'absent')
   await page.goto(base)
   const url = 'https://zoo-mcp-library.vercel.app/mcp'
   await label(page, url)
@@ -459,7 +511,10 @@ async function landing(width, height, name) {
   await surface(page)
   await photo(page, 'library-' + width)
   await page.goto(base)
-  await settingsLink(page, 'ChatGPT setup', 'chatgpt')
+  await settingsLink(page, 'Share Zoo', 'invite')
+  await invite(page, width < 600)
+  // Existing links to the ChatGPT setup page still work independently.
+  await page.goto(base + '/viewer.html?chatgpt')
   await label(page, 'Copy link & open Plugins')
   await photo(page, 'chatgpt-setup-' + width)
   await click(page, 'Copy link & open Plugins')
@@ -583,6 +638,10 @@ async function languages() {
   await switchTo('中文')
   await check('zh', '设置', null)
   await home(page, ['Capybara', name, 'Yuzu'])
+  // Invitations stay generic even with a renamed animal and extra adoptions.
+  await mockShare(page, 'unsupported')
+  await page.goto(base + '/viewer.html?invite')
+  await invite(page, false, true)
 }
 
 async function creatorPage() {
@@ -937,7 +996,7 @@ async function drawerPages() {
       ['Library', 'Yuzu'],
       ['My character', 'Share a link'],
       ['Language', 'English'],
-      ['ChatGPT setup', 'Copy link & open Plugins'],
+      ['Share Zoo', 'Copy prompt'],
     ]) {
       await click(page, row)
       await label(page, inside)

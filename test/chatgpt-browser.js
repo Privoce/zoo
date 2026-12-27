@@ -52,6 +52,9 @@ function host({ result, view, url, message, decline }) {
         send({ method: 'ui/notifications/tool-result', params: next })
       }
       window.deliver(result)
+    } else if (data.method === 'ui/open-link') {
+      window.opened = data.params.url
+      send({ id: data.id, result: {} })
     } else if (data.method === 'ui/message') {
       window.messages.push(data.params)
       send({ id: data.id, result: decline ? { isError: true } : {} })
@@ -192,6 +195,24 @@ async function check(resource, view, message, decline = false) {
       }
       await labelled(titles.zoo)
     }
+    if (!message) {
+      // A sandbox without clipboard access can still open the public invite page.
+      await canvas.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined })
+        Object.defineProperty(navigator, 'share', { value: undefined })
+      })
+      await focusAction('Settings')
+      await canvas.press('Enter')
+      await waitForPaint('Share Zoo')
+      await focusAction('Share Zoo')
+      await canvas.press('Enter')
+      await waitForPaint('Open in browser')
+      assert.equal(await page.evaluate(() => window.opened), undefined)
+      await focusAction('Open in browser')
+      await canvas.press('Enter')
+      await page.waitForFunction(() => window.opened)
+      assert.equal(await page.evaluate(() => window.opened), base + '/viewer.html?invite')
+    }
     assert.equal(await page.evaluate(() => window.messages.length), count)
   }
   if (view === 'design') {
@@ -296,6 +317,7 @@ async function check(resource, view, message, decline = false) {
     methods.every(
       (m) =>
         ['ui/initialize', 'ui/notifications/initialized', 'ui/notifications/size-changed'].includes(m) ||
+        (view === 'zoo' && !message && m === 'ui/open-link') ||
         (message?.text && m === 'ui/message'),
     ),
     methods.join(),

@@ -14,8 +14,8 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'library', name: () => L('Library', '动物库') },
     { key: 'mine', name: () => L('My character', '我的动物') },
     { key: 'language', name: () => L('Language', '语言') },
+    { key: 'invite', name: () => L('Share Zoo', '分享 Zoo') },
   ]
-  if (!state.widget) root.push({ key: 'chatgpt', name: () => L('ChatGPT setup', '连接 ChatGPT') })
   const languages = [
     { key: 'en', name: () => 'English' },
     { key: 'zh', name: () => '中文' },

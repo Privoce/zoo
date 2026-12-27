@@ -30,6 +30,7 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   assert.equal(manifest.personal.library, base + '/viewer.html?library')
   assert.equal(manifest.personal.viewer, base + '/viewer.html')
   assert.equal(manifest.personal.chatgptSetup, base + '/viewer.html?chatgpt')
+  assert.equal(manifest.personal.invite, base + '/viewer.html?invite')
   assert.equal(manifest.author.name, 'Han Su')
   assert.equal(manifest.animal.name, 'Capybara')
   assert.equal(manifest.prompt.minimumGapSeconds, 3600)

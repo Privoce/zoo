@@ -132,6 +132,7 @@ new window.p5((p) => {
     }
     state.drawer = true
     if (key === 'chatgpt') open('connect', { chatgpt: true })
+    else if (key === 'invite') open('invite')
     else open(key === 'mine' ? 'menu' : 'library')
   }
   async function start() {
@@ -141,7 +142,7 @@ new window.p5((p) => {
       if (widget) return showWidgetView()
       if (drawHome) return
       const query = new URLSearchParams(location.search)
-      const entry = ['library', 'mine', 'chatgpt'].find((key) => query.has(key))
+      const entry = ['library', 'mine', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
       deepLink()
     } catch (e) {
@@ -189,6 +190,7 @@ new window.p5((p) => {
         url.searchParams.delete('library')
         url.searchParams.delete('mine')
         url.searchParams.delete('chatgpt')
+        url.searchParams.delete('invite')
       }
       if (!page && url.hash.startsWith('#creator=')) url.hash = ''
       if (url.href !== location.href) history.replaceState(null, '', url)

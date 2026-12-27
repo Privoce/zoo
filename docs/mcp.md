@@ -14,9 +14,13 @@ https://zoo-mcp-library.vercel.app/mcp
 
 只想打开画布时，可以说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
 
+## 邀请朋友
+
+打开[设置 → 分享 Zoo](https://zoo-mcp-library.vercel.app/viewer.html?invite)。支持系统分享的浏览器可以点「分享…」选择发送方式，也可以点「复制提示词」后发给朋友。提示词使用当前界面语言和 Zoo 的公开链接，不含个人形象、领养记录、私密回执或本机地址。朋友把提示词粘贴到自己的 AI 对话中即可开始。想在 ChatGPT 消息中直接操作画布，还需要连接 Zoo。
+
 ## 把 Zoo 嵌入聊天消息
 
-这需要安装一次插件。可从官网的「设置 → 连接 ChatGPT」[一键复制链接并打开插件页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)。
+这需要安装一次插件。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)。
 
 1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
 2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。

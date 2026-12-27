@@ -300,6 +300,7 @@ export function panels({
         'ability',
         'connect',
         'share',
+        'invite',
       ].includes(page)
     ) {
       title = socialPages({

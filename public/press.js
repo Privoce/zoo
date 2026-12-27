@@ -105,6 +105,8 @@ export function press(p, state) {
       left: 'M22 12H2 M10 4L2 12L10 20',
       down: 'M4 8L12 16L20 8',
       up: 'M4 16L12 8L20 16',
+      share: 'M12 15V2M6 8L12 2L18 8M4 12V22H20V12',
+      copy: 'M8 8H21V21H8ZM3 16V3H16',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',
     }
     c.save()

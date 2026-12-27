@@ -1,5 +1,5 @@
 import { portrait } from './animals.js'
-import { chatPrompt, publicationPrompt } from './design.js'
+import { chatPrompt, publicationPrompt, setupPrompt } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
@@ -344,6 +344,68 @@ export function socialPages({
       button(on ? L('Disable here', '本机停用') : L('Enable here', '本机启用'), () => local.set(a, v, !on), {
         primary: true,
       })
+    }
+    return title
+  }
+  if (page === 'invite') {
+    const title = L('Share Zoo', '分享 Zoo')
+    const text = setupPrompt(L)
+    const payload = { title: 'Zoo', text }
+    // Check support once per visit. Some embedded browsers restrict sharing.
+    if (d.native === undefined) {
+      d.native = false
+      try {
+        d.native = typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))
+      } catch {
+        // The copy action remains available without a native share sheet.
+      }
+    }
+    block(
+      L(
+        'Send this prompt to a friend. They can paste it into ChatGPT, Codex, or their favorite AI chat.',
+        '把这段提示词发给朋友，让他们粘贴到 ChatGPT、Codex 或常用的 AI 对话里。',
+      ),
+      { color: ink, size: 17 },
+    )
+    const url = text.split('\n').at(-1)
+    const size = Math.min(15, Math.floor((15 * (l - 26)) / ui.width(url, 15, 450)))
+    block(text, { shade: true, size: Math.max(13, size), color: ink })
+    if (d.native)
+      button(
+        L('Share…', '分享…'),
+        async () => {
+          if (d.busy) return
+          d.busy = true
+          try {
+            await navigator.share(payload)
+          } catch (error) {
+            // Cancelling is intentional. Never write the clipboard as a side effect.
+            if (error.name !== 'AbortError') d.native = false
+          } finally {
+            d.busy = false
+          }
+        },
+        { primary: true, icon: 'share' },
+      )
+    const copy = L('Copy prompt', '复制提示词')
+    if (widget && (d.blocked || !navigator.clipboard?.writeText)) {
+      button(L('Open in browser', '在浏览器打开'), () => safeOpen(widget.origin + '/viewer.html?invite'), {
+        icon: 'out',
+        primary: !d.native,
+      })
+    } else {
+      button(
+        copy,
+        async () => {
+          try {
+            await clipboard(text, L('Prompt copied', '提示词已复制'))
+          } catch {
+            if (widget) d.blocked = true
+            else window.prompt(copy, text)
+          }
+        },
+        { primary: !d.native, icon: 'copy' },
+      )
     }
     return title
   }
