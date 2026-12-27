@@ -48,8 +48,7 @@ ${animate}  noStroke()
 `
 }
 
-// The homepage and exported p5.js sketches run this same player. Keep each
-// animal's press independent when several sketches share a canvas.
+// Standalone p5.js player for exported sketches. The Zoo canvas uses field.js.
 export function residentSketch(p, animal) {
   const diameter = 260
   let impulse = -5

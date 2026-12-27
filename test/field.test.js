@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { field } from '../public/field.js'
+import { gazeFor } from '../public/animals.js'
 
 function scene(count, storage) {
   const canvas = {
@@ -37,6 +38,37 @@ function scene(count, storage) {
   }
   return { pets, place: zoo.place, advance, canvas, zoo, animals }
 }
+
+test('the homepage row uses the local grid size, spacing, drift and gaze', () => {
+  const { zoo, animals } = scene(2)
+  const full = scene(2).zoo
+  full.update({
+    animals: Array.from({ length: 8 }, (_, slot) => ({ ...animals[slot % 2], id: String(slot), slot })),
+  })
+  const row = { count: 8, top: 140, height: 270 }
+  for (let frame = 0; frame < 90; frame++) {
+    const state = { t: frame / 45, dt: 1 / 45 }
+    const grid = full.draw(state, 834, 925)
+    const pair = zoo.draw(state, 834, 925, row)
+    assert.equal(pair.length, 2)
+    assert.equal(pair[1].tx - pair[0].tx, 278)
+    for (const i of [0, 1]) {
+      const a = pair[i],
+        b = grid[i]
+      assert.equal(a.size, b.size)
+      assert.ok(Math.abs(a.x - a.tx - (b.x - b.tx)) < 0.001)
+      assert.ok(Math.abs(a.y - a.ty - (b.y - b.ty)) < 0.001)
+      assert.deepEqual(a.gaze, b.gaze)
+    }
+  }
+})
+
+test('a reduced-motion row reaches the local resting gaze in its first frame', () => {
+  const { zoo } = scene(2)
+  const row = { count: 8, top: 140, height: 270 }
+  const pets = zoo.draw({ t: 0, dt: 0, still: true }, 834, 925, row)
+  for (const { pet, size, gaze } of pets) assert.deepEqual(gaze, gazeFor(pet, null, null, size, 0))
+})
 
 test('drops survive resize, reordering and a fresh canvas without saving the automatic layout', () => {
   const data = new Map()

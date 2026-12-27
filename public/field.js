@@ -2,6 +2,18 @@ import { gazeFor, portrait } from './animals.js'
 
 const { sin, cos, min, max, abs, sqrt } = Math
 export const clamp = (v, a, b) => max(a, min(b, v))
+export const fieldFrameRate = 45
+
+export function petOnMove(actor, event) {
+  if (actor && Math.hypot(event.movementX, event.movementY) > 2) actor.joy = min(0.86, actor.joy + 0.073)
+}
+
+function grid(w, h, count, minCols = 1) {
+  const cols = max(minCols, Math.ceil(sqrt(((count * w) / h) * 0.72)))
+  const rows = Math.ceil(count / cols)
+  return { cols, rows, offset: 0, size: min((w / cols) * 0.54, (h / rows) * 0.6, 155) }
+}
+
 const positions = [
   [0.495, 0.51, 1.24],
   [0.167, 0.38, 0.83],
@@ -141,20 +153,18 @@ export function field(p, storage) {
     const { slim, flat, w, h, y } = box
     const n = actors.size
     const stacked = w < h * 1.03
-    const dense = n > 6
-    const cols = Math.max(1, Math.ceil(sqrt(((n * w) / h) * 0.72)))
-    const rows = Math.ceil(n / cols)
-    const base = dense
-      ? min((w / cols) * 0.54, (h / rows) * 0.6, 155)
-      : slim
-        ? min(w * 0.258, h * 0.216)
-        : min(w * 0.132, h * 0.238, 240)
+    const cells = box.cells ?? (n > 6 ? grid(w, h, n) : null)
+    const base = cells?.size ?? (slim ? min(w * 0.258, h * 0.216) : min(w * 0.132, h * 0.238, 240))
     const ordered = [...actors.values()].sort((a, b) => a.pet.slot - b.pet.slot)
     ordered.forEach((o, i) => {
       const { pet } = o
       const k = pet.slot
-      const [sx, sy, weight] = dense
-        ? [((i % cols) + 0.5) / cols, (Math.floor(i / cols) + 0.5) / rows, 1]
+      const [sx, sy, weight] = cells
+        ? [
+            ((i % cells.cols) + 0.5 + cells.offset) / cells.cols,
+            (Math.floor(i / cells.cols) + 0.5) / cells.rows,
+            1,
+          ]
         : n === 1
           ? [0.5, 0.48, slim ? 1.72 : 1.57]
           : n === 2
@@ -204,15 +214,28 @@ export function field(p, storage) {
       o.walk = clamp((gap - 10) / 70, 0, 1)
       const gaze = gazeFor(o.pet, tracking ? mx - o.x : null, tracking ? my - o.y : null, o.size, t)
       // Notice nearby movement quickly, then ease back to wandering at a slower rate.
-      const ease = 1 - Math.exp(-dt * (6 + 8 * gaze.attention))
+      // A single reduced-motion frame has no later frames to finish easing.
+      const ease = env.still ? 1 : 1 - Math.exp(-dt * (6 + 8 * gaze.attention))
       o.gaze.x += (gaze.x - o.gaze.x) * ease
       o.gaze.y += (gaze.y - o.gaze.y) * ease
       o.gaze.attention += (gaze.attention - o.gaze.attention) * ease
     }
     return ordered
   }
-  function draw(env, w = p.width, h = p.height) {
-    const arr = arrange(bounds(w, h), env)
+  function draw(env, w = p.width, h = p.height, row) {
+    const box = bounds(w, h)
+    if (row) {
+      // Show a centered part of a full Zoo grid at its native scale.
+      // Only the visible animals have actors, pointer targets and motion.
+      const cells = grid(w, box.h, row.count, actors.size)
+      cells.rows = 1
+      cells.offset = (cells.cols - actors.size) / 2
+      cells.size = max(1, min(cells.size, (row.height - 24) / 1.2))
+      box.cells = cells
+      box.y = row.top
+      box.h = row.height
+    }
+    const arr = arrange(box, env)
     for (const o of arr) {
       const { pet, x, y, size } = o
       const elapsed = (performance.now() - o.greeting) / 1000

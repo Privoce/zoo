@@ -712,14 +712,37 @@ async function copyStarter(page, name, zh = false) {
   await photo(page, name)
   // The p5 pair can look back and react without entering a personal Zoo.
   const art = await page.locator('#animals').boundingBox()
-  const offset = Math.min(180, art.width / 4, art.height / 2)
+  // Locate the real coat pixels so tests follow the same responsive grid as Zoo.
+  const coats = await page.locator('canvas').evaluate(
+    (canvas, colors) => {
+      const { width, height } = canvas
+      const scale = canvas.clientWidth / width
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      return colors.map((hex) => {
+        const rgb = parseInt(hex.slice(1), 16)
+        let left = width,
+          right = 0,
+          top = height,
+          bottom = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]) !== rgb) continue
+          const x = (i / 4) % width,
+            y = Math.floor(i / 4 / width)
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y)
+        }
+        return { x: ((left + right) / 2) * scale, y: ((top + bottom) / 2) * scale, size: (right - left) * scale }
+      })
+    },
+    [starterAnimal.color, founder.animal.color],
+  )
+  assert.ok(coats[0].x < coats[1].x)
   const captions = []
-  for (const [side, animal] of [
-    [-1, starterAnimal],
-    [1, founder.animal],
-  ]) {
-    const x = art.x + art.width / 2 + side * offset
-    const y = art.y + art.height * 0.42
+  for (const [i, animal] of [starterAnimal, founder.animal].entries()) {
+    const { x, y, size } = coats[i]
+    assert.ok(size > 36 && size < 175, 'Local grid animals should fit their cells')
     await page.mouse.move(x, y)
     const caption = await label(page, animal.name)
     assert.ok(caption.y > y && caption.y + caption.h / 2 <= art.y + art.height)
@@ -728,8 +751,9 @@ async function copyStarter(page, name, zh = false) {
     assert.equal(page.url(), base + '/')
     assert.equal(await page.getByRole('application').count(), 0)
   }
-  assert.ok(Math.abs(captions[0].y - captions[1].y) < 3, 'Both p5 sketches share a baseline')
-  assert.ok(Math.abs(captions[0].x + captions[1].x - art.width) < 4, 'The pair is centered')
+  // Allow the same gentle Capybara drift as on the local canvas.
+  assert.ok(Math.abs(captions[0].y - captions[1].y) < 8, 'Both animals share a grid row')
+  assert.ok(Math.abs(captions[0].x + captions[1].x - art.width) < 8, 'The pair is centered')
   await page.mouse.move(1, 1)
   assert.equal(await page.evaluate(() => window.copied), undefined)
   if (page.viewportSize().width < 600) await button.tap()

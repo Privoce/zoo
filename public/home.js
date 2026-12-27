@@ -1,4 +1,4 @@
-import { residentSketch } from './edition.js'
+import { field, fieldFrameRate, petOnMove } from './field.js'
 import { press, paper } from './press.js'
 import { language, L } from './i18n.js'
 import { setupPrompt } from './design.js'
@@ -64,65 +64,75 @@ const pair = ['zoo-milo', 'suhan1996'].map(
 
 function preview(p) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const pointer = { mouseX: 0, mouseY: 0 }
-  const players = pair.map((animal) => residentSketch(p, animal))
-  const height = () => animals.offsetTop + animals.offsetHeight
-  let ui, diameter, cy, centers, margin, logoHeight
+  const state = { theme: paper, t: 0, dt: 0, mx: null, my: null, still }
+  // Two neighboring cells from the eight-resident Zoo grid. No saved Zoo
+  // or personal data is needed to run the field on the landing page.
+  const row = { count: 8 }
+  let ui,
+    garden,
+    pressed,
+    lastTime = 0
 
-  function layout() {
-    const h = animals.offsetHeight
-    // Keep the logo clear of Milo's ear on narrow tablets.
-    const header = Math.max(50, animals.offsetTop)
-    margin = Math.min(52, p.width * 0.05, innerHeight * 0.06, header * 0.4)
-    logoHeight = Math.max(24, Math.min(48, p.width * 0.06, innerHeight * 0.06, header * 0.5))
-    // Reserve room for the p5 hover captions. Scale both sketches together
-    // only when the full-size pair would extend beyond the available space.
-    diameter = Math.max(1, Math.min(players[0].diameter, p.width * 0.36, (h - 26) / 1.18))
-    cy = Math.round(p.height - (h + 26) / 2)
-    const offset = Math.round(diameter * 0.69)
-    centers = [p.width / 2 - offset, p.width / 2 + offset]
+  function resize() {
+    row.top = animals.offsetTop
+    row.height = animals.offsetHeight
+    if (p.width !== animals.clientWidth || p.height !== row.top + row.height) {
+      p.resizeCanvas(animals.clientWidth, row.top + row.height, true)
+    }
+    if (still) p.redraw()
   }
-  function track(event) {
-    pointer.mouseX = event.offsetX
-    pointer.mouseY = animals.offsetTop + event.offsetY
+  function target(event) {
+    state.mx = event.offsetX
+    state.my = animals.offsetTop + event.offsetY
+    const hit = ui.find(state.mx, state.my)
+    state.hover = hit?.key
+    return hit?.actor
+  }
+  function leave() {
+    pressed = null
+    state.mx = state.my = state.hover = null
     if (still) p.redraw()
   }
   p.setup = () => {
+    p.createCanvas(animals.clientWidth, animals.offsetTop + animals.offsetHeight)
     p.pixelDensity(Math.min(2, devicePixelRatio))
-    p.createCanvas(animals.clientWidth, height())
-    ui = press(p, { theme: paper })
-    p.frameRate(players[0].fps)
-    layout()
+    p.frameRate(fieldFrameRate)
+    ui = press(p, state)
+    garden = field(p)
+    garden.update({ animals: pair.map((animal, slot) => ({ ...animal, slot, id: animal.species })) })
     if (still) p.noLoop()
-    const resize = new ResizeObserver(() => {
-      if (p.width !== animals.clientWidth || p.height !== height()) {
-        p.resizeCanvas(animals.clientWidth, height(), true)
-      }
-      layout()
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(animals)
+    observer.observe(document.body)
+    observer.observe(document.querySelector('main'))
+    animals.addEventListener('pointermove', (event) => {
+      const actor = target(event)
       if (still) p.redraw()
-    })
-    resize.observe(animals)
-    resize.observe(document.body)
-    resize.observe(document.querySelector('main'))
-    animals.addEventListener('pointermove', track)
-    animals.addEventListener('pointerleave', () => {
-      pointer.mouseX = pointer.mouseY = 0
-      if (still) p.redraw()
+      else if (!pressed) petOnMove(actor, event)
     })
     animals.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return
-      track(event)
-      if (still) return
-      players.forEach((player, i) => {
-        if (Math.hypot(pointer.mouseX - centers[i], pointer.mouseY - cy) < diameter / 2) player.press()
-      })
+      if (event.button === 0) pressed = target(event)
     })
+    animals.addEventListener('pointerup', (event) => {
+      if (pressed && target(event) === pressed && !still) pressed.joy = 1
+      pressed = null
+      if (event.pointerType === 'touch') leave()
+    })
+    animals.addEventListener('pointercancel', leave)
+    animals.addEventListener('pointerleave', leave)
   }
   p.draw = () => {
-    p.clear()
-    const t = still ? 0 : p.millis() / 1000
-    ui.logo(margin, margin, logoHeight, t)
-    players.forEach((player, i) => player.draw(centers[i], cy, diameter, pointer, t))
+    const now = performance.now()
+    state.dt = Math.min(0.08, (now - lastTime) / 1000)
+    lastTime = now
+    if (!still) state.t += state.dt
+    ui.reset()
+    ui.box(0, 0, p.width, p.height, paper.paper)
+    const actors = garden.draw(state, p.width, innerHeight, row)
+    ui.fieldLogo(innerHeight)
+    ui.animalTargets(actors, 1)
+    state.hover = ui.find(state.mx, state.my)?.key
   }
 }
 

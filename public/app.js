@@ -6,7 +6,7 @@ import { companions, callAnimal, stopCall } from './companion.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
 import { typing } from './typing.js'
-import { field, clamp } from './field.js'
+import { field, clamp, fieldFrameRate, petOnMove } from './field.js'
 import { pettingGesture } from './animals.js'
 import { panels } from './panels.js'
 import { sameAppearance } from './starter.js'
@@ -282,33 +282,6 @@ const sketch = (p) => {
     if (state.sound && animal) call(animal)
     else if (audio) stopCall(audio)
   }
-  function animalTargets(animals, scale) {
-    const { theme } = state
-    const { label, hit, width } = ui
-    for (const o of animals) {
-      const { pet } = o
-      const x = o.x * scale
-      const y = o.y * scale + (p.height * (1 - scale)) / 2
-      const size = o.size * scale
-      const r = size * (pet.species === 'capybara' ? 0.61 : 0.52)
-      const name = pet.name
-      const choose = () => select(pet)
-      // Always keep the body reachable. Only a visible label extends its hit area.
-      if ((state.focus || state.hover) !== pet.id) {
-        hit(pet.id, name, x - r, y - r, 2 * r, 2 * r, choose, { actor: o })
-        continue
-      }
-      const fs = p.width <= 720 ? 12 : 13
-      const maxW = clamp(size * 1.4, 42, 125)
-      const tw = Math.min(width(name, fs, 500, true), maxW)
-      const y1 = y + size * (pet.species === 'frog' ? 0.64 : 0.58) + 15
-      const ax = clamp(x - tw / 2, 8, p.width - tw - 8)
-      label(name, ax, y1, fs, { mono: true, color: theme.muted, max: maxW })
-      const a = Math.min(x - r, ax - 3),
-        b = Math.max(x + r, ax + tw + 3)
-      hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, choose, { actor: o })
-    }
-  }
   function render() {
     const now = performance.now()
     state.dt = Math.min(0.08, (now - lastTime) / 1000)
@@ -335,13 +308,10 @@ const sketch = (p) => {
       c.scale(scale, scale)
       const arr = garden.draw(state, w, h)
       c.restore()
-      const margin = clamp(w * 0.04, 20, 56)
-      const logoSize = clamp(Math.min(w * 0.043, h * 0.057), 24, 45)
-      const logoY = Math.min(margin, h * 0.043)
-      ui.logo(margin, logoY, logoSize, state.t)
+      const { margin, logoY, logoSize } = ui.fieldLogo(h)
       if (state.page) drawPanel(panel)
       else {
-        if (!state.settings) animalTargets(arr, scale)
+        if (!state.settings) ui.animalTargets(arr, scale, select)
         menu.draw(w - margin, logoY + logoSize / 2)
       }
     }
@@ -446,7 +416,7 @@ const sketch = (p) => {
         } else if (pressing.moved && state.page) state.scroll = clamp(pressing.scroll - dy, 0, state.limit)
       } else {
         const o = ui.find(e.clientX, e.clientY)?.actor
-        if (o && Math.hypot(e.movementX, e.movementY) > 2) o.joy = Math.min(0.86, o.joy + 0.073)
+        petOnMove(o, e)
         if (
           o &&
           state.sound &&
@@ -535,7 +505,7 @@ const sketch = (p) => {
   p.setup = () => {
     p.createCanvas(innerWidth, innerHeight)
     p.pixelDensity(Math.min(2, devicePixelRatio))
-    p.frameRate(45)
+    p.frameRate(fieldFrameRate)
     c = p.drawingContext
     ui = press(p, state)
     menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined)

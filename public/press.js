@@ -1,3 +1,5 @@
+import { clamp } from './field.js'
+
 // The scene and interaction surface share the same p5 drawing context.
 // Hit regions are reconstructed from the exact typeset bounds on each frame.
 export const paper = {
@@ -156,6 +158,40 @@ export function press(p, state) {
     }
     c.restore()
   }
+  function fieldLogo(h) {
+    const w = p.width
+    const margin = clamp(w * 0.04, 20, 56)
+    const logoSize = clamp(Math.min(w * 0.043, h * 0.057), 24, 45)
+    const logoY = Math.min(margin, h * 0.043)
+    logo(margin, logoY, logoSize, state.t)
+    return { margin, logoY, logoSize }
+  }
+  function animalTargets(animals, scale, select) {
+    const { theme } = state
+    for (const o of animals) {
+      const { pet } = o
+      const x = o.x * scale
+      const y = o.y * scale + (p.height * (1 - scale)) / 2
+      const size = o.size * scale
+      const r = size * (pet.species === 'capybara' ? 0.61 : 0.52)
+      const name = pet.name
+      const choose = () => select?.(pet)
+      // Always keep the body reachable. Only a visible label extends its hit area.
+      if ((state.focus || state.hover) !== pet.id) {
+        hit(pet.id, name, x - r, y - r, 2 * r, 2 * r, choose, { actor: o })
+        continue
+      }
+      const fs = p.width <= 720 ? 12 : 13
+      const maxW = clamp(size * 1.4, 42, 125)
+      const tw = Math.min(width(name, fs, 500, true), maxW)
+      const y1 = y + size * (pet.species === 'frog' ? 0.64 : 0.58) + 15
+      const ax = clamp(x - tw / 2, 8, p.width - tw - 8)
+      label(name, ax, y1, fs, { mono: true, color: theme.muted, max: maxW })
+      const a = Math.min(x - r, ax - 3),
+        b = Math.max(x + r, ax + tw + 3)
+      hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, choose, { actor: o })
+    }
+  }
   function finish(description) {
     const focused = regions.find((a) => a.key === state.focus)
     const name = focused?.name || description
@@ -184,6 +220,8 @@ export function press(p, state) {
     find,
     glyph,
     drawerRow,
+    fieldLogo,
+    animalTargets,
     logo,
     finish,
     font,
