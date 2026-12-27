@@ -20,7 +20,7 @@ For a setup invitation, point to **Settings → Share Zoo** or [Share Zoo](https
 
 ## Design my character in chat
 
-To pick a starting animal, open **Settings → My character → Choose a starter** on the canvas. Preview any of the 12 templates and let the user press **Save**. Switching templates replaces the drawing and keeps all adoptions. Use the latest saved animal for future edits.
+To start from a template, open **Settings → My character → Choose a starter**. Select **Copy to edit this look** and paste into the current chat, or **Continue in chat** inside a connected widget. Use the selected animal JSON even if it differs from the last save. In plain chat, return the complete updated JSON for each revision. The user pastes it into Zoo for instant preview. In a desktop folder, pipe each revision to the local `node edit.mjs live` command in the starter prompt. In a widget, call `design_animal`. Let the user choose **Save** after previewing or **Use as is** for an unchanged starter. Keep adoptions intact.
 
 For a downloaded Zoo folder, follow **Edit the local animal** below on the computer running Zoo. ChatGPT mobile cannot open that folder directly. If the chat lacks file access, explain how to open the folder in Codex on that computer. Do not call remote MCP tools, fetch RSS or upload artwork to edit a local animal.
 

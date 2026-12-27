@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isCreatorName, publicEmail, publicLink } from './author.js'
 import { compileCharacter } from './character.js'
+import { validateDesign } from './design.js'
 import { galleryIds, localAnimal, localDirectory, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
@@ -191,23 +192,27 @@ async function pull(path, feed) {
   }
 }
 
-async function saveLocal(req, res, name) {
-  const limit = name === 'mine.js' ? 18432 : 65536
-  if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) return 415
-  if (Number(req.headers['content-length']) > limit) return 413
+async function readJson(req, limit) {
+  if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''))
+    return { error: 415 }
+  if (Number(req.headers['content-length']) > limit) return { error: 413 }
   let data = Buffer.alloc(0)
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    if (data.length + chunk.length > limit) return 413
+    if (data.length + chunk.length > limit) return { error: 413 }
     data = Buffer.concat([data, chunk])
   }
-  let value
   try {
-    value = JSON.parse(data)
+    return { value: JSON.parse(data), size: data.length }
   } catch {
-    return 400
+    return { error: 400 }
   }
+}
+
+async function saveLocal(req, res, name) {
+  const { error, value, size } = await readJson(req, name === 'mine.js' ? 18432 : 65536)
+  if (error) return error
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 400
-  if (name === 'mine.js' && value.sketch === undefined && data.length > 1024) return 413
+  if (name === 'mine.js' && value.sketch === undefined && size > 1024) return 413
   const text = name === 'mine.js' ? petFile(value) : subscriptionFile(value)
   if (!text) return 400
   const temp = file('.zoo-' + randomUUID())
@@ -223,6 +228,51 @@ async function saveLocal(req, res, name) {
     await unlink(temp).catch(() => {})
   }
   return 204
+}
+
+// Short-lived, per-tab drafts stay in memory. Only Save can change mine.js.
+const drafts = new Map()
+function forget(id) {
+  clearTimeout(drafts.get(id)?.timer)
+  drafts.delete(id)
+}
+async function preview(req, send, origin) {
+  if (!/^\/preview\/[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(req.url))
+    return send(404)
+  const id = req.url.toLowerCase()
+  if (req.headers['x-zoo-local'] !== '1') return send(403)
+  if (req.method === 'GET') {
+    const draft = drafts.get(id)
+    if (!draft) return send(204)
+    const tag = revision(await read('mine.js'))
+    // A newer draft or expiry can arrive during the file read.
+    if (drafts.get(id) !== draft) return send(204)
+    if (draft.revision !== tag) {
+      forget(id)
+      return send(204)
+    }
+    return send(200, draft.body, types.json)
+  }
+  if (req.method !== 'PUT') return send(405)
+  if (req.headers.origin !== origin) return send(403)
+  const { error, value } = await readJson(req, 18432)
+  if (error) return send(error)
+  let design
+  try {
+    design = validateDesign(value)
+  } catch {
+    return send(400)
+  }
+  const tag = revision(readFileSync(file('mine.js'), readOptions))
+  if (req.headers['if-match'] !== tag) return send(412)
+  forget(id)
+  if (drafts.size >= 8) forget(drafts.keys().next().value)
+  drafts.set(id, {
+    revision: tag,
+    body: JSON.stringify({ revision: tag, design }),
+    timer: setTimeout(() => forget(id), 120000).unref(),
+  })
+  return send(204)
 }
 
 function subscriptionFile(entries) {
@@ -276,6 +326,7 @@ const server = createServer(async (req, res) => {
   if (req.headers.host !== host || (req.headers.origin !== undefined && req.headers.origin !== origin))
     return send(403)
   try {
+    if (req.url.startsWith('/preview/')) return await preview(req, send, origin)
     if (req.method === 'PUT' && editable.has(req.url.slice(1))) {
       if (req.headers.origin !== origin || req.headers['x-zoo-local'] !== '1') return send(403)
       return send(await saveLocal(req, res, req.url.slice(1)))

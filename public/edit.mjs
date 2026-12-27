@@ -6,8 +6,9 @@ import { designURL, readDesign, validateDesign } from './design.js'
 
 const usage = `node edit.mjs show
 node edit.mjs preview http://127.0.0.1:PORT/ < changes.json
+node edit.mjs live http://127.0.0.1:PORT/ UUID < changes.json
 Supply only the fields to change as a JSON object on stdin. The preview never writes files.
-Open its URL in this folder's running Zoo and choose Save there.`
+Use the UUID from your starter prompt for live edits. Choose Save in Zoo.`
 
 function currentAnimal() {
   const source = readFileSync(new URL('./mine.js', import.meta.url), {
@@ -24,22 +25,39 @@ function currentAnimal() {
 async function main([command, address, ...extra]) {
   if (command === '--help') return usage
   if (command === 'show' && !address) return JSON.stringify(currentAnimal().animal)
-  if (command !== 'preview' || extra.length || !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(address))
-    throw Error(usage)
+  const live = command === 'live'
+  if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(address)) throw Error(usage)
+  if (live) {
+    if (extra.length !== 1 || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(extra[0]))
+      throw Error(usage)
+  } else if (command !== 'preview' || extra.length) throw Error(usage)
   const origin = new URL(address).origin
   const { revision } = currentAnimal()
+  const tag = '"' + revision + '"'
   if (process.stdin.isTTY) throw Error(usage)
   const patch = validateDesign(JSON.parse(readFileSync(0, 'utf8')))
-  // Check the local viewer is serving the expected file without sending it
-  // the draft. Keep the draft and file revision in the fragment only.
+  // Check the local viewer is serving the expected file before sharing a draft.
   const response = await fetch(origin + '/mine.js', { redirect: 'error', signal: AbortSignal.timeout(2500) })
   await response.body?.cancel()
-  if (!response.ok || response.headers.get('etag') !== '"' + revision + '"')
+  if (!response.ok || response.headers.get('etag') !== tag)
     throw Error('This viewer has a different mine.js. Check the folder and rerun show.')
+  if (live) {
+    const result = await fetch(origin + '/preview/' + extra[0], {
+      method: 'PUT',
+      headers: { Origin: origin, 'X-Zoo-Local': '1', 'If-Match': tag, 'Content-Type': 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(2500),
+      body: JSON.stringify(patch),
+    })
+    await result.body?.cancel()
+    if (result.status === 412) throw Error('Animal changed. Reload Zoo and copy the starter prompt again.')
+    if (result.status !== 204) throw Error('Could not preview this edit. Check the running Zoo and try again.')
+    return 'Preview sent to your local Zoo. Choose Save there to keep it.'
+  }
   const url = new URL(designURL(origin, patch))
   url.search = '?offline=1'
   url.hash += '&revision=' + revision
-  readDesign(url.hash, '"' + revision + '"')
+  readDesign(url.hash, tag)
   return url.href
 }
 

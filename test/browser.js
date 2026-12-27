@@ -1102,6 +1102,8 @@ async function chooseStarter() {
     await mockClipboard(page)
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
     const pick = zh ? '选择初始动物' : 'Choose a starter'
+    const copy = zh ? '复制提示词，修改造型' : 'Copy to edit this look'
+    const keep = zh ? '直接使用' : 'Use as is'
     const save = zh ? '保存' : 'Save'
     const rabbit = zh ? '兔子' : 'Rabbit'
     await page.goto(base + '/viewer.html?mine')
@@ -1113,12 +1115,50 @@ async function chooseStarter() {
     await photo(page, 'starters-' + width)
     await click(page, rabbit)
     await label(page, 'Lumi')
-    await label(page, save)
+    await label(page, copy)
+    const subtitle = await label(
+      page,
+      zh ? '粘贴到当前 AI 对话中继续设计。' : 'Paste into your current AI chat to continue.',
+    )
+    assert.ok(subtitle.x + subtitle.w / 2 < width - 30)
+    await label(page, keep)
+    assert.ok(await page.evaluate((save) => window.paintedText.every((t) => t.text !== save), save))
     await photo(page, 'starter-preview-' + width)
     await page.keyboard.press('Escape')
     await label(page, rabbit)
     assert.deepEqual(await stored(), initial)
     await click(page, rabbit)
+    await click(page, copy)
+    const paste = zh ? '粘贴回复' : 'Paste reply'
+    await label(page, paste)
+    const target = await page.evaluate(() => window.copied)
+    assert.deepEqual(JSON.parse(target.split('\n').at(-1)), {
+      name: 'Lumi',
+      species: 'rabbit',
+      color: species.rabbit[1],
+    })
+    assert.doesNotMatch(target, /Milo|127\.0\.0\.1|node edit|creator_/)
+    const firstCanvas = await page.locator('canvas').elementHandle()
+    const reply = (data) =>
+      page.evaluate((data) => {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', JSON.stringify(data))
+        window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }))
+      }, data)
+    await reply({ name: 'Bad', subscriptions: {} })
+    await label(page, zh ? '请让 AI 重新生成动物预览。' : 'Ask for a new animal preview.')
+    assert.deepEqual(await stored(), initial)
+    await reply({ name: 'Pip', color: '#91d9bd' })
+    await label(page, 'Pip')
+    await photo(page, 'starter-changing-' + width)
+    assert.deepEqual(await stored(), initial)
+    await page.evaluate((color) => {
+      navigator.clipboard.readText = async () => JSON.stringify({ name: 'Lumi', color })
+    }, species.rabbit[1])
+    await click(page, paste)
+    await label(page, 'Lumi')
+    assert.ok(await firstCanvas.evaluate((node) => node === document.querySelector('canvas')))
+    assert.deepEqual(await stored(), initial)
     await click(page, save)
     await label(page, zh ? '编辑' : 'Edit')
     await label(page, 'Lumi')
@@ -1129,7 +1169,7 @@ async function chooseStarter() {
       await openTools(page)
       await click(page, 'Copy feed link')
       await label(page, 'No public link for this animal yet.')
-      assert.equal(await page.evaluate(() => window.copied), undefined)
+      assert.equal(await page.evaluate(() => window.copied), target)
     }
     await page.goto(base + '/viewer.html')
     await home(page, ['Lumi', 'Capybara'])
@@ -1146,7 +1186,7 @@ async function chooseStarter() {
     await label(page, zh ? /自绘/ : /custom drawing/)
     await label(page, custom.name)
     assert.deepEqual((await stored()).pet, custom)
-    await click(page, save)
+    await click(page, keep)
     await label(page, pick)
     assert.deepEqual(await stored(), { ...initial, pet: { ...pet, name: custom.name } })
   }

@@ -7,7 +7,7 @@ import { press, paper } from './press.js'
 import { typing } from './typing.js'
 import { field, clamp } from './field.js'
 import { panels } from './panels.js'
-import { designPreview, readDesign, validateDesign } from './design.js'
+import { designPreview, readDesign, readReply, validateDesign } from './design.js'
 
 const landing = document.querySelector('main[data-landing]') && (await import('./home.js')).landing
 
@@ -91,6 +91,19 @@ new window.p5((p) => {
     pressing = state.drag = null
     open()
     open('design', { original, draft })
+  }
+  function updateStarter(d, patch) {
+    if (d !== state.data || !d.starter || d.busy) return
+    const draft = designPreview(d.draft, validateDesign(patch))
+    // A live change must cancel a pointer press on the previous version.
+    pressing = null
+    d.draft = draft
+    d.updated = true
+    state.error = ''
+    state.scroll = 0
+    textEntry.end()
+    d.manual = false
+    toast = null
   }
   function deepLink() {
     if (!state.me) return
@@ -424,6 +437,12 @@ new window.p5((p) => {
       },
       { passive: false },
     )
+    window.addEventListener('paste', (e) => {
+      const d = state.data
+      if (state.page !== 'design' || !d.starter || !d.started || widget || !e.clipboardData) return
+      e.preventDefault()
+      use(() => updateStarter(d, readReply(e.clipboardData.getData('text/plain'))))
+    })
     canvas.addEventListener('dragover', (e) => e.preventDefault())
     canvas.addEventListener('drop', (e) => {
       e.preventDefault()
@@ -459,6 +478,7 @@ new window.p5((p) => {
     drawHome = landing?.(p, ui, state, menu)
     garden = field(p)
     drawPanel = panels({
+      updateStarter,
       p,
       state,
       local,

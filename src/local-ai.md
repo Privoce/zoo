@@ -8,7 +8,11 @@ Use the user's language. Work in this extracted folder with Node.js 24. The p5 r
 
 ## Edit the user's animal
 
-If the user wants to choose a starting animal, open **Settings → My character → Choose a starter** in the local viewer. Let them preview the templates and press **Save**. Read the saved animal again before editing. Starter selection is independent of Library adoptions.
+For a **new starter**, open **Settings → My character → Choose a starter → Copy to edit this look**. If the prompt contains `node edit.mjs live http://127.0.0.1:PORT/ UUID`, start from the prompt's selected animal. Ask what to change. For each revision, pipe the complete updated animal as JSON on stdin to that exact local command. The existing canvas updates automatically. Keep the command and drawing private. Never write `mine.js` or change adoptions. The user decides when to save. If the command is unavailable, give them just the JSON to paste into the preview.
+
+新建动物时，点「选择初始动物 → 复制提示词，修改造型」。如果提示词里有 `node edit.mjs live`，以提示词里的动物为起点，把每次修改的完整 JSON 通过标准输入传给这个本地命令。当前画布会自动更新。不要写入存档。命令不可用时，只回复可粘贴的 JSON。
+
+For edits to an **already saved animal**, use the steps below.
 
 1. Run `node edit.mjs show` to read the saved animal from `mine.js`. Use its real name. Never assume it is Milo or pick an animal from the Library. If no change was specified, ask what the user wants to change about this animal and wait.
 2. Use this folder's running Zoo address if provided. Otherwise start `node run.mjs --offline` in this folder, leave it running for the preview and use its printed loopback address. The port can vary. Normal `node run.mjs` allows RSS refreshes.

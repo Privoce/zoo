@@ -20,6 +20,8 @@ Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “�
 
 [ChatGPT 免费版指南](https://zoo.voce.chat/viewer.html?chatgpt)提供普通对话提示词。把提示词粘贴到 ChatGPT，说出想要的动物、名字和颜色，用原浏览器打开生成的链接，预览后自己点保存。
 
+从模板开始时，点「我的动物 → 选择初始动物 → 复制提示词，修改造型」。普通对话把每次回复粘贴回 Zoo 即可更新预览。本地文件夹的提示词会附带 `node edit.mjs live http://127.0.0.1:PORT/ UUID`。AI 按提示传入完整动物 JSON，当前预览只从本机读取更新。草稿在本机内存中暂存两分钟，退出预览就停止读取。只有用户确认后才写入存档。
+
 电脑上也可直接[下载 Zoo.html](https://zoo.voce.chat/Zoo.html)（`manifest.personal.standalone`）。这个单文件自带 p5.js、动物库和动态快照，离线运行，不轮询 RSS。点「设置 → 我的动物 → 编辑」，复制提示词到 ChatGPT，按提示把回复粘贴回 Zoo。Zoo 只解析允许的形象字段，点「预览」不会保存。存档由浏览器管理，在同一浏览器、原文件位置重新打开。浏览器清理数据或阻止本地存储时可能无法保留。聊天需要联网，粘贴的内容会发给聊天服务。投稿和分享动态仍需连接 Zoo。
 
 点「我的动物 → 编辑 → 复制提示词」，粘贴到 AI 对话里。在 ChatGPT 组件里可以直接点「在对话中继续」。提示词最后一行只包含你自己的动物资料，包括名字、物种和颜色。自绘动物还会带上去掉注释的绘图代码。你只需说想改哪里。

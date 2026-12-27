@@ -2,8 +2,23 @@ import { socialPages } from './social.js'
 import { gazeFor, portrait, species } from './animals.js'
 import { sameAppearance } from './starter.js'
 import { clamp } from './field.js'
+import { editPrompt, readReply, starterPrompt } from './design.js'
 
-export function panels({ p, state: s, local, ui, net, textEntry, open, back, moveFocus, select, notify, L }) {
+export function panels({
+  updateStarter,
+  p,
+  state: s,
+  local,
+  ui,
+  net,
+  textEntry,
+  open,
+  back,
+  moveFocus,
+  select,
+  notify,
+  L,
+}) {
   const c = p.drawingContext
   const { box, width, label, glyph, rule } = ui
   const close = () => open()
@@ -97,18 +112,22 @@ export function panels({ p, state: s, local, ui, net, textEntry, open, back, mov
       y += pad + 14
     }
     function button(title, fn, options = {}) {
-      const { key = title, primary = false, color = ink, icon = 'right', detail = '' } = options
-      const height = 50,
+      const { key = title, primary = false, color = ink, icon = 'right', detail = '', subtitle = '' } = options
+      const height = subtitle ? 68 : 50,
         v = y + height / 2
-      const hot = hit('btn' + key, title, x, y, l, height, fn)
+      const hot = hit('btn' + key, subtitle ? title + '. ' + subtitle : title, x, y, l, height, fn)
       const fg = primary ? paper : hot ? spot : color
       if (primary) box(x, y, l, height, hot ? spot : ink)
       else rule(x, y + height, r, y + height, line, 0.8)
-      label(title, x + (primary ? 15 : 0), v, 15, {
+      label(title, x + (primary ? 15 : 0), subtitle ? v - 10 : v, 15, {
         weight: primary ? 550 : 500,
         color: fg,
         max: l - (detail ? width(detail, 12, 500, true) + 46 : 46),
       })
+      if (subtitle) {
+        const size = Math.min(13, (13 * (l - 58)) / width(subtitle, 13, 450))
+        label(subtitle, x + 15, v + 11, size, { color: fg, weight: 450 })
+      }
       if (detail) label(detail, r - 29, v, 12, { align: 'right', mono: true, color: muted })
       glyph(icon, r - (primary ? 26 : 11), v, 17, fg)
       y += height + (primary ? 5 : 0)
@@ -306,13 +325,121 @@ export function panels({ p, state: s, local, ui, net, textEntry, open, back, mov
         }
       })
     }
+    function starterActions(draft, save) {
+      const widget = s.widget
+      const direct = widget?.chatPrompt && !d.manual
+      const copy = L('Copy to edit this look', '复制提示词，修改造型')
+      async function begin() {
+        if (d.busy || s.data !== d) return
+        d.busy = true
+        try {
+          if (direct) {
+            try {
+              await widget.chatPrompt(editPrompt(draft, { inChat: true }))
+            } catch {
+              d.manual = true
+              return
+            }
+          } else {
+            const session = net.localFiles ? crypto.randomUUID() : null
+            const text = widget ? editPrompt(draft, { inChat: true }) : starterPrompt(draft, session)
+            try {
+              await clipboard(text, L('Paste into your AI chat', '粘贴到 AI 对话中'))
+            } catch {
+              if (widget) {
+                d.blocked = true
+                return
+              }
+              if (window.prompt(copy, text) === null) return
+            }
+            if (session && s.data === d) {
+              d.session = session
+              net.watchDraft(
+                session,
+                () => s.data === d && d.session === session,
+                (patch) => updateStarter(d, patch),
+              )
+            }
+          }
+          if (s.data !== d) return
+          d.started = true
+          s.focus = null
+          s.error = ''
+        } finally {
+          d.busy = false
+        }
+      }
+      async function paste() {
+        let value
+        try {
+          value = await navigator.clipboard.readText()
+        } catch {
+          d.manual = true
+          return
+        }
+        if (s.data === d) updateStarter(d, readReply(value))
+      }
+      if (d.blocked) {
+        const { name, species, color } = draft
+        block(
+          L(
+            `Ask in this chat: “Start with ${name} (${species}, ${color}) and help me edit this look.”`,
+            `在当前对话里说「以 ${name}（${species}，${color}）为起点，帮我修改造型。」`,
+          ),
+          { shade: true },
+        )
+      } else if (!d.started) {
+        button(direct ? L('Continue in chat', '在对话中继续') : copy, begin, {
+          primary: true,
+          icon: direct ? 'right' : 'copy',
+          subtitle: direct
+            ? ''
+            : L('Paste into your current AI chat to continue.', '粘贴到当前 AI 对话中继续设计。'),
+        })
+      } else if (!widget) {
+        if (d.manual) {
+          input(
+            'reply',
+            L('Paste reply', '粘贴回复'),
+            '',
+            (v) => {
+              try {
+                updateStarter(d, readReply(v))
+              } catch (e) {
+                s.error = e.message
+              }
+            },
+            { max: 26001 },
+          )
+        } else {
+          button(L('Paste reply', '粘贴回复'), paste, { primary: !d.updated && !net.localFiles })
+        }
+      }
+      if (d.started || s.error) {
+        gap(7)
+        const hint = widget
+          ? L('Describe your changes in this chat.', '在当前对话中描述想要的改动。')
+          : net.localFiles
+            ? L(
+                'Codex or Claude Code updates this preview from your Zoo folder. In other chats, copy the reply back here.',
+                '在 Zoo 文件夹中用 Codex 或 Claude Code 修改，预览会自动更新。其他对话请把回复粘贴回来。',
+              )
+            : L('Paste each reply here to see your changes.', '每次把回复粘贴回来，就能看到改动。')
+        block(s.error || hint, { size: 13, color: s.error ? spot : muted })
+      }
+      if (d.original.sketch) block(L('This will replace your custom drawing.', '采用后会替换你自绘的形象。'))
+      if (s.sessionOnly) block(L('Changes last only in this view.', '更改仅在当前画布打开时保留。'))
+      button(d.updated || (widget && d.started) ? L('Save', '保存') : L('Use as is', '直接使用'), save, {
+        primary: Boolean(d.updated),
+      })
+    }
     // A proposal is read-only here. Saving applies exactly the preview
     // and never overwrites an intervening edit from another tab or local AI.
     if (page === 'design') {
       title = L('My character', '我的动物')
       const { draft, original } = d
       const save = async () => {
-        if (d.busy || d !== s.data) return
+        if (d.busy || d !== s.data || draft !== d.draft) return
         if (['name', 'species', 'color', 'sketch'].some((key) => original[key] !== s.me.pet[key]))
           throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
         d.busy = true
@@ -328,24 +455,23 @@ export function panels({ p, state: s, local, ui, net, textEntry, open, back, mov
           d.busy = false
         }
       }
-      const reserved = d.starter ? (original.sketch ? 268 : 212) : 180
+      const reserved = d.starter ? 265 + (original.sketch ? 40 : 0) + (s.sessionOnly ? 40 : 0) : 180
       const room = clamp(h - top - reserved, 100, Math.min(410, l * 1.08))
       preview([draft], room)
       label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
       gap(40)
-      if (d.starter && original.sketch)
-        block(L('Saving will replace your custom drawing.', '保存后会替换你自绘的形象。'), { color: ink })
-      button(L('Save', '保存'), save, { primary: true })
-      gap(8)
-      block(
-        s.error ||
-          (s.sessionOnly
-            ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
-            : d.starter
-              ? L('Save to start editing in chat.', '保存后就可以在对话里继续编辑。')
+      if (d.starter) starterActions(draft, save)
+      else {
+        button(L('Save', '保存'), save, { primary: true })
+        gap(8)
+        block(
+          s.error ||
+            (s.sessionOnly
+              ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
               : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
-        { size: 13, color: s.error ? spot : muted },
-      )
+          { size: 13, color: s.error ? spot : muted },
+        )
+      }
     }
     if (
       [

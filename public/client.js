@@ -497,6 +497,35 @@ export function client({ change, notify, storage = localStorage, widget }) {
     } else throw Error(message('Unknown local action.', '未知的本地操作。'))
     save()
   }
+  // Only the selected starter in an open desktop kit can receive these
+  // drafts. Never poll the public site or write a preview to storage.
+  async function watchDraft(id, active, receive) {
+    if (!localFiles) return
+    let last
+    while (active()) {
+      try {
+        const response = await fetch('/preview/' + id, {
+          headers: { 'X-Zoo-Local': '1' },
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(2500),
+        })
+        if (!response.ok) return
+        if (response.status === 200) {
+          const body = await response.text()
+          if (body !== last && active()) {
+            last = body
+            const { revision, design } = JSON.parse(body)
+            if (revision === localScript('mine.js').dataset.revision) receive(design)
+          }
+        }
+      } catch {
+        // The local viewer may restart. Manual paste still works.
+      }
+      if (active()) await new Promise((resolve) => setTimeout(resolve, document.hidden ? 2500 : 700))
+    }
+  }
   function download(pet = state.pet) {
     const url = URL.createObjectURL(new Blob([edition([pet])], { type: 'text/javascript' }))
     const link = document.createElement('a')
@@ -538,6 +567,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
     importFile,
     gallery,
     standalone: Boolean(snapshot),
+    watchDraft,
     localFiles,
     get petRevision() {
       return localFiles ? localScript('mine.js')?.dataset.revision : undefined

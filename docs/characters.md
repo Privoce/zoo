@@ -4,7 +4,7 @@
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
-Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter** to browse 12 animated templates. Pick one to preview it. **Save** replaces your current drawing and brings you back to **Edit**. You can always go back before saving. Your adopted animals stay in place.
+Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter**. Pick an animal and choose **Copy to edit this look**. Paste the prompt into your current AI chat. Paste each reply back into the open preview to see your changes. A connected ChatGPT widget offers **Continue in chat**. In the desktop Zoo folder, Codex or Claude Code can send each revision straight to the preview. Choose **Save** to keep the result or **Use as is** to keep an unchanged starter. Adoptions stay in place.
 
 Every animal’s **•••** menu offers **Copy feed link**, **Local ability**, **Copy MCP link** and **Export .js**. The links point to the matching public Library entry. A private drawing with no matching entry has no public links. Open **Settings** for the combined Zoo Feed and sound controls.
 

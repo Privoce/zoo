@@ -100,6 +100,25 @@ try {
   await roster('Pip (yours), Capybara, Yuzu')
   assert.deepEqual(await saved(), { ...before, pet: fox })
   assert.deepEqual(errors, [])
+  await click('Settings')
+  await click('My character')
+  await click('Choose a starter')
+  await click('Dog')
+  await painted('Copy to edit this look')
+  await painted('Paste into your current AI chat to continue.')
+  await click('Copy to edit this look')
+  await painted('Paste reply')
+  const picked = await page.evaluate(() => JSON.parse(window.copied.split('\n').at(-1)))
+  assert.equal(picked.species, 'dog')
+  await page.evaluate(() => {
+    navigator.clipboard.readText = async () => '{"name":"Clover","color":"#a4c99f"}'
+  })
+  await click('Paste reply')
+  await painted('Clover')
+  assert.deepEqual((await saved()).pet, fox)
+  await click('Save')
+  await painted('Edit')
+  assert.deepEqual((await saved()).pet, { name: 'Clover', species: 'dog', color: '#a4c99f' })
   // With file storage blocked, the canvas should still work and warn before Save.
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {

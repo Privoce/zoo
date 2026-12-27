@@ -52,8 +52,9 @@ function kit() {
     globalThis.fetch = async (url, options) => {
       const {origin,pathname} = new URL(url)
       if (process.argv.includes('--offline') || process.env.TEST_MINE) {
-        if (String(url) === process.env.TEST_MINE && (options?.method ?? 'GET') === 'GET')
-          return get(url, { ...options, redirect: 'error' })
+        const mine = String(url) === process.env.TEST_MINE && (options?.method ?? 'GET') === 'GET'
+        const live = String(url) === process.env.TEST_LIVE && options?.method === 'PUT'
+        if ((mine || live) && options?.redirect === 'error') return get(url, options)
         appendFileSync('unexpected-fetch', pathname + '\\n')
         throw Error('Unexpected network request during local editing')
       }
@@ -164,6 +165,30 @@ async function roster(url, expected) {
   await page.close()
 }
 
+async function checkPreviewBoundary(endpoint, revision) {
+  const headers = { 'X-Zoo-Local': '1' }
+  const write = {
+    Origin: new URL(endpoint).origin,
+    'If-Match': revision,
+    'Content-Type': 'application/json',
+    ...headers,
+  }
+  const put = async (body, h = write) =>
+    (await fetch(endpoint, { method: 'PUT', headers: h, body: JSON.stringify(body) })).status
+  const change = { name: 'Kiki' }
+  assert.equal((await fetch(endpoint)).status, 403)
+  assert.equal((await fetch(endpoint, { headers: { ...headers, Origin: 'null' } })).status, 403)
+  assert.equal((await fetch(endpoint + '?other', { headers })).status, 404)
+  assert.equal(await put(change, { ...write, Origin: 'https://example.org' }), 403)
+  assert.equal(await put(change, { ...write, 'X-Zoo-Local': '' }), 403)
+  assert.equal(await put(change, { ...write, 'If-Match': '"stale"' }), 412)
+  assert.equal(await put(change, { ...write, 'Content-Type': 'text/plain' }), 415)
+  assert.equal(await put({ sketch: 'x'.repeat(19000) }), 413)
+  assert.equal(await put({ sketch: 'function drawAnimal(p,z){window.open()}' }), 400)
+  assert.equal(await put({ ...change, subscriptions: {} }), 400)
+  assert.equal((await fetch(endpoint, { headers })).status, 204)
+}
+
 async function chatEdits() {
   const dir = kit()
   for (const file of ['AGENTS.md', 'CLAUDE.md'])
@@ -177,7 +202,7 @@ async function chatEdits() {
   function edit(args, patch) {
     return execFileSync(process.execPath, ['--import', './stub.mjs', 'edit.mjs', ...args], {
       cwd: dir,
-      env: { TEST_MINE: base + 'mine.js' },
+      env: { TEST_MINE: base + 'mine.js', TEST_LIVE: base + 'preview/' + args[2] },
       input: JSON.stringify(patch),
       encoding: 'utf8',
       stdio: 'pipe',
@@ -209,25 +234,51 @@ async function chatEdits() {
     assert.equal(readFileSync(subscriptions, 'utf8'), adopted)
   }
   // A starter stays a preview until Save, then becomes the AI's local edit target.
-  const rabbit = { name: 'Lumi', species: 'rabbit', color: '#b6a0ef' }
+  const starter = { name: 'Lumi', species: 'rabbit', color: '#b6a0ef' }
+  const rabbit = { ...starter, name: 'Mist', color: '#8ca6d1' }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.promptText = text) } })
+  })
   await choose(page, 'Milo')
   await page.waitForFunction(() => window.painted.has('Choose a starter'))
   await choose(page, 'Choose a starter')
   await page.waitForFunction(() => window.painted.has('Rabbit'))
   await choose(page, 'Rabbit')
-  await page.waitForFunction(() => window.painted.has('Lumi') && window.painted.has('Save'))
-  assert.deepEqual(writes, [])
-  assert.deepEqual(show(), starterAnimal)
+  await page.waitForFunction(() => window.painted.has('Lumi') && window.painted.has('Copy to edit this look'))
+  assert.equal(await page.evaluate(() => window.painted.has('Save')), false)
+  await choose(page, 'Copy to edit this look. Paste into your current AI chat to continue.')
+  await page.waitForFunction(() => window.promptText)
+  const livePrompt = await page.evaluate(() => window.promptText)
+  const live = livePrompt.match(/node edit\.mjs live (http:\/\/127\.0\.0\.1:\d+\/) ([\da-f-]{36})/i)
+  assert.equal(live?.[1], base)
+  assert.deepEqual(JSON.parse(livePrompt.split('\n').at(-1)), starter)
+  const id = live[2]
+  const endpoint = base + 'preview/' + id
+  const revision = await page.locator('script[src="./mine.js?edit"]').getAttribute('data-revision')
+  assert.throws(() => edit(['live', base, 'invalid-session'], rabbit))
+  assert.throws(() => edit(['live', base, id], { ...rabbit, id: 'creator_suhan1996' }))
+  await checkPreviewBoundary(endpoint, revision)
+  for (const design of [{ ...starter, name: 'Haze' }, rabbit]) {
+    const response = page.waitForResponse(
+      async (r) => r.url() === endpoint && r.status() === 200 && (await r.json()).design.name === design.name,
+    )
+    edit(['live', base, id], design)
+    const result = await response
+    assert.equal(result.request().method(), 'GET')
+    assert.equal(result.request().headers()['x-zoo-local'], '1')
+    assert.deepEqual(await result.json(), { revision, design })
+    await page.waitForFunction((name) => window.painted.has(name) && window.painted.has('Save'), design.name)
+    assert.deepEqual(writes, [])
+    assert.deepEqual(show(), starterAnimal)
+  }
   await save(204)
-  await page.locator('canvas[aria-label="Lumi · by you"]').waitFor()
+  assert.equal((await fetch(endpoint, { headers: { 'X-Zoo-Local': '1' } })).status, 204)
+  await page.locator('canvas[aria-label="Mist · by you"]').waitFor()
   assert.deepEqual(show(), rabbit)
   assert.deepEqual(writes, [['PUT', base + 'mine.js']])
   writes.length = 0
 
   // The local handoff must stay in this kit, even when the AI has no MCP.
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.promptText = text) } })
-  })
   await choose(page, 'Edit')
   await page.waitForFunction(() => window.painted.has('Copy desktop prompt'))
   const guide = await page.evaluate(() => [...window.painted].join(' '))
