@@ -19,6 +19,10 @@ const base = 'http://127.0.0.1:' + server.address().port
 const zoo = createZoo({ base })
 server.on('request', zoo.app)
 const founder = JSON.parse(readFileSync('animals/suhan1996.json', 'utf8'))
+const publishLabel = 'Ready to publish?'
+const shareLabel = 'Have something to share?'
+const publishLabelZh = '想发布你的动物吗？'
+const shareLabelZh = '有什么想分享的吗？'
 const pages = [],
   errors = [],
   forbidden = [],
@@ -56,14 +60,21 @@ function observePaint() {
     }
     const rect = canvas.getBoundingClientRect()
     const bounds = this.measureText(text)
-    const center = this.getTransform().transformPoint({
+    const transform = this.getTransform()
+    const center = transform.transformPoint({
       x: x + (bounds.actualBoundingBoxRight - bounds.actualBoundingBoxLeft) / 2,
       y: y + (bounds.actualBoundingBoxDescent - bounds.actualBoundingBoxAscent) / 2,
     })
     const px = rect.left + (center.x * rect.width) / canvas.width
     const py = rect.top + (center.y * rect.height) / canvas.height
-    if (px >= 0 && px < innerWidth && py >= 0 && py < innerHeight)
-      frame.push({ text: String(text), x: px, y: py })
+    if (px >= 0 && px < innerWidth && py >= 0 && py < innerHeight) {
+      const w =
+        ((bounds.actualBoundingBoxLeft + bounds.actualBoundingBoxRight) * transform.a * rect.width) / canvas.width
+      const h =
+        ((bounds.actualBoundingBoxAscent + bounds.actualBoundingBoxDescent) * transform.d * rect.height) /
+        canvas.height
+      frame.push({ text: String(text), x: px, y: py, w, h })
+    }
   }
 }
 
@@ -258,15 +269,7 @@ async function start(width, height, screenshot) {
   for (const item of ['by', 'Han Su', 'Feed', 'Remove from Zoo']) await label(page, item)
   await singleAdoptionChoice(page)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const action of [
-    'Appearance',
-    'Name',
-    'Save',
-    'Ability',
-    'Local ability',
-    'Publish animal',
-    'Share a link',
-  ])
+  for (const action of ['Appearance', 'Name', 'Save', 'Ability', 'Local ability', publishLabel, shareLabel])
     assert.ok(!labels.includes(action), 'readers must not see ' + action)
   await surface(page)
   if (width < 600) {
@@ -306,11 +309,27 @@ async function noManualEditor(page) {
   assert.equal(await page.getByRole('textbox').count(), 0)
 }
 
+async function personalActions(page, publish = publishLabel, share = shareLabel) {
+  const { width, height } = page.viewportSize()
+  const left = width < 680 ? 0 : width - Math.min(width * 0.58, 476)
+  const first = await label(page, publish)
+  const second = await label(page, share)
+  for (const { x, y, w, h, text } of [first, second]) {
+    assert.ok(
+      x - w / 2 >= left && x + w / 2 <= width && y - h / 2 >= 0 && y + h / 2 <= height,
+      `“${text}” must fit in the ${width}px view`,
+    )
+  }
+  assert.ok(
+    first.x + first.w / 2 < second.x - second.w / 2 || first.y + first.h / 2 < second.y - second.h / 2,
+    `My character actions overlap at ${width}px`,
+  )
+}
+
 async function personalPanel(page, screenshot) {
   await openPet(page, 'Milo')
   await label(page, 'by you')
-  await label(page, 'Publish animal')
-  await label(page, 'Share a link')
+  await personalActions(page)
   await noManualEditor(page)
   const menu = await page.evaluate(() => window.paintedText.map((p) => p.text))
   for (const old of [
@@ -330,7 +349,7 @@ async function personalPanel(page, screenshot) {
   await photo(page, screenshot)
   // The old name field and icon grid must also be gone from keyboard navigation.
   const canvas = page.locator('canvas:visible')
-  for (const name of ['Publish animal', 'Share a link', 'More', 'Close', 'Publish animal']) {
+  for (const name of [publishLabel, shareLabel, 'More', 'Close', publishLabel]) {
     await page.keyboard.press('Tab')
     await nextPaint(page)
     assert.equal(await canvas.getAttribute('aria-label'), name)
@@ -340,8 +359,8 @@ async function personalPanel(page, screenshot) {
 }
 
 async function chatActions(page, animal, zh = false) {
-  const publish = zh ? '发布动物' : 'Publish animal'
-  const share = zh ? '分享链接' : 'Share a link'
+  const publish = zh ? publishLabelZh : publishLabel
+  const share = zh ? shareLabelZh : shareLabel
   const copy = zh ? '复制提示词' : 'Copy prompt'
   const requests = []
   const track = (request) => requests.push(request.url())
@@ -606,7 +625,7 @@ async function languages() {
   await page.goto(base + '/viewer.html')
   await openSettings(page)
   await click(page, '我的动物')
-  await label(page, '分享链接')
+  await personalActions(page, publishLabelZh, shareLabelZh)
   await noManualEditor(page)
   await click(page, '•••')
   await label(page, '复制 AI 提示词')
@@ -654,7 +673,7 @@ async function creatorPage() {
   await surface(page)
   await photo(page, 'creator-mobile')
   await settingsLink(page, 'My character', 'mine')
-  await label(page, 'Share a link')
+  await label(page, shareLabel)
   await label(page, 'Milo')
   await page.keyboard.press('Escape')
   await home(page)
@@ -880,7 +899,7 @@ async function narrowKeyboard() {
   await nextPaint(page)
   assert.equal(await field.getAttribute('aria-label'), 'My character')
   await page.keyboard.press('Enter')
-  await label(page, 'Share a link')
+  await personalActions(page)
   await page.keyboard.press('Escape')
   await home(page)
   await openPet(page, 'Milo')
@@ -911,7 +930,7 @@ async function narrowKeyboard() {
   await nextPaint(page)
   await page.keyboard.press('Escape')
   await home(page)
-  for (const [index, action] of ['Publish animal', 'Share a link'].entries()) {
+  for (const [index, action] of [publishLabel, shareLabel].entries()) {
     await openPet(page, 'Milo')
     for (let i = 0; i <= index; i++) {
       await page.keyboard.press('Tab')
@@ -920,6 +939,7 @@ async function narrowKeyboard() {
     assert.equal(await field.getAttribute('aria-label'), action)
     await page.keyboard.press('Enter')
     await label(page, 'Copy prompt')
+    await label(page, action)
     await noManualEditor(page)
     for (const target of ['Copy prompt', 'Back', 'Close', 'Copy prompt']) {
       await page.keyboard.press('Tab')
@@ -994,7 +1014,7 @@ async function drawerPages() {
     const y = width < 680 ? 39 : 46
     for (const [row, inside] of [
       ['Library', 'Yuzu'],
-      ['My character', 'Share a link'],
+      ['My character', shareLabel],
       ['Language', 'English'],
       ['Share Zoo', 'Copy prompt'],
     ]) {
@@ -1139,7 +1159,7 @@ async function adoption() {
     assert.equal(initial, 1, 'only the founder starts adopted')
   }
   await click(a, 'Milo')
-  await label(a, 'Share a link')
+  await label(a, shareLabel)
   await noManualEditor(a)
   await a.keyboard.press('Escape')
   await label(a, 'Library')

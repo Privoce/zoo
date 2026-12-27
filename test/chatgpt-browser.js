@@ -155,7 +155,8 @@ async function check(resource, view, message, decline = false) {
       }
     })
     let count = 0
-    for (const action of ['Publish animal', 'Share a link']) {
+    const publish = 'Ready to publish?'
+    for (const action of [publish, 'Have something to share?']) {
       await focusAction('Milo')
       await canvas.press('Enter')
       await labelled('Milo · by you')
@@ -164,6 +165,8 @@ async function check(resource, view, message, decline = false) {
       await canvas.press('Enter')
       const guidance = 'Ask in this chat'
       await waitForPaint(acceptsText ? 'Continue in chat' : guidance)
+      await labelled(action)
+      await waitForPaint(action)
       assert.equal(await page.evaluate(() => window.messages.length), count, 'Opening a page must not send')
       if (acceptsText) {
         await focusAction('Continue in chat')
@@ -174,7 +177,7 @@ async function check(resource, view, message, decline = false) {
         const text = sent.content[0].text
         assert.deepEqual(sent, { role: 'user', content: [{ type: 'text', text }] })
         assert.match(text, /confirmPublic=false/)
-        if (action === 'Publish animal') {
+        if (action === publish) {
           assert.match(text, /submit_character/)
           assert.deepEqual(JSON.parse(text.split('\n').at(-1)), starterAnimal)
         } else {
@@ -185,7 +188,7 @@ async function check(resource, view, message, decline = false) {
       if (!acceptsText || decline) {
         await waitForPaint(guidance)
         await waitForPaint(
-          action === 'Publish animal' ? '“Publish my animal to Zoo.”' : '“Share this link on my animal’s feed.”',
+          action === publish ? '“Publish my animal to Zoo.”' : '“Share this link on my animal’s feed.”',
         )
         await canvas.press('Tab')
         await labelled('Back')

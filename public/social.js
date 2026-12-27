@@ -165,8 +165,8 @@ export function socialPages({
     }
     return L('Library', '动物库')
   }
-  const publishTitle = L('Publish animal', '发布动物')
-  const shareTitle = L('Share a link', '分享链接')
+  const publishTitle = L('Ready to publish?', '想发布你的动物吗？')
+  const shareTitle = L('Have something to share?', '有什么想分享的吗？')
   if (page === 'menu') {
     const pet = me.pet
     const actions = [
@@ -471,12 +471,12 @@ export function socialPages({
     block(
       publishing
         ? L(
-            'Let others adopt your animal. Choose a public author name in chat, then approve your Library submission.',
-            '让大家在动物库里领养你的动物。在对话中告诉 AI 你的公开署名，确认作品后再送审。',
+            'Add your animal to the Library so others can adopt it. Tell your AI how to credit you, then check the preview before sending it for review.',
+            '把你的动物介绍给大家，让他们也能在动物库里领养它。告诉 AI 你想怎么署名，看过预览再送审。',
           )
         : L(
-            'Share a link with everyone who adopted your animal. Review the post in chat before sending it.',
-            '把链接分享给领养了你动物的人。在对话里贴上链接，确认动态后再送审。',
+            'Drop a link in chat. You’ll get a preview before sharing it with everyone who adopted your animal.',
+            '把喜欢的链接发给 AI，先看看动态的样子，再分享给领养了你动物的人。',
           ),
       { size: 17, color: ink },
     )

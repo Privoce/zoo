@@ -210,7 +210,16 @@ export function panels({
     function animalDetail(a, actions, more, authorLink) {
       tools = more
       const center = x + l / 2
-      const bar = clamp(h * 0.11, 60, 92)
+      // Keep a gap between the two tap targets. Give longer translations
+      // their own rows instead of clipping a question or shrinking the type.
+      const pair = actions.length === 2
+      const fits = (font) => actions.reduce((sum, a) => sum + width(a.title, font, 550) + 26, 24) <= l
+      let font = l < 310 ? 15 : 17
+      while (pair && font > 15 && !fits(font)) font--
+      const stacked = pair && !fits(font)
+      if (stacked) font = 17
+      const row = stacked ? clamp(h * 0.066, 46, 58) : clamp(h * 0.11, 60, 92)
+      const bar = stacked ? 2 * row : row
       const room = h - bar - top
       const nameSize = Math.min(clamp(room * 0.1, 24, 44), Math.max(19, (l * 36) / width(a.name, 36, 600)))
       const space = clamp(room * 0.06, 9, 40)
@@ -244,13 +253,14 @@ export function panels({
       }
 
       const barY = h - bar
-      const middle = barY + Math.min(bar / 2, 37)
       rule(x, barY, r, barY, ink)
+      if (stacked) rule(x, barY + row, r, barY + row, line, 0.8)
       actions.forEach(({ title, icon, run }, index) => {
-        const font = l < 310 ? 15 : 17
-        const length = actions.length === 1 ? l : width(title, font, 550) + 26
+        const y = barY + (stacked ? index * row : 0)
+        const middle = y + Math.min(row / 2, 37)
+        const length = stacked || !pair ? l : width(title, font, 550) + 26
         const left = index ? r - length : x
-        const hot = hit('action-' + index, title, left - 8, barY, length + 16, bar, run)
+        const hot = hit('action-' + index, title, left - 8, y, length + 16, row, run)
         const color = hot ? spot : ink
         glyph(icon, icon === 'right' ? left + length - 9 : left + 9, middle, 18, color)
         label(title, icon === 'right' ? left : left + 26, middle, font, { color, weight: 550 })
@@ -359,7 +369,7 @@ export function panels({
     }
     if (!detail) {
       const titleWidth = l - inset - 48
-      const titleSize = Math.min(slim ? 26 : 30, Math.max(18, (26 * titleWidth) / width(title, 26, 550)))
+      const titleSize = Math.min(slim ? 26 : 30, Math.max(15, (26 * (titleWidth - 2)) / width(title, 26, 550)))
       label(title, x + inset, headerY, titleSize, { weight: 550, max: titleWidth })
       rule(x, top - 1, r, top - 1, ink, 0.95)
     }

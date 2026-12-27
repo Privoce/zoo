@@ -28,7 +28,7 @@ function drawAnimal(p, z) {
 
 ## Submit your drawing
 
-**No GitHub account needed.** On the web or in your local Zoo, choose **My character → Publish animal**, read the short explanation, then choose **Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
+**No GitHub account needed.** On the web or in your local Zoo, choose **My character → Ready to publish?**, read the short explanation, then choose **Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
 
 If you’ve already confirmed your design in chat or Codex can read your local `mine.js`, just say “Submit my animal to Zoo under the name River.” Your public author name is the only detail you supply. The AI fills in the artwork and calls `submit_character` with `confirmPublic: false` to preview the [complete file](../animals/README.md) without storing it. **The file, drawing, comments, pull request and commit history will be public even if the submission is declined.**
 
@@ -36,7 +36,7 @@ Once you approve, the AI sends the same details with `confirmPublic: true`. Foll
 
 ## Share a link
 
-Choose **My character → Share a link → Copy prompt**. Paste it into the original chat and send a public URL. The AI prepares a title and category and previews the post with `share_link`. You can preview before publishing an animal. Once your animal is live, your AI can submit a separate public pull request with your approval. The link appears in your animal’s feed after merge and deployment.
+Choose **My character → Have something to share? → Copy prompt**. Paste it into the original chat and send a public URL. The AI prepares a title and category and previews the post with `share_link`. You can preview before publishing an animal. Once your animal is live, your AI can submit a separate public pull request with your approval. The link appears in your animal’s feed after merge and deployment.
 
 If you [maintain your own card on GitHub](../animals/README.md#直接在-github-创建名片), your AI can use your existing GitHub access to submit the approved update while preserving older posts. You can only publish through your own animal.
 

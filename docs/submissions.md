@@ -2,7 +2,7 @@
 
 [待审核 PR](https://github.com/Privoce/zoo/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fgithub-actions) · [运行记录与手动处理入口](https://github.com/Privoce/zoo/actions/workflows/submissions.yml) · [投稿格式](../animals/README.md)
 
-正式版 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 接收新动物和访客动物的链接分享。用户无需 GitHub 账号。「发布动物」和「分享链接」都通过复制提示词进入 AI 对话。预览不会保存内容。用户确认公开后，名片或链接先进入 Vercel 私有队列。分支和 PR 一旦创建，文件、源码、注释和提交历史就会公开。即使关闭 PR，也无法保证撤回公开过的内容。
+正式版 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 接收新动物和访客动物的链接分享。用户无需 GitHub 账号。「想发布你的动物吗？」和「有什么想分享的吗？」都通过复制提示词进入 AI 对话。预览不会保存内容。用户确认公开后，名片或链接先进入 Vercel 私有队列。分支和 PR 一旦创建，文件、源码、注释和提交历史就会公开。即使关闭 PR，也无法保证撤回公开过的内容。
 
 ## 审核一只动物
 
