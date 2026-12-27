@@ -1443,6 +1443,7 @@ async function dragNearCorner() {
 async function pettingSounds() {
   for (const mobile of [false, true]) {
     const page = mobile ? await canvas(390, 844) : await canvas(1200, 800)
+    if (!mobile) await page.clock.install()
     await page.addInitScript(() => {
       window.animalCalls = []
       const start = AudioBufferSourceNode.prototype.start
@@ -1479,6 +1480,9 @@ async function pettingSounds() {
     await home(page)
     await expectCalls(1, 'Enabling sound plays one call from the resident')
     if (!mobile) {
+      await page.clock.fastForward(46000)
+      await nextPaint(page)
+      await expectCalls(1, 'Leaving Zoo idle past 45 seconds does not play another call')
       await stroke(-35, -32, -35, 35)
       await expectCalls(1, 'Jitter and a single pass are silent')
       await stroke(0, -35)

@@ -1,4 +1,4 @@
-import { calls } from './calls.js'
+import { animalVoice } from './calls.js'
 
 // Only these local events reach a companion. No conversation, URL, credential or tool
 // is ever passed to the model. Its sole output is a short line of inert canvas text.
@@ -161,24 +161,7 @@ function soundFor(animal) {
   return animal.species
 }
 
-const decoded = new Map()
 const playing = new WeakMap()
-
-// Expand the bundled mono mu-law samples only on the first call per species.
-// Web Audio resamples to the device rate without a network or codec dependency.
-function recording(audio, species) {
-  if (decoded.has(species)) return decoded.get(species)
-  const bytes = atob(calls[species])
-  const buffer = audio.createBuffer(1, bytes.length, 24000)
-  const channel = buffer.getChannelData(0)
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes.charCodeAt(i) ^ 255
-    const magnitude = (((b & 15) * 8 + 132) << ((b >> 4) & 7)) - 132
-    channel[i] = (b & 128 ? -magnitude : magnitude) / 32768
-  }
-  decoded.set(species, buffer)
-  return buffer
-}
 
 export function stopCall(audio) {
   const current = playing.get(audio)
@@ -189,13 +172,13 @@ export function stopCall(audio) {
 }
 
 export function callAnimal(audio, animal) {
-  const species = soundFor(animal)
-  if (!Object.hasOwn(calls, species)) return
+  const buffer = animalVoice(audio, soundFor(animal))
+  if (!buffer) return
   stopCall(audio)
   const source = audio.createBufferSource()
   const gain = audio.createGain()
-  source.buffer = recording(audio, species)
-  gain.gain.value = 0.44
+  source.buffer = buffer
+  gain.gain.value = 0.048
   source.connect(gain)
   gain.connect(audio.destination)
   source.onended = () => {

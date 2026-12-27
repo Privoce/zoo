@@ -51,8 +51,8 @@ const sketch = (p) => {
     lastTime = 0
   const net = client({ change, notify, storage })
   const drafts = previewDrafts(window)
-  function call(pet, force = false) {
-    if (!state.sound && !force) return
+  function call(pet) {
+    if (!state.sound) return
     audio ??= new AudioContext()
     if (audio.state === 'suspended') audio.resume()
     callAnimal(audio, pet)
@@ -62,7 +62,6 @@ const sketch = (p) => {
   const local = companions({
     storage,
     show(pet, line) {
-      call(pet)
       notify(pet.name + '   ' + line.text)
     },
   })
@@ -288,18 +287,9 @@ const sketch = (p) => {
   }
   function sound() {
     state.sound = !state.sound
-    voiceAt = performance.now() + 45000
     const animal = state.park?.animals[0]
     if (state.sound && animal) call(animal)
     else if (audio) stopCall(audio)
-  }
-  let voiceAt = 0,
-    voiceIndex = 0
-  function automaticCall() {
-    if (document.hidden || !state.sound || !state.me || performance.now() < voiceAt) return
-    const animals = state.park.animals
-    voiceAt = performance.now() + 45000
-    if (animals.length) call(animals[voiceIndex++ % animals.length])
   }
   function animalTargets(animals, scale) {
     const { theme } = state
@@ -334,7 +324,6 @@ const sketch = (p) => {
     lastTime = now
     const { dt, theme } = state
     state.t += dt * state.speed
-    automaticCall()
     ui.reset()
     const w = p.width,
       h = p.height
@@ -415,15 +404,11 @@ const sketch = (p) => {
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) garden.sync(null)
     })
-    function pet(actor) {
-      voiceAt = performance.now() + 45000
-      call(actor.pet)
-    }
     function hold(press) {
       if (press !== pressing || press.moved || press.petted || !state.sound || document.hidden) return
       if (state.page || state.settings || !state.drag) return
       press.petted = true
-      pet(press.hit.actor)
+      call(press.hit.actor.pet)
     }
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'application')
@@ -480,7 +465,7 @@ const sketch = (p) => {
           e.pointerType !== 'touch' &&
           stroke(o.pet.id, e.clientX, e.clientY, o.size, performance.now())
         )
-          pet(o)
+          call(o.pet)
       }
     })
     canvas.addEventListener('pointerup', (e) => {
