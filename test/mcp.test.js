@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer, get } from 'node:http'
+import { createServer, get, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -59,6 +59,68 @@ test('without a configured inbox the library is anonymous and read-only', async 
   for (const path of ['/api/session', '/api/publish', '/webhook', '/register', '/token']) {
     assert.equal((await request(path, { method: 'POST' })).status, 404)
   }
+})
+
+// Connect only to loopback. node:http lets us set Host independently of
+// the socket's address, including for cross-origin and proxy-header cases.
+async function serveHosts(t, base, hosted = true) {
+  const zoo = createZoo({ base, hosted })
+  const http = createServer(zoo.app).listen(0, '127.0.0.1')
+  await once(http, 'listening')
+  t.after(() => http.close())
+  return async (target, path, { origin = target, tool, forwarded } = {}) => {
+    const headers = { host: new URL(target).host, origin }
+    if (forwarded) headers['x-forwarded-host'] = new URL(forwarded).host
+    if (tool) {
+      headers.accept = 'application/json, text/event-stream'
+      headers['content-type'] = 'application/json'
+    }
+    const req = httpRequest({
+      hostname: '127.0.0.1',
+      port: http.address().port,
+      method: tool ? 'POST' : 'GET',
+      path,
+      headers,
+    })
+    const ready = once(req, 'response')
+    req.end(
+      tool &&
+        JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: {} } }),
+    )
+    const [res] = await ready
+    return new Response(res, { status: res.statusCode })
+  }
+}
+
+test('both production MCP hosts keep their own links, resource URLs and strict origin checks', async (t) => {
+  const production = ['https://zoo.voce.chat', 'https://zoo-mcp-library.vercel.app']
+  for (const base of production) {
+    const request = await serveHosts(t, base)
+    for (const target of production) {
+      const other = production.find((url) => url !== target)
+      const manifest = await (await request(target, '/mcp', { forwarded: other })).json()
+      assert.equal(manifest.library, target + '/mcp')
+      assert.equal(manifest.mcp, target + '/mcp/capi')
+      assert.equal(manifest.files['mine.js'], target + '/capi/mine.js')
+      assert.deepEqual(await (await request(target, '/mcp/capi')).json(), manifest)
+      const view = await (await request(target, '/mcp', { tool: 'show_zoo' })).json()
+      assert.equal(view.result.structuredContent.url, target + '/viewer.html')
+      const path = '/mcp/creator_zoo-yuzu'
+      const card = await (await request(target, path)).json()
+      assert.equal(card.subscribe, target + '/viewer.html#creator=zoo-yuzu')
+      assert.equal(card.mcp, target + path)
+      assert.equal(card.rss, target + '/feed/creator_zoo-yuzu.xml')
+      const result = await (await request(target, path, { tool: 'zoo_subscription' })).json()
+      assert.deepEqual(result.result.structuredContent, card)
+      assert.equal((await request(target, '/mcp', { origin: other })).status, 403)
+      assert.equal((await request(target, path, { origin: other, tool: 'zoo_subscription' })).status, 403)
+      assert.equal((await request(target + '.example', '/mcp', { forwarded: target })).status, 403)
+    }
+  }
+  const preview = await serveHosts(t, 'https://preview.example')
+  for (const target of production) assert.equal((await preview(target, '/mcp')).status, 403)
+  const dev = await serveHosts(t, production[0], false)
+  assert.equal((await dev(production[1], '/mcp')).status, 403)
 })
 
 test('one shared URL opens Zoo in a browser while readers and MCP clients keep the manifest', async (t) => {

@@ -255,7 +255,7 @@ test('only subscribed directory feeds use the fixed host, bundled Capybara works
     assert.equal(xml, handle === 'sample' ? '<rss><zoo:animal id="creator_sample" /></rss>' : read('feed.xml'))
     assert.equal(await (await request(path)).text(), xml)
     expected.push({
-      url: 'https://zoo-mcp-library.vercel.app' + path,
+      url: 'https://zoo.voce.chat' + path,
       redirect: 'error',
       credentials: 'omit',
     })

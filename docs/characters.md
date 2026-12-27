@@ -1,10 +1,10 @@
 # Draw a character for Zoo
 
-[Visit the gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Milo the British Shorthair](https://zoo-mcp-library.vercel.app/capi/milo.js) · [Vela](../examples/characters/vela.js) · [Yuzu the ginger tabby](../examples/characters/yuzu.js)
+[Visit the gallery](https://zoo.voce.chat/viewer.html?gallery) · [Milo the British Shorthair](https://zoo.voce.chat/capi/milo.js) · [Vela](../examples/characters/vela.js) · [Yuzu the ginger tabby](../examples/characters/yuzu.js)
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
-Open [My character](https://zoo-mcp-library.vercel.app/viewer.html?mine) and select **Choose a starter** to browse 12 animated templates. Pick one to preview it. **Save** replaces your current drawing and brings you back to **Edit**. You can always go back before saving. Your adopted animals stay in place.
+Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter** to browse 12 animated templates. Pick one to preview it. **Save** replaces your current drawing and brings you back to **Edit**. You can always go back before saving. Your adopted animals stay in place.
 
 Every animal’s **•••** menu offers **Copy feed link**, **Local ability**, **Copy MCP link** and **Export .js**. The links point to the matching public Library entry. A private drawing with no matching entry has no public links. Open **Settings** for the combined Zoo Feed and sound controls.
 
@@ -26,7 +26,7 @@ function drawAnimal(p, z) {
 }
 ```
 
-- **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
+- **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo.voce.chat/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
 - **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. In the ChatGPT widget, choose **Continue in chat** or ask directly in the same conversation. Refine the preview and press **Save** when you’re ready.
 - **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor. For a `ZOO/2` sketch, edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
@@ -41,7 +41,7 @@ Open the extracted Zoo folder in Codex or Claude Code. Its `AGENTS.md` and `CLAU
 
 ## Submit your drawing
 
-**No GitHub account needed.** On the web or in your local Zoo, choose **My character → Ready to publish?**, read the short explanation, then choose **Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
+**No GitHub account needed.** On the web or in your local Zoo, choose **My character → Ready to publish?**, read the short explanation, then choose **Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo.voce.chat/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
 
 If you’ve already confirmed your design in chat or Codex can read your local `mine.js`, just say “Submit my animal to Zoo under the name River.” Your public author name is the only detail you supply. The AI fills in the artwork and calls `submit_character` with `confirmPublic: false` to preview the [complete file](../animals/README.md) without storing it. **The file, drawing, comments, pull request and commit history will be public even if the submission is declined.**
 
@@ -55,9 +55,9 @@ If you [maintain your own card on GitHub](../animals/README.md#直接在-github-
 
 ## Adopt an animal
 
-In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
+In the [Library](https://zoo.voce.chat/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
 
-If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo-mcp-library.vercel.app/@zoo-milo) alongside it.
+If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo.voce.chat/@zoo-milo) alongside it.
 
 Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 
@@ -100,7 +100,7 @@ To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `mil
 
 ## What appears in Library
 
-Every reviewed profile in `animals/` enters Library when the change reaches production. The same directory also lists the project's p5 sketches from `examples/characters/`. Each sketch uses a stable `zoo-` handle followed by the filename stem. For instance, [Yuzu](https://zoo-mcp-library.vercel.app/@zoo-yuzu) keeps the handle `zoo-yuzu` and credits Han Su. [Sketch credits](../src/catalog.js) connect the drawing to its creator’s reviewed name, bio and links. A standalone sketch without a known artist is marked “Uncredited.”
+Every reviewed profile in `animals/` enters Library when the change reaches production. The same directory also lists the project's p5 sketches from `examples/characters/`. Each sketch uses a stable `zoo-` handle followed by the filename stem. For instance, [Yuzu](https://zoo.voce.chat/@zoo-yuzu) keeps the handle `zoo-yuzu` and credits Han Su. [Sketch credits](../src/catalog.js) connect the drawing to its creator’s reviewed name, bio and links. A standalone sketch without a known artist is marked “Uncredited.”
 
 Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
 

@@ -5,6 +5,7 @@ import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
 import { language, L } from './i18n.js'
+import { site } from './origins.js'
 import { settings } from './settings.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
@@ -38,7 +39,7 @@ fetch('/creators.json', { credentials: 'omit' })
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText('https://zoo-mcp-library.vercel.app/@' + record.author.handle)
+    await navigator.clipboard.writeText(site + '/@' + record.author.handle)
     copyMessage = L('Link copied', '已复制链接')
   } catch {
     copyMessage = L('Use address bar', '请从地址栏复制')

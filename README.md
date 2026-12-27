@@ -1,22 +1,22 @@
 # Zoo
 
-[点开就能玩](https://zoo-mcp-library.vercel.app/mcp)，也可以把同一个链接发给 Codex。
+[点开就能玩](https://zoo.voce.chat/mcp)，也可以把同一个链接发给 Codex。
 
 ```text
-https://zoo-mcp-library.vercel.app/mcp
+https://zoo.voce.chat/mcp
 ```
 
-**在 AI 对话里设计你的动物**　点「我的动物 → 编辑 → 复制提示词」，或在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」。将提示词粘贴到 AI 对话，说「把我的动物变成一只薄荷绿的小狐狸，叫小满」。在 ChatGPT 组件里可以点「在对话中继续」，也可以直接在原对话里说。看过预览后，可以接着说「耳朵再短一点」，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
+**在 AI 对话里设计你的动物**　点「我的动物 → 编辑 → 复制提示词」，或在[官网](https://zoo.voce.chat/)点「复制给 ChatGPT」。将提示词粘贴到 AI 对话，说「把我的动物变成一只薄荷绿的小狐狸，叫小满」。在 ChatGPT 组件里可以点「在对话中继续」，也可以直接在原对话里说。看过预览后，可以接着说「耳朵再短一点」，满意后点「保存」。[试试狐狸预览](https://zoo.voce.chat/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
 
 **ChatGPT 桌面版**　也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
 
 ```text
-请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp
+请用内置浏览器打开 https://zoo.voce.chat/mcp
 ```
 
-**想把画布嵌在聊天消息里？**　在[连接页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)点「复制链接并打开插件页」，按提示安装一次。新对话选 `@Zoo`，说「打开我的动物园」。[OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)
+**想把画布嵌在聊天消息里？**　在[连接页](https://zoo.voce.chat/viewer.html?chatgpt)点「复制链接并打开插件页」，按提示安装一次。新对话选 `@Zoo`，说「打开我的动物园」。[OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)
 
-[Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo-mcp-library.vercel.app/capi/capi.zip)
+[Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo.voce.chat/capi/capi.zip)
 
 **在本机编辑**　可以请支持本地文件和命令的 AI「在本地运行这个 Zoo」，也可以解压本地版，用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。包里的 `AGENTS.md` 和 `CLAUDE.md` 会引导 AI 读取当前动物并打开本机预览。满意后自己点「保存」。
 
@@ -24,23 +24,23 @@ https://zoo-mcp-library.vercel.app/mcp
 
 点右上角的「设置」，可以浏览动物库、选择自己的动物、查看动态、开关叫声、切换语言或分享 Zoo。点设置底部的 [VoceSpace](https://vocespace.com/) 可前往官网。左箭头返回上一级，× 关闭面板。Zoo 默认跟随本机浏览器的语言，切换中英文只影响本地界面，切回本机语言就恢复自动选择。
 
-**邀请朋友**　在[设置 → 分享 Zoo](https://zoo-mcp-library.vercel.app/viewer.html?invite)里点「分享…」或「复制提示词」。朋友把收到的内容粘贴到自己的 AI 对话，就能开始设置 Zoo。提示词只包含简短的设置请求和公开链接。
+**邀请朋友**　在[设置 → 分享 Zoo](https://zoo.voce.chat/viewer.html?invite)里点「分享…」或「复制提示词」。朋友把收到的内容粘贴到自己的 AI 对话，就能开始设置 Zoo。提示词只包含简短的设置请求和公开链接。
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
-在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
+在[你的 Zoo](https://zoo.voce.chat/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
 
-**选一只自己的动物。** 打开[我的动物](https://zoo-mcp-library.vercel.app/viewer.html?mine)，点「选择初始动物」。你可以留下英短蓝猫 Milo，也可以从 12 种造型中挑一只，预览后点「保存」。想再改细节，点「编辑」就能把选好的动物带到 AI 对话里。更换初始动物不会改变你的领养记录。
+**选一只自己的动物。** 打开[我的动物](https://zoo.voce.chat/viewer.html?mine)，点「选择初始动物」。你可以留下英短蓝猫 Milo，也可以从 12 种造型中挑一只，预览后点「保存」。想再改细节，点「编辑」就能把选好的动物带到 AI 对话里。更换初始动物不会改变你的领养记录。
 
 只有自己的动物会显示「编辑」「想发布你的动物吗？」和「有什么想分享的吗？」。网页版保存在当前浏览器，本地版保存在文件夹里的 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
 
-**Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
+**Capybara 是 [Han Su](https://zoo.voce.chat/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
 ## 动物库
 
-[打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
+[打开动物库](https://zoo.voce.chat/viewer.html?library)。所有人都能浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
 
-如果你还在用默认的 Milo，动物库会标注「你的动物」，画布上只出现一只。换了自己的动物后，可以领养 [Han Su 的原版 Milo](https://zoo-mcp-library.vercel.app/@zoo-milo)，让它们一起生活。
+如果你还在用默认的 Milo，动物库会标注「你的动物」，画布上只出现一只。换了自己的动物后，可以领养 [Han Su 的原版 Milo](https://zoo.voce.chat/@zoo-milo)，让它们一起生活。
 
 点 **领养**，动物就会出现在你的画布上。点动物的 **动态** 看它分享的内容。打开 **设置 → 动物园动态**，可以一起看所有已领养动物的分享。点 **从我的动物园移除**，动物会离开画布，Zoo 也会停止接收它的动态。所有动物都可以重新领养，包括 Capybara。
 
@@ -50,7 +50,7 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ## p5.js 画廊
 
-[打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [英短蓝猫 Milo](https://zoo-mcp-library.vercel.app/capi/milo.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
+[打开画廊](https://zoo.voce.chat/viewer.html?gallery) · [Artist guide](docs/characters.md) · [英短蓝猫 Milo](https://zoo.voce.chat/capi/milo.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
 
 ![Milo、Capybara、Vela 和 Yuzu 在同一张 p5 画布上](docs/screens/gallery.png)
 
@@ -65,7 +65,7 @@ Milo 使用英短蓝猫模板。Vela 和橘猫 Yuzu 各有一段独立的 `drawA
 - **发布动物**只需告诉 AI 你的公开署名。提示词带有当前动物的资料，粘贴前请检查自绘源码和注释中的隐私。
 - **分享链接**只需发一个公开网址。请在发布动物的原对话里继续，AI 会整理标题和类别。动物上线后才能提交分享。
 
-AI 会先给你看预览。你明确同意公开后，Zoo 才会排队创建 GitHub Pull Request（PR），无需 GitHub 账号。即使未通过审核，PR、源码、注释和提交历史也会公开。合并部署后，新动物会出现在[动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)，链接会出现在它的动态里。也可以[用自己的 GitHub 账号维护名片](animals/README.md#直接在-github-创建名片)。
+AI 会先给你看预览。你明确同意公开后，Zoo 才会排队创建 GitHub Pull Request（PR），无需 GitHub 账号。即使未通过审核，PR、源码、注释和提交历史也会公开。合并部署后，新动物会出现在[动物库](https://zoo.voce.chat/viewer.html?library)，链接会出现在它的动态里。也可以[用自己的 GitHub 账号维护名片](animals/README.md#直接在-github-创建名片)。
 
 [投稿格式](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
 

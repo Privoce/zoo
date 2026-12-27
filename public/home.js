@@ -2,9 +2,10 @@ import { gazeFor, portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
 import { paper } from './press.js'
 import { language, L } from './i18n.js'
+import { site } from './origins.js'
 import { chatPrompt } from './design.js'
 
-const library = 'https://zoo-mcp-library.vercel.app/mcp'
+const library = site + '/mcp'
 document.documentElement.lang = language()
 document.title = L('Zoo · MCP Library', 'Zoo · MCP 动物库')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches

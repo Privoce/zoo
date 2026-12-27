@@ -7,14 +7,18 @@ import { handleCapiMcp, handlePublishedMcp } from './mcp.js'
 import { capiPack } from './capi.js'
 import { browserParser, capiAssets } from './capi-assets.js'
 import { edition } from '../public/edition.js'
+import { legacySite, site } from '../public/origins.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
-export const publicOrigin = new URL(process.env.ZOO_ORIGIN || 'https://zoo-mcp-library.vercel.app').origin
+export const publicOrigin = new URL(process.env.ZOO_ORIGIN || site).origin
 
 // Read only reviewed files. The directory never contains posts, and the same
 // feed snapshot backs MCP resource reads and downloadable files.
 export function library(base, creatorsDir) {
-  const creators = loadCatalog(creatorsDir)
+  return libraryAt(base, loadCatalog(creatorsDir))
+}
+
+function libraryAt(base, creators) {
   const feeds = new Map()
   for (const { author, animal, posts, ability } of creators) {
     const id = 'creator_' + author.handle
@@ -52,15 +56,25 @@ export function staticFiles({ base, directory, feeds, pack }) {
 export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, creatorsDir, inbox } = {}) {
   const app = express()
   app.disable('x-powered-by')
-  const origin = new URL(base).origin
-  const content = library(origin, creatorsDir)
-  const allowed = new Set([origin])
-  if (!hosted && new URL(origin).hostname === '127.0.0.1') allowed.add(origin.replace('127.0.0.1', 'localhost'))
+  const { origin, host, hostname } = new URL(base)
+  const creators = loadCatalog(creatorsDir)
+  const content = libraryAt(origin, creators)
+  const allowed = new Map([[host, { origin, content }]])
+  // Keep existing MCP resource IDs and the widget's storage origin on each
+  // production host. Never derive public links from untrusted proxy headers.
+  if (hosted && (origin === site || origin === legacySite)) {
+    const alias = origin === site ? legacySite : site
+    allowed.set(new URL(alias).host, { origin: alias, content: libraryAt(alias, creators) })
+  }
+  if (!hosted && hostname === '127.0.0.1') {
+    const local = new URL(origin.replace('127.0.0.1', 'localhost'))
+    allowed.set(local.host, { origin: local.origin, content })
+  }
   app.use((req, res, next) => {
-    const host = req.get('host')
-    const requestOrigin = [...allowed].find((candidate) => new URL(candidate).host === host)
-    if (!requestOrigin) return res.sendStatus(403)
-    res.locals.zooOrigin = requestOrigin
+    const target = allowed.get(req.get('host'))
+    if (!target) return res.sendStatus(403)
+    res.locals.zooOrigin = target.origin
+    res.locals.library = target.content
     res.set({
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
@@ -111,16 +125,18 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
   app.get(endpoints, (req, res) => {
     if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
     if (browserVisit(req, res)) return res.redirect('/viewer.html')
-    res.json(content.pack.manifest)
+    res.json(res.locals.library.pack.manifest)
   })
-  app.all(endpoints, (req, res) =>
-    handleCapiMcp(req, res, content.pack, { inbox, directory: content.directory, base: origin }),
-  )
+  app.all(endpoints, (req, res) => {
+    const { pack, directory, base } = res.locals.library
+    return handleCapiMcp(req, res, pack, { inbox, directory, base })
+  })
   app.all('/mcp/:id', (req, res) => {
-    const feed = content.feeds.get(req.params.id)
+    const { feeds, base } = res.locals.library
+    const feed = feeds.get(req.params.id)
     if (!feed) return res.sendStatus(404)
     if (browserVisit(req, res)) return res.redirect('/viewer.html#creator=' + feed.author.author.handle)
-    return handlePublishedMcp(req, res, feed, origin)
+    return handlePublishedMcp(req, res, feed, base)
   })
   app.use((_, res) => res.sendStatus(404))
   app.use((error, req, res, next) => {

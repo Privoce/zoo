@@ -4,11 +4,11 @@
 
 **提交前先检查隐私。** 即使 PR 被拒绝，文件、绘图代码及注释、PR 和提交历史也会公开。只提交自己有权公开的作品。切勿包含凭据、聊天记录、非公开联系方式或带授权参数的私人链接。
 
-合并部署后，用名片上的 `author.handle` 替换 `https://zoo-mcp-library.vercel.app/@<handle>` 中的 `<handle>`，即可分享动物和作者主页，例如 [Han Su 与 Capybara](https://zoo-mcp-library.vercel.app/@suhan1996)。
+合并部署后，用名片上的 `author.handle` 替换 `https://zoo.voce.chat/@<handle>` 中的 `<handle>`，即可分享动物和作者主页，例如 [Han Su 与 Capybara](https://zoo.voce.chat/@suhan1996)。
 
 ## 没有 GitHub 账号时
 
-在网页版或本地版点「我的动物 → 想发布你的动物吗？」，看完说明后点「复制提示词」。这一步只会复制你的动物资料。自绘作品会包含代码和注释，请检查隐私后再粘贴到已连接 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 的对话里。已在对话中确定了形象，或 Codex 能读取本地 `mine.js` 时，可以直接说「请帮我投稿自己的动物，署名小河」。
+在网页版或本地版点「我的动物 → 想发布你的动物吗？」，看完说明后点「复制提示词」。这一步只会复制你的动物资料。自绘作品会包含代码和注释，请检查隐私后再粘贴到已连接 [Zoo Library MCP](https://zoo.voce.chat/mcp) 的对话里。已在对话中确定了形象，或 Codex 能读取本地 `mine.js` 时，可以直接说「请帮我投稿自己的动物，署名小河」。
 
 你只需提供希望公开的署名。AI 自动填入当前动物的资料，调用 `submit_character` 预览。以下是 AI 发送的示例。
 
@@ -111,7 +111,7 @@
 - `url` 限 2048 个字符，使用公开的 HTTP 或 HTTPS 网址。不要填写内网地址、登录凭据或私人访问令牌。
 - `category` 可填 `web`、`news`、`image` 或 `video`。
 
-提交 Pull Request 之后，维护者会检查这些链接。审核、合并和部署后，读者可以从 Zoo 和 RSS 看到更新。例如，[Capybara 的 RSS](https://zoo-mcp-library.vercel.app/feed/creator_suhan1996.xml) 只收录 Han Su 发布的分享。
+提交 Pull Request 之后，维护者会检查这些链接。审核、合并和部署后，读者可以从 Zoo 和 RSS 看到更新。例如，[Capybara 的 RSS](https://zoo.voce.chat/feed/creator_suhan1996.xml) 只收录 Han Su 发布的分享。
 
 ## 用 GitHub 更新和撤下
 

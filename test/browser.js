@@ -454,7 +454,7 @@ async function chatActions(page, animal, zh = false) {
     assert.match(prompt, tool)
     assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
     if (id === 'edit') {
-      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/viewer.html#design=1'))
+      assert.ok(prompt.includes('https://zoo.voce.chat/viewer.html#design=1'))
       assert.match(prompt, zh ? /只用文字/ : /reply in text only/i)
       assert.doesNotMatch(prompt, /design_animal|&color=b7a4df/)
       assert.doesNotMatch(prompt, /submit_character|share_link|confirmPublic|private drawing note|Capybara|Yuzu/)
@@ -568,7 +568,7 @@ async function invite(page, native, zh = false) {
   await label(page, zh ? '提示词已复制' : 'Prompt copied')
   const prompt = await page.evaluate(() => window.copied)
   assert.match(prompt, zh ? /设置/ : /set up/i)
-  assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/mcp'))
+  assert.ok(prompt.includes('https://zoo.voce.chat/mcp'))
   assert.doesNotMatch(
     prompt,
     /localhost|127\.0\.0\.1|#design|drawAnimal|creator_|zoo_(web|mcp|hook|feed)_|兔子|Yuzu/i,
@@ -583,7 +583,7 @@ async function landing(width, height, name) {
   await mockClipboard(page)
   await mockShare(page, width < 600 ? 'supported' : 'absent')
   await page.goto(base)
-  const url = 'https://zoo-mcp-library.vercel.app/mcp'
+  const url = 'https://zoo.voce.chat/mcp'
   await label(page, url)
   assert.ok(await page.evaluate(() => window.paintedText.every((t) => !['Milo', 'Capybara'].includes(t.text))))
   await surface(page)

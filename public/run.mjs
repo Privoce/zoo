@@ -1,4 +1,5 @@
 // Run from a downloaded Zoo folder with Node.js 24. No package install.
+import { site } from './origins.js'
 import { L } from './i18n.js'
 import { createServer } from 'node:http'
 import { constants, readFileSync, renameSync } from 'node:fs'
@@ -36,6 +37,7 @@ const assets = new Set([
   'edition.js',
   'field.js',
   'i18n.js',
+  'origins.js',
   'panels.js',
   'press.js',
   'preview.js',
@@ -162,7 +164,7 @@ async function updateDirectory(xml) {
 async function pull(path, feed) {
   try {
     // The caller can only select entries in the Zoo directory. Never follow external redirects.
-    const res = await fetch('https://zoo-mcp-library.vercel.app' + path, {
+    const res = await fetch(site + path, {
       redirect: 'error',
       credentials: 'omit',
       signal: AbortSignal.timeout(5000),

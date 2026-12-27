@@ -1,3 +1,4 @@
+import { site } from '../public/origins.js'
 export { template } from '../public/abilities.js'
 
 const escape = (value) =>
@@ -61,7 +62,7 @@ export function creatorFeed(card, base) {
 
 // The registry is an RSS channel too, so installed copies discover newly merged cards.
 // Only public identity fields go here. Posts stay on each author's individual feed.
-export function directoryRss(directory, base = 'https://zoo-mcp-library.vercel.app') {
+export function directoryRss(directory, base = site) {
   const rows = directory.map(({ author, animal }) => {
     const url = base + '/@' + author.handle
     return (

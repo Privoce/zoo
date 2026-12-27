@@ -2,12 +2,12 @@ import { species } from './animals.js'
 import { isCreatorName } from './author.js'
 import { createCharacterRuntime } from './character.js'
 import { parse } from './acorn.js'
+import { legacySite, site } from './origins.js'
 import { L } from './i18n.js'
 
 const fields = ['name', 'species', 'color', 'sketch']
 const invalid = () => Error(L('Ask for a new animal preview.', '请让 AI 重新生成动物预览。'))
 
-const site = 'https://zoo-mcp-library.vercel.app'
 // Invitations work from a local kit, a creator profile or a chat widget.
 // Never forward the sender's current URL, drawing or private feed receipt.
 export function setupPrompt(translate = L) {
@@ -50,8 +50,9 @@ function editDrawing({ id, name, species, color, sketch }) {
   return json
 }
 
+// A partial edit must reopen the browser storage that holds the original animal.
 export function editPrompt(pet, { inChat = false, viewer = site } = {}) {
-  if (!inChat && viewer !== site) {
+  if (!inChat && viewer !== site && viewer !== legacySite) {
     return L(
       `Help me edit my animal in my local Zoo folder. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and give me its local preview link. I'll press Save. Stay offline and leave other animals alone.`,
       `请在我本机的 Zoo 文件夹里编辑我自己的动物。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，给我本机预览链接，我自己点保存。全程离线，不改其他动物。`,

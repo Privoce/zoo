@@ -15,7 +15,7 @@ import { loadCatalog } from '../src/catalog.js'
 import { creatorFeed, directoryRss, rss } from '../src/library.js'
 import { galleryHandle, galleryIds, localAnimal, localSubscriptions, starterAnimal } from '../public/starter.js'
 
-const origin = 'https://zoo-mcp-library.vercel.app'
+const origin = 'https://zoo.voce.chat'
 // Keep the fixture deterministic as more artists publish profiles.
 const handles = new Set(['suhan1996', ...galleryIds.map(galleryHandle)])
 const snapshot = loadCatalog().filter(({ author }) => handles.has(author.handle))

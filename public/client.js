@@ -1,3 +1,4 @@
+import { legacySite, site } from './origins.js'
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
 import { L as message, language } from './i18n.js'
@@ -163,7 +164,8 @@ export function client({ change, notify, storage = localStorage, widget }) {
   // Only the widget loads public data cross-origin. A local kit still reads
   // the copies served by its launcher, including offline directory updates.
   const source = widget?.origin ?? ''
-  const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : source || location.origin
+  const viewer = source || location.origin
+  const origin = localFiles || viewer === legacySite ? site : viewer
   let state = fresh(),
     directory = [],
     showingGallery = widget ? widget.view === 'gallery' : new URLSearchParams(location.search).has('gallery'),

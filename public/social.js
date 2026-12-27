@@ -1,3 +1,4 @@
+import { legacySite, site } from './origins.js'
 import { portrait } from './animals.js'
 import { starterChoices } from './starter.js'
 import { edition } from './edition.js'
@@ -7,7 +8,7 @@ import { preview as summarize, previewText } from './preview.js'
 const cache = new Map()
 let inFlight = 0
 
-const origin = () => (window.zooPet ? 'https://zoo-mcp-library.vercel.app' : location.origin)
+const origin = () => (window.zooPet ? site : location.origin)
 
 function card(post, language, remote = false) {
   const key = JSON.stringify([post.id, post.url, post.title, post.category, language])
@@ -433,10 +434,9 @@ export function socialPages({
     return title
   }
   if (page === 'connect') {
-    const base = 'https://zoo-mcp-library.vercel.app'
-    const endpoint = base + '/mcp'
+    const endpoint = site + '/mcp'
     const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
-    const display = fit < 12 ? base + '\n' + endpoint.slice(base.length) : endpoint
+    const display = fit < 12 ? site + '\n/mcp' : endpoint
     block(display, { color: ink, size: Math.max(12, Math.min(15, Math.floor(fit))), mono: true })
     button(
       L('Copy link & open Plugins', '复制链接并打开插件页'),
@@ -524,7 +524,11 @@ export function socialPages({
       block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
     chatGuide(
       L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
-      () => editPrompt(me.pet, { inChat: Boolean(widget), viewer: net.localFiles ? location.origin : undefined }),
+      () =>
+        editPrompt(me.pet, {
+          inChat: Boolean(widget),
+          viewer: net.localFiles || location.origin === legacySite ? location.origin : site,
+        }),
       net.localFiles
         ? L(
             'Open this Zoo folder in your AI app. Paste the prompt in chat and open the local preview.',

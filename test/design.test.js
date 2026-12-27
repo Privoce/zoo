@@ -31,6 +31,14 @@ test('Edit carries only the personal drawing into chat, including across a fresh
   )
 })
 
+test('web edit links keep the origin that owns the animal while new previews use Zoo’s domain', () => {
+  for (const viewer of [undefined, 'https://zoo.voce.chat', 'https://zoo-mcp-library.vercel.app']) {
+    const text = editPrompt(starterAnimal, { viewer })
+    assert.ok(text.includes((viewer ?? 'https://zoo.voce.chat') + '/viewer.html#design=1'))
+    assert.doesNotMatch(text, /node edit\.mjs/)
+  }
+})
+
 test('folder edit prompts point to the local files and keep the drawing off the clipboard', () => {
   const pet = { ...starterAnimal, sketch: 'function drawAnimal(p,z){p.circle(0,0,44)}' }
   const text = editPrompt(pet, { viewer: 'http://127.0.0.1:4999' })
@@ -51,9 +59,7 @@ test('successive ChatGPT links apply the edited fields against the same original
   const original = { name: 'Juniper', species: 'rabbit', color: '#c499de' }
   const mint = { ...original, color: '#98ff98' }
   const preview = (fields) => {
-    const link = new URL(
-      'https://zoo-mcp-library.vercel.app/viewer.html?utm_source=chatgpt.com#design=1&' + fields,
-    )
+    const link = new URL('https://zoo.voce.chat/viewer.html?utm_source=chatgpt.com#design=1&' + fields)
     return designPreview(original, readDesign(link.hash))
   }
   assert.deepEqual(preview('color=98FF98'), { ...mint, sketch: undefined })

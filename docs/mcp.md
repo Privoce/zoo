@@ -1,10 +1,14 @@
 # Zoo Library
 
 ```text
-https://zoo-mcp-library.vercel.app/mcp
+https://zoo.voce.chat/mcp
 ```
 
 在浏览器里点开链接，会直接进入画布。作者专属链接打开对应的动物名片。程序用 GET 读取同一地址会收到 JSON 清单，MCP 客户端使用 Streamable HTTP。Zoo 不需要登录、密钥或 OAuth。
+
+手机用户可以用浏览器[打开 Zoo](https://zoo.voce.chat/viewer.html)，从「设置 → 我的动物 → 编辑」复制提示词，粘贴到 ChatGPT。请用同一浏览器打开返回的预览链接并保存。
+
+浏览器里的动物和领养记录保存在各自的网站下。以前用 [Vercel 网址](https://zoo-mcp-library.vercel.app/viewer.html) 的用户可以继续在那里打开原来的动物，已有 MCP 连接仍可使用。
 
 ## 在 ChatGPT 里打开
 
@@ -12,25 +16,25 @@ https://zoo-mcp-library.vercel.app/mcp
 
 比如先说「把毛色改成雾蓝色」，再说「叫它小满」。第二次预览会保留刚改的毛色。网页版和本地版请用原浏览器打开 AI 给出的预览链接。本地版的地址和端口应与原来一致。满意后点「保存」。预览不会自动保存或发布。拖入 `.js` 文件只会添加访客。
 
-只想打开画布时，可以说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
+只想打开画布时，可以说「请用内置浏览器打开 https://zoo.voce.chat/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
 
 ## 邀请朋友
 
-打开[设置 → 分享 Zoo](https://zoo-mcp-library.vercel.app/viewer.html?invite)。支持系统分享的浏览器可以点「分享…」选择发送方式，也可以点「复制提示词」后发给朋友。提示词使用当前界面语言和 Zoo 的公开链接，不含个人形象、领养记录、私密回执或本机地址。朋友把提示词粘贴到自己的 AI 对话中即可开始。想在 ChatGPT 消息中直接操作画布，还需要连接 Zoo。
+打开[设置 → 分享 Zoo](https://zoo.voce.chat/viewer.html?invite)。支持系统分享的浏览器可以点「分享…」选择发送方式，也可以点「复制提示词」后发给朋友。提示词使用当前界面语言和 Zoo 的公开链接，不含个人形象、领养记录、私密回执或本机地址。朋友把提示词粘贴到自己的 AI 对话中即可开始。想在 ChatGPT 消息中直接操作画布，还需要连接 Zoo。
 
 ## 把 Zoo 嵌入聊天消息
 
-这需要安装一次插件。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)。
+这需要安装一次插件。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo.voce.chat/viewer.html?chatgpt)。
 
 1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
 2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。
 3. 拖动动物，或在「设置 → 动物库」里领养。选择保存在当前组件可用的浏览器存储中，与网页版和本地目录各自独立。若宿主禁用存储，选择仅在当前组件打开期间有效。组件会读取公开目录和已领养动物的动态，不会把领养列表发到对话中。
 
-插件能否添加取决于账号和工作区权限。参见 [OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)和[权限说明](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。没有插件入口时，可以[在浏览器里打开](https://zoo-mcp-library.vercel.app/viewer.html)。
+插件能否添加取决于账号和工作区权限。参见 [OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)和[权限说明](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。没有插件入口时，可以[在浏览器里打开](https://zoo.voce.chat/viewer.html)。
 
 ## 在 Codex 里打开
 
-首次使用时把 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 解压到独立目录。用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。AI 可按包内的 `AGENTS.md` 或 `CLAUDE.md` 操作。需要 Node.js 24，无需安装依赖、连接 MCP 或上传设计到 Zoo。AI 客户端使用云端模型时，对话仍可能联网。
+首次使用时把 [ZIP](https://zoo.voce.chat/capi/capi.zip) 解压到独立目录。用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。AI 可按包内的 `AGENTS.md` 或 `CLAUDE.md` 操作。需要 Node.js 24，无需安装依赖、连接 MCP 或上传设计到 Zoo。AI 客户端使用云端模型时，对话仍可能联网。
 
 1. `node edit.mjs show` 只把当前 `mine.js` 当作数据读取并校验，不执行文件。
 2. 在同一目录运行 `node run.mjs --offline`，保持进程运行，或复用该目录已启动的本机服务。需要 RSS 更新时可用 `node run.mjs`。
@@ -47,14 +51,14 @@ printf '%s\n' '{"color":"#b7a4df","name":"小满"}' | node edit.mjs preview http
 也可按 [Codex MCP 文档](https://developers.openai.com/codex/mcp/)添加长期连接。
 
 ```sh
-codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
+codex mcp add zoo --url https://zoo.voce.chat/mcp
 ```
 
 仅在聊天中粘贴 URL 不保证客户端自动安装、保存文件或监听新对话。[ChatGPT 的 MCP 连接方式](https://developers.openai.com/plugins/deploy/connect-chatgpt)取决于可用功能。缺少本地运行权限时可以取得清单和下载包。
 
 ## 浏览和领养
 
-点本机画布右上角的「设置 → 动物库」，也可直接访问 [网页版动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
+点本机画布右上角的「设置 → 动物库」，也可直接访问 [网页版动物库](https://zoo.voce.chat/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
 
 每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「从我的动物园移除」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
 
