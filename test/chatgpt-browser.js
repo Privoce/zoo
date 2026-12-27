@@ -229,6 +229,34 @@ async function check(resource, view, { message, decline = false, legacy = false 
       }
       await labelled(titles.zoo)
     }
+    if (message?.text && !decline) {
+      const saved = () => canvas.evaluate(() => JSON.parse(window.zooWidget.storage.getItem('zoo:local:v1')))
+      const before = await saved()
+      const rabbit = { name: 'Lumi', species: 'rabbit', color: '#b6a0ef' }
+      await focusAction('Milo')
+      await canvas.press('Enter')
+      await labelled('Milo · by you')
+      await focusAction('Choose a starter')
+      await canvas.press('Enter')
+      await waitForPaint('Rabbit')
+      await focusAction('Rabbit')
+      await canvas.press('Enter')
+      await waitForPaint('Save')
+      assert.deepEqual(await saved(), before)
+      await focusAction('Save')
+      await canvas.press('Enter')
+      await labelled('Lumi · by you')
+      assert.deepEqual(await saved(), { ...before, pet: rabbit })
+      await focusAction('Edit')
+      await canvas.press('Enter')
+      await labelled('Edit character')
+      await focusAction('Continue in chat')
+      assert.equal(await page.evaluate(() => window.messages.length), count)
+      await canvas.press('Enter')
+      await labelled('Lumi (yours), Capybara')
+      count++
+      assert.deepEqual(editTarget(await page.evaluate(() => window.messages.at(-1).content[0].text)), rabbit)
+    }
     if (!message && !legacy) {
       // A sandbox without clipboard access can still open the public invite page.
       await canvas.evaluate(() => {

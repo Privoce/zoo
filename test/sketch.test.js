@@ -6,10 +6,34 @@ import {
   localAnimal,
   localSubscriptions,
   starterAnimal,
+  starterChoices,
   templates,
   upgradeStarter,
 } from '../public/starter.js'
 import { legacyOptOut, readAnimals } from '../public/client.js'
+import { validateDesign } from '../public/design.js'
+
+test('each personal starter is a valid editable design with its own name and no Library identity', () => {
+  const options = starterChoices(starterAnimal)
+  assert.deepEqual(new Set(options.map((a) => a.species)), new Set(templates.map((t) => t.species)))
+  assert.equal(new Set(options.map((a) => a.name)).size, templates.length)
+  for (const animal of options) {
+    assert.deepEqual(validateDesign(animal), animal)
+    assert.deepEqual(starterChoices(animal), options)
+  }
+  assert.deepEqual(
+    options.find((a) => a.species === 'cat'),
+    starterAnimal,
+  )
+  assert.notEqual(options.find((a) => a.species === 'capybara').color, '#d9975e')
+})
+
+test('only untouched starters take the next model’s suggested name', () => {
+  for (const change of [{ name: '月亮' }, { color: '#8ebcad' }, { sketch: 'function drawAnimal(p,z){}' }]) {
+    const pet = { ...starterAnimal, ...change }
+    assert.ok(starterChoices(pet).every((model) => model.name === pet.name && !model.sketch))
+  }
+})
 
 test('only an untouched personal Milo gets the British blue coat', () => {
   const old = Object.freeze({ name: 'Milo', species: 'cat', color: '#484bf4' })

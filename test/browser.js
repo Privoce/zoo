@@ -268,10 +268,11 @@ async function start(width, height, screenshot) {
   }
   // Open the animal directly from an idle field, including by touch.
   await tap(page, center)
-  for (const item of ['by', 'Han Su', 'Feed', 'Remove from Zoo']) await label(page, item)
+  for (const item of ['by', 'Han Su', 'Feed', 'Remove from my Zoo']) await label(page, item)
   await singleAdoptionChoice(page)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const action of [
+    'Choose a starter',
     'Edit',
     'Appearance',
     'Name',
@@ -295,7 +296,7 @@ async function start(width, height, screenshot) {
 }
 
 async function readopt(a, b) {
-  await click(a, 'Remove from Zoo')
+  await click(a, 'Remove from my Zoo')
   await label(a, 'Adopt')
   await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
@@ -307,7 +308,7 @@ async function readopt(a, b) {
   await openLibrary(a)
   await click(a, 'Capybara')
   await click(a, 'Adopt')
-  await label(a, 'Remove from Zoo')
+  await label(a, 'Remove from my Zoo')
   await label(a, 'Feed')
   await a.reload()
   await home(a)
@@ -340,7 +341,10 @@ async function personalActions(page, zh = false) {
   const left = width < 680 ? 0 : width - Math.min(width * 0.58, 476)
   const inset = width < 680 ? 21 : 31
   const author = await label(page, zh ? '作者  你' : 'by you')
-  const rows = await Promise.all(chatGuides(zh).map(({ action }) => label(page, action)))
+  const rows = await Promise.all([
+    label(page, zh ? '选择初始动物' : 'Choose a starter'),
+    ...chatGuides(zh).map(({ action }) => label(page, action)),
+  ])
   let bottom = author.y + author.h / 2
   for (const { x, y, w, h, text } of rows) {
     assert.ok(y - h / 2 > bottom, `“${text}” must be in its own row below the preceding text`)
@@ -390,9 +394,10 @@ async function personalPanel(page, screenshot) {
   ])
     assert.ok(!menu.includes(old))
   await photo(page, screenshot)
-  // The old name field and icon grid must also be gone from keyboard navigation.
+  // The starter picker is its own row, never a set of hidden tab stops.
   const canvas = page.locator('canvas:visible')
-  for (const name of ['Edit', publishLabel, shareLabel, 'More', 'Close', 'Edit']) {
+  const starter = 'Choose a starter'
+  for (const name of [starter, 'Edit', publishLabel, shareLabel, 'More', 'Close', starter]) {
     await page.keyboard.press('Tab')
     await nextPaint(page)
     assert.equal(await canvas.getAttribute('aria-label'), name)
@@ -656,7 +661,7 @@ async function languages() {
   await singleAdoptionChoice(page)
   await label(page, 'Han Su')
   await click(page, '领养')
-  await label(page, '取消领养')
+  await label(page, '从我的动物园移除')
   assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== '编辑')))
   await singleAdoptionChoice(page)
   await photo(page, 'locale-yuzu-zh')
@@ -668,7 +673,7 @@ async function languages() {
   await switchTo('English')
   await check('en', 'Settings', 'en')
   await openPet(page, 'Yuzu')
-  await label(page, 'Remove from Zoo')
+  await label(page, 'Remove from my Zoo')
   await emptyYuzuFeed(false)
   await click(page, '•••')
   await click(page, 'Local ability')
@@ -743,7 +748,7 @@ async function creatorPage() {
   await photo(page, 'creator')
   const meet = await label(page, 'Meet Capybara in Zoo')
   await page.mouse.click(meet.x, meet.y)
-  await label(page, 'Remove from Zoo')
+  await label(page, 'Remove from my Zoo')
   await label(page, 'Han Su')
   assert.equal(new URL(page.url()).hash, '#creator=' + founder.author.handle)
   await page.goto(base + '/viewer.html#creator=zoo-yuzu')
@@ -764,7 +769,7 @@ async function emptyFeeds() {
   await label(page, 'No news from Capybara yet.')
   await photo(page, 'empty-feed')
   await page.keyboard.press('Escape')
-  await label(page, 'Remove from Zoo')
+  await label(page, 'Remove from my Zoo')
   await page.keyboard.press('Escape')
   await home(page)
   await openPet(page, 'Milo')
@@ -897,7 +902,7 @@ async function pollingAcrossReadoption() {
   await click(page, 'Feed')
   await label(page, 'Edition 1')
   await page.keyboard.press('Escape')
-  await click(page, 'Remove from Zoo')
+  await click(page, 'Remove from my Zoo')
   await label(page, 'Adopt')
   await page.keyboard.press('Escape')
   await home(page, ['Milo'])
@@ -982,7 +987,7 @@ async function narrowKeyboard() {
   await home(page)
   for (const [index, { action, title, id, tool }] of chatGuides().entries()) {
     await openPet(page, 'Milo')
-    for (let i = 0; i <= index; i++) {
+    for (let i = 0; i <= index + 1; i++) {
       await page.keyboard.press('Tab')
       await nextPaint(page)
     }
@@ -1006,6 +1011,58 @@ async function narrowKeyboard() {
     await label(page, '•••')
     await page.keyboard.press('Escape')
     await home(page)
+  }
+}
+
+async function chooseStarter() {
+  for (const [width, height, zh] of [
+    [1280, 780, false],
+    [320, 568, true],
+  ]) {
+    const page = await canvas(width, height, zh ? 'zh-CN' : 'en-US')
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
+    const pick = zh ? '选择初始动物' : 'Choose a starter'
+    const save = zh ? '保存' : 'Save'
+    const rabbit = zh ? '兔子' : 'Rabbit'
+    await page.goto(base + '/viewer.html?mine')
+    await label(page, pick)
+    const initial = await stored()
+    await click(page, pick)
+    await surface(page)
+    for (const names of Object.values(species)) await label(page, names[zh ? 0 : 2])
+    await photo(page, 'starters-' + width)
+    await click(page, rabbit)
+    await label(page, 'Lumi')
+    await label(page, save)
+    await photo(page, 'starter-preview-' + width)
+    await page.keyboard.press('Escape')
+    await label(page, rabbit)
+    assert.deepEqual(await stored(), initial)
+    await click(page, rabbit)
+    await click(page, save)
+    await label(page, zh ? '编辑' : 'Edit')
+    await label(page, 'Lumi')
+    await photo(page, 'starter-saved-' + width)
+    const pet = { name: 'Lumi', species: 'rabbit', color: species.rabbit[1] }
+    assert.deepEqual(await stored(), { ...initial, pet })
+    await page.goto(base + '/viewer.html')
+    await home(page, ['Lumi', 'Capybara'])
+
+    // Switching away from a hand-drawn pet keeps its name, and only an
+    // explicit Save removes the old drawing, even for the same species.
+    const custom = { ...pet, name: '月亮', sketch: 'function drawAnimal(p,z){p.circle(0,0,48)}' }
+    await page.goto(designURL(base, custom))
+    await click(page, save)
+    await home(page, ['月亮', 'Capybara'])
+    await openPet(page, custom.name)
+    await click(page, pick)
+    await click(page, rabbit)
+    await label(page, zh ? /自绘/ : /custom drawing/)
+    await label(page, custom.name)
+    assert.deepEqual((await stored()).pet, custom)
+    await click(page, save)
+    await label(page, pick)
+    assert.deepEqual(await stored(), { ...initial, pet: { ...pet, name: custom.name } })
   }
 }
 
@@ -1139,7 +1196,7 @@ async function dragNearCorner() {
   // Moving a visitor leaves its profile and adoption unchanged.
   await openPet(page, 'Capybara')
   await label(page, 'Han Su')
-  await label(page, 'Remove from Zoo')
+  await label(page, 'Remove from my Zoo')
   assert.ok(await page.evaluate(() => window.paintedText.every((p) => p.text !== 'Appearance')))
   await page.keyboard.press('Escape')
   await home(page)
@@ -1232,7 +1289,7 @@ async function adoption() {
   await click(b, 'Vela')
   await singleAdoptionChoice(b)
   await click(b, 'Adopt')
-  await label(b, 'Remove from Zoo')
+  await label(b, 'Remove from my Zoo')
   for (let i = 0; i < 2; i++) {
     await b.keyboard.press('Escape')
     await nextPaint(b)
@@ -1252,7 +1309,7 @@ async function adoption() {
   await openPet(a, 'Milo')
   await label(a, 'Han Su')
   await click(a, 'Adopt')
-  await label(a, 'Remove from Zoo')
+  await label(a, 'Remove from my Zoo')
   await a.keyboard.press('Escape')
   await home(a, ['Capybara', 'Pip', 'Milo', 'Vela', 'Yuzu'])
   await openLibrary(a)
@@ -1268,13 +1325,13 @@ async function adoption() {
   await photo(a, 'portrait-yuzu')
   await click(a, '•••')
   await click(a, 'Feed')
-  await label(a, 'Remove from Zoo')
+  await label(a, 'Remove from my Zoo')
   await click(a, '•••')
   for (const item of ['Export .js', 'Copy feed link', 'Copy MCP link', 'Local ability']) await label(a, item)
   await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
   await nextPaint(a)
-  await click(a, 'Remove from Zoo')
+  await click(a, 'Remove from my Zoo')
   await label(a, 'Adopt')
   await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
@@ -1287,7 +1344,7 @@ async function adoption() {
   // Restoring the starter hides the duplicate, but its adoption is still removable.
   await openLibrary(a)
   await click(a, 'Milo')
-  await click(a, 'Remove from Zoo')
+  await click(a, 'Remove from my Zoo')
   await a.reload()
   await home(a, ['Capybara', 'Milo'])
   await openLibrary(a)
@@ -1321,7 +1378,7 @@ async function legacyAdoption() {
   await click(page, 'Enable here')
   await label(page, 'Disable here')
   await page.keyboard.press('Escape')
-  await click(page, 'Remove from Zoo')
+  await click(page, 'Remove from my Zoo')
   await label(page, 'Adopt')
   assert.deepEqual(await stored(), {})
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu')), null)
@@ -1440,7 +1497,7 @@ async function artists() {
   await click(reader, 'Vela')
   await label(reader, 'Artist')
   await click(reader, 'Adopt')
-  await label(reader, 'Remove from Zoo')
+  await label(reader, 'Remove from my Zoo')
   await reader.waitForFunction(() => localStorage.getItem('zoo:rss:creator_artist')?.includes('drawAnimal'))
   for (let k = 0; k < 2; k++) {
     await reader.keyboard.press('Escape')
@@ -1461,6 +1518,7 @@ try {
   assert.equal(founder.animal.species, 'capybara')
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
+  await chooseStarter()
   await designDraft()
   await drawerPages()
   await readopt(desktop, mobile)

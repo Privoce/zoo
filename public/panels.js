@@ -1,5 +1,6 @@
 import { socialPages } from './social.js'
-import { gazeFor, portrait } from './animals.js'
+import { gazeFor, portrait, species } from './animals.js'
+import { sameAppearance } from './starter.js'
 import { clamp } from './field.js'
 
 export function panels({
@@ -234,7 +235,9 @@ export function panels({
       const size = Math.max(40, Math.min(l * 0.7, (room - nameSize - 40) * 0.69, 302))
       const start = top - offset + (room - size - space - nameSize - 40) * 0.45
       const cy = start + size / 2
-      drawPreview(a, center, cy, size)
+      // Leave space for the taller ears and orbiting dots on template animals.
+      const extended = personal && !a.sketch && !['cat', 'capybara'].includes(a.species)
+      drawPreview(a, center, cy, extended ? size * 0.82 : size)
       label(a.name, center, start + size + space + nameSize / 2, nameSize, {
         align: 'center',
         weight: 600,
@@ -284,7 +287,40 @@ export function panels({
       })
     }
     let title = ''
-    // A chat proposal is read-only here. Saving applies exactly the preview
+    if (page === 'starters') {
+      title = L('Choose a starter', '选择初始动物')
+      const { original, choices } = d
+      const columns = l >= 396 && h < 560 ? 4 : 3
+      const rows = Math.ceil(choices.length / columns)
+      const cell = l / columns
+      const row = clamp((h - top - 48) / rows, 100, 186)
+      const diameter = Math.min(cell * 0.56, (row - 34) * 0.65)
+      choices.forEach((draft, i) => {
+        const col = i % columns
+        const left = x + col * cell
+        const center = left + cell / 2
+        const [zh, , en] = species[draft.species]
+        const name = L(en, zh)
+        const hot = hit('starter-' + draft.species, name, left, y, cell, row, () =>
+          open('design', { original, draft, starter: true }),
+        )
+        if (y < h && y + row > top) {
+          if (hot) box(left, y + 1, cell, row - 2, wash)
+          drawPreview(draft, center, y + (row - 28) / 2, diameter)
+          label(name, center, y + row - 19, cell < 104 ? 13 : 15, {
+            align: 'center',
+            color: hot ? muted : ink,
+            max: cell - 6,
+          })
+          if (sameAppearance(original, draft)) glyph('check', center + diameter * 0.61, y + 13, 14, ink)
+        }
+        if (col === columns - 1 || i === choices.length - 1) {
+          gap(row)
+          if (i < choices.length - 1) rule(x, y, r, y, line, 0.8)
+        }
+      })
+    }
+    // A proposal is read-only here. Saving applies exactly the preview
     // and never overwrites an intervening edit from another tab or local AI.
     if (page === 'design') {
       title = L('My character', '我的动物')
@@ -296,22 +332,32 @@ export function panels({
         d.busy = true
         try {
           await set('pet', { ...draft, sketch: draft.sketch ?? null })
-          if (s.data === d) close()
+          if (s.data !== d) return
+          if (!d.starter) return close()
+          // Return past the picker to My character, ready to edit in chat.
+          back()
+          back()
+          s.focus = null
         } finally {
           d.busy = false
         }
       }
-      const room = clamp(h - top - 180, 100, Math.min(410, l * 1.08))
+      const reserved = d.starter ? (original.sketch ? 268 : 212) : 180
+      const room = clamp(h - top - reserved, 100, Math.min(410, l * 1.08))
       preview([draft], room)
       label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
       gap(40)
+      if (d.starter && original.sketch)
+        block(L('Saving will replace your custom drawing.', '保存后会替换你自绘的形象。'), { color: ink })
       button(L('Save', '保存'), save, { primary: true })
       gap(8)
       block(
         s.error ||
           (s.widget?.sessionOnly
             ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
-            : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
+            : d.starter
+              ? L('Save to start editing in chat.', '保存后就可以在对话里继续编辑。')
+              : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
         { size: 13, color: s.error ? spot : muted },
       )
     }

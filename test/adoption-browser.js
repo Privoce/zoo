@@ -144,7 +144,7 @@ async function adopt(base, name, viaSettings = false) {
     choose(page, 'Adopt'),
   ])
   assert.equal(saved.status(), 204)
-  await page.waitForFunction(() => window.painted.has('Remove from Zoo'))
+  await page.waitForFunction(() => window.painted.has('Remove from my Zoo'))
   await page.close()
 }
 
@@ -208,12 +208,26 @@ async function chatEdits() {
     assert.equal(result.status(), status)
     assert.equal(readFileSync(subscriptions, 'utf8'), adopted)
   }
+  // A starter stays a preview until Save, then becomes the AI's local edit target.
+  const rabbit = { name: 'Lumi', species: 'rabbit', color: '#b6a0ef' }
+  await choose(page, 'Milo')
+  await page.waitForFunction(() => window.painted.has('Choose a starter'))
+  await choose(page, 'Choose a starter')
+  await page.waitForFunction(() => window.painted.has('Rabbit'))
+  await choose(page, 'Rabbit')
+  await page.waitForFunction(() => window.painted.has('Lumi') && window.painted.has('Save'))
+  assert.deepEqual(writes, [])
+  assert.deepEqual(show(), starterAnimal)
+  await save(204)
+  await page.locator('canvas[aria-label="Lumi · by you"]').waitFor()
+  assert.deepEqual(show(), rabbit)
+  assert.deepEqual(writes, [['PUT', base + 'mine.js']])
+  writes.length = 0
+
   // The local handoff must stay in this kit, even when the AI has no MCP.
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.promptText = text) } })
   })
-  await choose(page, 'Milo')
-  await page.waitForFunction(() => window.painted.has('Edit'))
   await choose(page, 'Edit')
   await page.waitForFunction(() => window.painted.has('Copy prompt'))
   await choose(page, 'Copy prompt')
@@ -231,7 +245,7 @@ async function chatEdits() {
   await page.waitForFunction(() => window.painted.has('Pip') && window.painted.has('Save'))
   assert.equal(page.url(), viewer)
   assert.deepEqual(writes, [])
-  assert.deepEqual(readFileSync(mine), Buffer.from(bundle['mine.js']))
+  assert.equal(readFileSync(mine, 'utf8'), localAnimal(rabbit))
 
   // The AI wrote a newer design to disk while this preview was still open.
   const newer = {

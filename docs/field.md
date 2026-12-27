@@ -2,7 +2,7 @@
 
 ![Capybara 的视线和本地问候动作](screens/capybara.gif)
 
-Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领养的动物。你的初始动物是英短蓝猫 Milo。换了自己的动物后，还可以从动物库领养 [Han Su 的原版 Milo](https://zoo-mcp-library.vercel.app/@zoo-milo)。所有动物在同一张 p5 画布上运行。
+Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领养的动物。你可以保留英短蓝猫 Milo，或在「我的动物 → 选择初始动物」里挑选其他造型。换了自己的动物后，还可以从动物库领养 [Han Su 的原版 Milo](https://zoo-mcp-library.vercel.app/@zoo-milo)。所有动物在同一张 p5 画布上运行。
 
 ## 一个 Avo 的形状
 

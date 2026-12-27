@@ -4,6 +4,8 @@
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
+Open [My character](https://zoo-mcp-library.vercel.app/viewer.html?mine) and select **Choose a starter** to browse 12 animated templates. Pick one to preview it. **Save** replaces your current drawing and brings you back to **Edit**. You can always go back before saving. Your adopted animals stay in place.
+
 ## Make your first sketch
 
 Save the following as `iris.js` and drag it into Zoo. Move your pointer and watch Iris look back.
@@ -51,7 +53,7 @@ If you [maintain your own card on GitHub](../animals/README.md#直接在-github-
 
 ## Adopt an animal
 
-In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
+In the [Library](https://zoo-mcp-library.vercel.app/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
 
 If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo-mcp-library.vercel.app/@zoo-milo) alongside it.
 

@@ -4,6 +4,8 @@ Use the user's language. Work in this extracted folder with Node.js 24. The p5 r
 
 ## Edit the user's animal
 
+If the user wants to choose a starting animal, open **Settings → My character → Choose a starter** in the local viewer. Let them preview the templates and press **Save**. Read the saved animal again before editing. Starter selection is independent of Library adoptions.
+
 1. Run `node edit.mjs show` to read the saved animal from `mine.js`. Use its real name. Never assume it is Milo or pick an animal from the Library. If no change was specified, ask what the user wants to change about this animal and wait.
 2. Use this folder's running Zoo address if provided. Otherwise start `node run.mjs --offline` in this folder, leave it running for the preview and use its printed loopback address. The port can vary. Normal `node run.mjs` allows RSS refreshes.
 3. Pass a JSON object containing just the edits on stdin to `node edit.mjs preview http://127.0.0.1:PORT/`. Use the actual port. The command validates the patch and prints a local URL. Return that exact URL as a clickable link, including its fragment. Open it in the user's local browser when available. Never send it to a hosted viewer.

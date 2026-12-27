@@ -4,6 +4,34 @@ export const galleryIds = Object.freeze(['milo', 'vela', 'yuzu'])
 export const galleryHandle = (id) => 'zoo-' + id
 export const starterAnimal = Object.freeze({ name: 'Milo', species: 'cat', color: species.cat[1] })
 
+// Personal templates have no Library identity. Give the capybara its own
+// coat and name so it can sit beside Han Su's Capybara on the same canvas.
+const starterNames = {
+  cat: starterAnimal.name,
+  dog: 'Bean',
+  rabbit: 'Lumi',
+  fox: 'Pip',
+  panda: 'Bao',
+  deer: 'Fern',
+  penguin: 'Pebble',
+  frog: 'Moss',
+  axolotl: 'Nori',
+  flamingo: 'Rio',
+  orangutan: 'Olli',
+  capybara: 'Momo',
+}
+const starters = Object.entries(starterNames).map(([kind, name]) => ({
+  name,
+  species: kind,
+  color: kind === 'capybara' ? '#b47852' : species[kind][1],
+}))
+
+// Only an untouched starter changes names when switching templates.
+export function starterChoices(pet) {
+  if (starters.some((model) => sameAppearance(pet, model))) return starters
+  return starters.map((model) => ({ ...model, name: pet.name }))
+}
+
 // The public Milo and the personal starter can share a drawing. Compare the
 // full design so a different cat, even one also named Milo, remains adoptable.
 export function sameAppearance(a, b) {

@@ -1,4 +1,5 @@
 import { portrait } from './animals.js'
+import { starterChoices } from './starter.js'
 import { editPrompt, publicationPrompt, setupPrompt } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
@@ -170,6 +171,10 @@ export function socialPages({
   if (page === 'menu') {
     const pet = me.pet
     const actions = [
+      {
+        title: L('Choose a starter', '选择初始动物'),
+        run: () => open('starters', { original: pet, choices: starterChoices(pet) }),
+      },
       { title: L('Edit', '编辑'), run: () => open('edit') },
       { title: publishTitle, run: () => open('publish') },
       { title: shareTitle, run: () => open('share') },
@@ -207,7 +212,7 @@ export function socialPages({
     } else if (a.listed) {
       if (a.adopted) {
         actions.push(
-          { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => setAdopted(a, false) },
+          { title: L('Remove from my Zoo', '从我的动物园移除'), icon: 'minus', run: () => setAdopted(a, false) },
           { title: L('Feed', '动态'), icon: 'right', run: () => open('journal', { author: a.id }) },
         )
         if (!widget) {
