@@ -332,6 +332,24 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   assert.equal(viewer.p.width, 375)
 })
 
+test('Milo turns equally far to either side of center while idle and when tracking the pointer', () => {
+  const viewer = sketch('', undefined, starterAnimal, {})
+  // The face is translated relative to the center of the head.
+  const faceX = (ms) => viewer.draw(ms).positions[1][0]
+  const idle = Array.from({ length: 201 }, (_, i) => faceX(i * 100))
+  const left = Math.min(...idle)
+  const right = Math.max(...idle)
+  assert.ok(Math.abs(idle[0]) < 0.5)
+  assert.ok(left < 0 && right > 0)
+  assert.ok(Math.abs(left + right) < 0.05)
+  viewer.p.mouseY = 282
+  viewer.p.mouseX = 400
+  const nearLeft = faceX(500)
+  viewer.p.mouseX = 500
+  assert.ok(nearLeft < left)
+  assert.ok(Math.abs(nearLeft + faceX(500)) < 0.01)
+})
+
 test('offline Milo rests with open eyes and narrows them only at middle distance', () => {
   const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const viewer = sketch('', undefined, old, {})

@@ -95,7 +95,7 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
   // and adopted without changing the appearance of other cats.
   if (s === 'cat' && ink.toLowerCase() === '#8297b1') {
     const breath = sin(q * 1.55)
-    const turn = (0.83 + 0.55 * gl) * (1 - attention) + gl * attention
+    const turn = gl * (0.55 + 0.45 * attention)
     const bounce = joy * sin(t * 12)
     const size = (D / 100) * (1 + 0.012 * breath + 0.03 * joy)
     c.save()
