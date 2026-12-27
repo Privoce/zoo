@@ -6,7 +6,7 @@ https://zoo.voce.chat/mcp
 
 在浏览器里点开链接，会直接进入画布。作者专属链接打开对应的动物名片。程序用 GET 读取同一地址会收到 JSON 清单，MCP 客户端使用 Streamable HTTP。Zoo 不需要登录、密钥或 OAuth。
 
-手机用户可以用浏览器[打开 Zoo](https://zoo.voce.chat/viewer.html)，从「设置 → 我的动物 → 编辑」复制提示词，粘贴到 ChatGPT。请用同一浏览器打开返回的预览链接并保存。
+手机用户可以用浏览器[打开 Zoo](https://zoo.voce.chat/viewer.html)，从「设置 → 我的动物 → 编辑」复制提示词，粘贴到 ChatGPT。请用同一浏览器打开返回的预览链接并保存。手机上的 ChatGPT [无法直接读取电脑里的文件夹](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt)。要修改电脑上的动物，请在那台电脑上用 Codex 打开对应的 Zoo 文件夹，选择「我的动物 → 编辑 → 复制电脑版提示词」。
 
 浏览器里的动物和领养记录保存在各自的网站下。以前用 [Vercel 网址](https://zoo-mcp-library.vercel.app/viewer.html) 的用户可以继续在那里打开原来的动物，已有 MCP 连接仍可使用。
 
@@ -30,7 +30,7 @@ Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “�
 
 ## 把 Zoo 嵌入聊天消息
 
-这需要安装一次插件。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo.voce.chat/viewer.html?chatgpt)。
+需要在 ChatGPT 网页版安装一次插件。[手机 App 暂不支持添加自定义 MCP](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo.voce.chat/viewer.html?chatgpt)。
 
 1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
 2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。

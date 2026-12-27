@@ -115,6 +115,7 @@ export function createCharacterRuntime(parse) {
         fn.params.every((v, i) => v.type === 'Identifier' && v.name === ['p', 'z'][i]),
       fn,
     )
+    const inputs = new Set()
     let slots = 0,
       budget = 0,
       commands = 0,
@@ -129,7 +130,10 @@ export function createCharacterRuntime(parse) {
         return (env) => env.slots[v.index]
       }
       const input = member(n, 'z')
-      if (input && ['t', 'step', 'gazeX', 'gazeY', 'joy'].includes(input)) return (env) => env.z[input]
+      if (input && ['t', 'step', 'gazeX', 'gazeY', 'joy'].includes(input)) {
+        inputs.add(input)
+        return (env) => env.z[input]
+      }
       const c = member(n, 'p')
       if (c && Object.hasOwn(constants, c)) return () => constants[c]
       if (n.type === 'UnaryExpression') {
@@ -310,6 +314,12 @@ export function createCharacterRuntime(parse) {
       check(!env.shape)
       return env.commands
     }
+    // A custom sketch replaces the whole template. Supply only the reactions
+    // its author left out, without changing the saved drawing or its hit area.
+    const breathe = !inputs.has('t')
+    const look = !inputs.has('gazeX') && !inputs.has('gazeY')
+    const react = !inputs.has('joy')
+    if (breathe || look || react) frame.motion = Object.freeze({ breathe, look, react })
     if (cache.size >= 96) cache.delete(cache.keys().next().value)
     cache.set(source, frame)
     return frame
@@ -319,9 +329,20 @@ export function createCharacterRuntime(parse) {
     return v
   }
   const clamp = (v) => Math.max(-1, Math.min(1, v))
+  // Also included in standalone p5 exports. Keep the base of the drawing
+  // nearly still as it breathes, using Zoo's clock and distance-adjusted gaze.
+  function sketchMotion(p, z, { breathe, look, react }) {
+    const breath = breathe ? Math.sin(z.t * 1.2) : 0
+    const lift = react ? z.joy : 0
+    const dx = look ? z.gazeX * 1.8 : 0
+    const dy = look ? z.gazeY * 1.3 : 0
+    p.translate(dx, dy - 0.64 * breath - 1.8 * lift)
+    p.scale(1 - 0.006 * breath + 0.012 * lift, 1 + 0.016 * breath + 0.012 * lift)
+  }
   function paintCharacter(p, pet, x, y, size, t, gazeX, gazeY, joy, step) {
     const z = { t, gazeX: clamp(gazeX), gazeY: clamp(gazeY), joy, step, color: pet.color }
-    const commands = compileCharacter(pet.sketch)(p, z)
+    const frame = compileCharacter(pet.sketch)
+    const commands = frame(p, z)
     const c = p.drawingContext
     p.push()
     let depth = 0
@@ -332,6 +353,7 @@ export function createCharacterRuntime(parse) {
       c.rect(-55, -55, 110, 110)
       c.clip()
       c.beginPath()
+      if (frame.motion) sketchMotion(p, z, frame.motion)
       p.noStroke()
       p.fill(z.color)
       for (const [name, args] of commands) {
@@ -346,7 +368,7 @@ export function createCharacterRuntime(parse) {
     }
     return true
   }
-  return { compileCharacter, paintCharacter }
+  return { compileCharacter, paintCharacter, sketchMotion }
 }
 
-export const { compileCharacter, paintCharacter } = createCharacterRuntime(parse)
+export const { compileCharacter, paintCharacter, sketchMotion } = createCharacterRuntime(parse)

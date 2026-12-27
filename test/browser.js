@@ -455,6 +455,10 @@ async function chatActions(page, animal, zh = false) {
     const labels = await page.evaluate(() => window.paintedText.map((t) => t.text))
     if (id === 'edit') {
       assert.ok(labels.join('').includes(animal.name), 'The guide names the animal being edited')
+      const guide = labels.join(zh ? '' : ' ')
+      assert.match(guide, zh ? /当前浏览器打开预览/ : /preview in this browser/i)
+      assert.match(guide, zh ? /手机.*复制链接/ : /phone.*copy the link/i)
+      assert.ok(!labels.includes(zh ? '复制电脑版提示词' : 'Copy desktop prompt'))
       await label(page, zh ? '「把我家动物的毛色改成淡紫色。」' : '“Give my animal a lavender coat.”')
     }
     for (const field of ['GitHub username', 'GitHub 用户名', 'Display name', '显示名', 'URL', 'Review', '预览'])
@@ -621,6 +625,8 @@ async function landing(width, height, name) {
   // Existing links to the ChatGPT setup page still work independently.
   await page.goto(base + '/viewer.html?chatgpt')
   await label(page, 'Copy link & open Plugins')
+  const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(' '))
+  assert.match(setup, /mobile app can['’]t add it.*phone’s browser/i)
   await photo(page, 'chatgpt-setup-' + width)
   await click(page, 'Copy link & open Plugins')
   await label(page, 'Copied')
@@ -748,6 +754,10 @@ async function languages() {
   await mockShare(page, 'unsupported')
   await page.goto(base + '/viewer.html?invite')
   await invite(page, false, true)
+  await page.goto(base + '/viewer.html?chatgpt')
+  await label(page, '在浏览器里玩')
+  const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(''))
+  assert.match(setup, /手机.*不支持添加.*手机浏览器/)
 }
 
 async function creatorPage() {

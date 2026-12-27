@@ -54,8 +54,8 @@ function editDrawing({ id, name, species, color, sketch }) {
 export function editPrompt(pet, { inChat = false, viewer = site } = {}) {
   if (!inChat && viewer !== site && viewer !== legacySite) {
     return L(
-      `Help me edit my animal in my local Zoo folder. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and give me its local preview link. I'll press Save. Stay offline and leave other animals alone.`,
-      `请在我本机的 Zoo 文件夹里编辑我自己的动物。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，给我本机预览链接，我自己点保存。全程离线，不改其他动物。`,
+      `Help me edit my animal in my local Zoo folder. If you cannot access this folder or run Node there, explain that I need to open it on the computer running Zoo and stop. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Preserve its animation. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and give me its local preview link. I'll press Save. Stay offline and leave other animals alone.`,
+      `请在我本机的 Zoo 文件夹里编辑我自己的动物。如果无法访问这个文件夹或在里面运行 Node，请提醒我在运行 Zoo 的电脑上打开它，然后停下。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。保留原有动画。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，给我本机预览链接，我自己点保存。全程离线，不改其他动物。`,
     )
   }
   const drawing = editDrawing(pet)
@@ -83,7 +83,10 @@ export function editPrompt(pet, { inChat = false, viewer = site } = {}) {
         `For each request, return a clickable Markdown link using ${viewer}/viewer.html#design=1 followed by &key=value for all changes since the original JSON. URL-encode values. Convert colors to six hex digits without #.`,
         `每次都回复可点击的 Markdown 链接，在 ${viewer}/viewer.html#design=1 后用 &字段=值 追加相对原始 JSON 的所有改动。值用 URL 编码。颜色用六位十六进制，不带井号。`,
       )
-  const save = L('Keep earlier edits. Only I save. Never publish.', '保留之前的改动。只由我保存，不要发布。')
+  const save = L(
+    'Keep earlier edits and animation. For a custom drawing, preserve blinking, gaze and idle motion. Only I save. Never publish.',
+    '保留之前的改动和动画。自绘时保留眨眼、视线跟随和待机动作。只由我保存，不要发布。',
+  )
   return [goal + ' ' + ask, preview + ' ' + save, L('Original JSON', '原始 JSON'), drawing].join('\n')
 }
 

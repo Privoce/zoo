@@ -1,18 +1,19 @@
 import { gazeFor, portrait } from './animals.js'
-import { compileCharacter } from './character.js'
+import { compileCharacter, sketchMotion } from './character.js'
 
 // Artist source ends here. Zoo ignores the standalone player's JavaScript.
 export const playerMarker = '// ZOO:PLAYER'
 
 function artistEdition({ name, species, color, sketch }) {
-  compileCharacter(sketch)
+  const { motion } = compileCharacter(sketch)
+  const animate = motion ? `  animateSketch(window, z, ${JSON.stringify(motion)})\n` : ''
   const data = JSON.stringify({ name, color, species })
   return `// ZOO/2 ${data}
 ${sketch}
 ${playerMarker}
 // Paste this file into a p5.js 1.x editor or drop it into Zoo.
 const animal = ${data}
-const gazeFor = ${gazeFor.toString()}
+const gazeFor = ${gazeFor.toString()}${motion ? '\nconst animateSketch = ' + sketchMotion.toString() : ''}
 let impulse = -5
 function setup() {
   createCanvas(600, 600).elt.setAttribute('aria-label', animal.name)
@@ -32,7 +33,7 @@ function draw() {
   push()
   translate(cx, cy)
   scale(d / 100)
-  noStroke()
+${animate}  noStroke()
   fill(z.color)
   drawAnimal(window, z)
   pop()

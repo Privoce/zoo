@@ -437,6 +437,13 @@ export function socialPages({
     const endpoint = site + '/mcp'
     const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
     const display = fit < 12 ? site + '\n/mcp' : endpoint
+    block(
+      L(
+        'Add Zoo on ChatGPT web. The mobile app can’t add it, but you can play in your phone’s browser.',
+        '请在 ChatGPT 网页版添加 Zoo。手机 App 暂不支持添加，你可以直接在手机浏览器里玩。',
+      ),
+      { color: ink },
+    )
     block(display, { color: ink, size: Math.max(12, Math.min(15, Math.floor(fit))), mono: true })
     button(
       L('Copy link & open Plugins', '复制链接并打开插件页'),
@@ -505,19 +512,31 @@ export function socialPages({
       )
     } else {
       block(hint)
+      const desktop = page === 'edit' && net.localFiles
       button(
-        L('Copy prompt', '复制提示词'),
-        () => clipboard(prompt(), L('Paste into your AI chat', '粘贴到 AI 对话中')),
+        desktop ? L('Copy desktop prompt', '复制电脑版提示词') : L('Copy prompt', '复制提示词'),
+        () =>
+          clipboard(
+            prompt(),
+            desktop
+              ? L('Paste into your desktop chat', '粘贴到电脑上的 AI 对话中')
+              : L('Paste into your AI chat', '粘贴到 AI 对话中'),
+          ),
         { primary: true },
       )
     }
   }
   if (page === 'edit') {
     block(
-      L(
-        `Tell your AI what you’d like to change about ${me.pet.name}. Choose Save when the preview feels right.`,
-        `告诉 AI 你想怎么改${me.pet.name}。预览满意后，点「保存」。`,
-      ),
+      net.localFiles
+        ? L(
+            `To edit ${me.pet.name}, open this Zoo folder in Codex or Claude Code on your computer. Paste the prompt, then preview and save here.`,
+            `想改${me.pet.name}？在电脑上用 Codex 或 Claude Code 打开这个 Zoo 文件夹，粘贴提示词，再回到这里预览和保存。`,
+          )
+        : L(
+            `Tell your AI what you’d like to change about ${me.pet.name}. Choose Save when the preview feels right.`,
+            `告诉 AI 你想怎么改${me.pet.name}。预览满意后，点「保存」。`,
+          ),
       { size: 17, color: ink },
     )
     if (me.pet.sketch && !net.localFiles)
@@ -531,12 +550,12 @@ export function socialPages({
         }),
       net.localFiles
         ? L(
-            'Open this Zoo folder in your AI app. Paste the prompt in chat and open the local preview.',
-            '在 AI 软件中打开这个 Zoo 文件夹，把提示词粘贴到对话里，再打开本机预览。',
+            'ChatGPT mobile can’t open this folder directly. On your phone, use My character → Edit at zoo.voce.chat. Phone and computer saves are separate.',
+            '手机上的 ChatGPT 无法直接打开这个文件夹。用手机浏览器打开 zoo.voce.chat，点「我的动物 → 编辑」。手机和电脑的存档相互独立。',
           )
         : L(
-            'Paste the prompt into your AI chat, then open the preview link in this browser.',
-            '把提示词粘贴到 AI 对话里，再用这个浏览器打开预览链接。',
+            'Paste the prompt into your AI chat. Open the preview in this browser. On a phone, you may need to copy the link from the app.',
+            '把提示词粘贴到 AI 对话里，再用当前浏览器打开预览。如果手机自动在 App 内打开链接，请复制链接到这个浏览器。',
           ),
     )
     return L('Edit character', '编辑动物')

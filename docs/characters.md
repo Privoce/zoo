@@ -32,7 +32,9 @@ function drawAnimal(p, z) {
 
 ## Edit in a local folder
 
-Open the extracted Zoo folder in Codex or Claude Code. Its `AGENTS.md` and `CLAUDE.md` guide the assistant. Ask for a change in plain language. With Node.js 24, Zoo can preview and save offline without installing packages. Your AI client may still use a cloud model.
+On your computer, open the extracted Zoo folder in Codex or Claude Code. Choose **My character → Edit → Copy desktop prompt**. Its `AGENTS.md` and `CLAUDE.md` guide the assistant. Ask for a change in plain language. With Node.js 24, Zoo can preview and save offline without installing packages. Your AI client may still use a cloud model.
+
+[ChatGPT mobile cannot open your computer’s folder directly](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt). On your phone, open [My character](https://zoo.voce.chat/viewer.html?mine) in a browser, copy the prompt from **Edit**, and paste it into chat. Return to that browser to open the preview and save. The browser and your computer’s folder have separate saves.
 
 1. Run `node edit.mjs show` to read and validate `mine.js` as data. Never execute it to inspect the drawing.
 2. Run `node run.mjs --offline` and keep it running. Use the address it prints, or reuse the viewer already running from this folder. The regular `node run.mjs` also fetches RSS updates.
@@ -74,6 +76,8 @@ Work at the origin `(0, 0)` with positive y pointing down. Keep the silhouette w
 | `z.color` | Your six-digit hex color. |
 
 Zoo uses the name and species to give each animal a consistent attention range. A new canvas position or a different window size keeps the same personality. Use the gaze inputs for pupils or a slight turn of the head.
+
+Zoo adds gentle breathing to drawings that omit `z.t`, a slight lean to drawings that omit both gaze inputs, and a small lift to drawings that omit `z.joy`. You can animate each of these yourself. Draw blinks and eye movements in the sketch so they fit your animal’s face.
 
 ## Supported p5.js subset
 

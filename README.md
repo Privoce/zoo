@@ -6,7 +6,9 @@
 https://zoo.voce.chat/mcp
 ```
 
-**发给 Codex · Send to Codex**
+**手机编辑**　用手机浏览器打开[我的动物](https://zoo.voce.chat/viewer.html?mine)，点「编辑 → 复制提示词」，粘贴到 ChatGPT。用同一浏览器打开预览链接并保存。手机上的 ChatGPT [无法直接打开电脑文件夹](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt)，两边的存档相互独立。
+
+**发给电脑上的 Codex · Send to Codex on your computer**
 
 > 请用 https://zoo.voce.chat/mcp 在本机安装并打开 Zoo。用中文带我选一只动物，修改后先给我预览，由我决定是否保存。
 
