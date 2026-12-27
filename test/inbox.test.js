@@ -38,8 +38,7 @@ test('concurrent guest requests, retries and acknowledgments never lose or dupli
   assert.match(feedKey, /^zoo_feed_[\w-]{43}$/)
   assert.deepEqual(publicReceipt, retry)
   assert.ok(!JSON.stringify(await db.read()).includes(feedKey))
-  assert.equal(one.state, 'queued')
-  assert.ok(decodeURIComponent(one.reviewUrl).includes('head:zoo/submit-' + first.author.handle))
+  assert.deepEqual(publicReceipt, { state: 'queued', handle: first.author.handle })
   assert.equal(two.state, 'queued')
   assert.deepEqual(await a.next(), first)
   assert.equal(await b.ack(second.author.handle, 5), false)
@@ -51,7 +50,6 @@ test('concurrent guest requests, retries and acknowledgments never lose or dupli
   assert.deepEqual(await b.submit(first, address), {
     state: 'review',
     handle: first.author.handle,
-    reviewUrl: 'https://github.com/Privoce/zoo/pull/6',
   })
   const record = await db.read()
   assert.deepEqual(
@@ -193,7 +191,7 @@ test('a large sketch is acknowledged using the stored bytes’ strong ETag, even
   assert.equal((await inbox.submit(big, 'client')).state, 'queued')
   assert.equal(await inbox.ack(big.author.handle, 2), true)
   assert.equal(await inbox.next(), null)
-  assert.equal((await inbox.submit(big, 'client')).reviewUrl, 'https://github.com/Privoce/zoo/pull/2')
+  assert.deepEqual(await inbox.submit(big, 'client'), { state: 'review', handle: big.author.handle })
 })
 
 test('only the initial submitter has a feed receipt and it stays out of the review queue', async () => {
@@ -219,6 +217,6 @@ test('only the initial submitter has a feed receipt and it stays out of the revi
   assert.deepEqual(await inbox.share(post, 'net', feedKey), first)
   assert.equal(await inbox.ack(first.handle, 8), true)
   assert.equal(await inbox.next(), null)
-  assert.equal((await inbox.share(post, 'net', feedKey)).reviewUrl, 'https://github.com/Privoce/zoo/pull/8')
+  assert.deepEqual(await inbox.share(post, 'net', feedKey), { state: 'review', handle: first.handle })
   assert.equal((await inbox.share(post, 'net', otherReceipt.feedKey)).state, 'unauthorized')
 })

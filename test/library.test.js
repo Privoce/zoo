@@ -74,10 +74,24 @@ test('Zoo Prompt accompanies the local starter and spells out who can publish', 
     'node run.mjs',
     '本地',
     'RSS',
-    'Pull Request',
-    'github.com/Privoce/zoo',
+    'submit_character',
+    'share_link',
     'mine.js',
     'Capybara',
   ])
     assert.ok(pack.instructions.includes(s))
+})
+
+test('both packaged guides route publication through Zoo alone', () => {
+  for (const language of ['en', 'zh']) {
+    const { instructions } = capiPack(base, undefined, language)
+    assert.doesNotMatch(instructions, /pull request|\bPRs?\b|reviewUrl|\/pulls?\b/i)
+    const publishing = instructions.slice(
+      instructions.indexOf('## ' + (language === 'en' ? 'Publish' : '在对话里发布')),
+    )
+    assert.match(publishing, /https:\/\/zoo\.voce\.chat\/mcp/)
+    assert.match(publishing, /confirmPublic=false/)
+    assert.match(publishing, /feedKey/)
+    assert.doesNotMatch(publishing, /github|animals\//i)
+  }
 })

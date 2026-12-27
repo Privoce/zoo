@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { edition } from '../public/edition.js'
 import { registerZooViewer } from './chatgpt.js'
 import { guestCard, guestSchema, isGuestHandle } from './guest.js'
-import { creatorSchema, isGalleryHandle } from './creators.js'
+import { creatorSchema } from './creators.js'
 import { linkFields, makeGuestPost, publicPost } from './posts.js'
 import { rss } from './library.js'
 import { languageInput, requestLanguage, translator } from './locale.js'
@@ -26,8 +26,8 @@ const consent = (L) =>
     .boolean()
     .describe(
       L(
-        'False previews without saving. Only use true after explicit consent to a public PR.',
-        '预览时传 false，不保存。只有用户明确同意公开提交 PR 后才能传 true。',
+        'False previews without saving. Use true only after the user approves making this exact draft public.',
+        '预览时传 false，不保存。只有用户明确同意公开这份草稿后才能传 true。',
       ),
     )
 
@@ -36,10 +36,10 @@ function registerSubmission(server, inbox, address, directory, base, L) {
     'submit_character',
     {
       ...submitOptions,
-      title: L('Submit my animal to the Zoo Library', '把我的动物发布到 Zoo 动物库'),
+      title: L('Submit my animal to the Zoo Library', '向 Zoo 动物库投稿'),
       description: L(
-        'Use only to publish a new animal the user created. Ask only for a public author name. Supply the exact personal animal from their pasted drawing, confirmed design or local mine.js. Never invent it or submit an adoption. Preview with confirmPublic=false. Show all public data including code and comments. Only after approval repeat with true. Keep the first private feedKey in this conversation for later share_link calls. Never put it in a public file. No GitHub account required.',
-        '仅用于发布用户自己创作的新动物。只需询问公开署名。从用户粘贴的画作、已确认的设计或本机 mine.js 读取原稿，不得编造或提交领养的动物。先用 confirmPublic=false 预览，展示将公开的全部内容，包括代码和注释。用户同意后才可用 true 再次提交。首次返回的私密 feedKey 仅保留在当前对话中，供之后的 share_link 使用，严禁公开。无需 GitHub 账号。',
+        'Submit a new animal the user created directly to Zoo. Ask only for a public author name. Use their exact pasted drawing, confirmed design or local mine.js. Never invent it or submit an adoption. Preview with confirmPublic=false. Show all public data including code and comments. Only after approval repeat with true. Report Zoo’s confirmation. Keep the first private feedKey in this conversation for later share_link calls. Never display it.',
+        '直接向 Zoo 投稿用户自己创作的新动物。只需询问公开署名。从用户粘贴的画作、已确认的设计或本机 mine.js 读取原稿，不得编造或提交领养的动物。先用 confirmPublic=false 预览，展示将公开的全部内容，包括代码和注释。用户同意后才可用 true 再次提交，告知 Zoo 的接收结果。首次返回的私密 feedKey 仅保留在当前对话中，供之后的 share_link 使用，严禁公开。',
       ),
       inputSchema: guestSchema.extend({
         author: guestSchema.shape.author.pick({ name: true }),
@@ -60,45 +60,43 @@ function registerSubmission(server, inbox, address, directory, base, L) {
         )
       }
       const { handle } = card.author
-      const path = 'animals/' + handle + '.json'
       if (!confirmPublic)
         return result({
           state: 'preview',
           handle,
-          path,
           card,
           message: L(
-            'Nothing saved. Show the full draft and ask for approval. The file, drawing, comments and GitHub history will be public even if the PR is declined.',
-            '仅供预览，尚未保存。请展示完整草稿，询问用户是否同意公开。即使 PR 被拒绝，文件、绘图代码、注释和 GitHub 提交历史也会公开。',
+            'Preview only. Nothing saved. Show the full draft and ask for approval. The author name, drawing code, comments and submission history will be public even if Zoo declines the animal.',
+            '仅供预览，尚未保存。请展示完整草稿，询问用户是否同意公开。即使未通过审核，署名、绘图代码、注释和投稿记录也会公开。',
           ),
         })
       if (directory.some(({ author }) => author.handle.toLowerCase() === handle))
         return result({ state: 'published', handle, profileUrl: base + '/@' + handle })
       try {
-        const receipt = await inbox.submit(card, address)
-        if (receipt.state === 'limited')
+        const { state, feedKey } = await inbox.submit(card, address)
+        if (state === 'limited')
           return fail(
             L(
-              'Zoo is at its submission limit. No new request was saved. Try later.',
+              'Zoo is at its submission limit. Nothing was saved. Try again later.',
               '投稿已达上限，本次未保存。请稍后再试。',
             ),
           )
         let message =
-          receipt.state === 'queued'
+          state === 'queued'
             ? L(
-                'Queued for a public PR. GitHub checks every 10 minutes and can be delayed. The link searches for the PR. Repeat the identical submission to get its direct URL once available.',
-                '已排队等待创建公开 PR。GitHub 通常每 10 分钟检查一次，可能有延迟。可以用链接查找 PR，生成后用相同内容再次提交可获取直达链接。',
+                'Zoo received your animal for review. If approved, it will appear in the Library. No further action is needed.',
+                'Zoo 已收到你的动物，等待审核。通过后会出现在动物库里。无需其他操作。',
               )
             : L(
-                'A pull request already exists. Check the link for its review status.',
-                '已有对应的 PR，请打开链接查看审核状态。',
+                'Zoo already received this animal. No need to submit it again.',
+                'Zoo 已经收到过这只动物，无需重复投稿。',
               )
-        if (receipt.feedKey)
+        if (feedKey)
           message += L(
-            ' This is the only copy of the private feedKey. Keep it private for share_link in this chat. Tell the user to return to this chat to post links after approval. Never display the key or include it in public content.',
-            '这是唯一一份私密 feedKey，仅保留在本对话中供 share_link 使用。请提醒用户在审核通过后回到本对话分享链接。不要展示密钥或将它写入公开内容。',
+            ' Come back to this chat to share links once your animal is live.',
+            '动物上线后，回到这个对话就能分享链接。',
           )
-        return result({ ...receipt, path, message })
+        return result({ state, handle, ...(feedKey && { feedKey }), message })
       } catch {
         return fail(
           L(
@@ -118,8 +116,8 @@ function registerSharing(server, { inbox, directory }, address, L) {
       ...submitOptions,
       title: L('Share a link on my Zoo feed', '在我的动物动态里分享链接'),
       description: L(
-        'Use when the user wants to share a public link on their own animal’s feed. Ask for the URL if missing. Infer a short title and category. Preview first with confirmPublic=false and no key. Never infer ownership from an adoption or name. For a published guest animal use the handle from its original submission. Only after explicit approval repeat with true and the private feedKey from that receipt. For GitHub-owned profiles follow the preview instructions. Never submit a new animal while sharing.',
-        '仅用于在用户自己的动物动态里分享公开链接。缺少网址时询问用户，推断简短标题和类别。先用 confirmPublic=false 预览，不传密钥。不能根据领养或名称推断所有权。已发布的访客动物沿用投稿时的标识。只有在用户明确同意后才可用 true 和首次回执里的私密 feedKey 提交。GitHub 作者名片按预览说明操作。分享链接时不要投稿新动物。',
+        'Share a public link on the user’s own animal feed through Zoo. Ask for the URL if missing. Infer a short title and category. Preview first with confirmPublic=false and no key. Never infer ownership from an adoption or name. Use the handle from the animal’s original submission. Only after publication and explicit approval repeat with true and the private feedKey from that receipt. Otherwise stop at preview. Never submit a new animal while sharing.',
+        '通过 Zoo 在用户自己的动物动态里分享公开链接。缺少网址时询问用户，推断简短标题和类别。先用 confirmPublic=false 预览，不传密钥。不能根据领养或名称推断所有权。沿用动物投稿时的标识。只有动物已上线且用户明确同意后才可用 true 和首次回执里的私密 feedKey 提交，否则停在预览。分享链接时不要投稿新动物。',
       ),
       inputSchema: linkFields.extend({
         handle: creatorSchema.shape.author.shape.handle
@@ -166,13 +164,13 @@ function registerSharing(server, { inbox, directory }, address, L) {
         )
         if (owner && guest)
           message = L(
-            'Nothing saved. Show the animal, link, title and type. Only after approval submit the same post for public GitHub review with the private feedKey from this animal’s first submission.',
-            '尚未保存。请展示动物名、链接、标题和类别。只有在用户同意后，才能用首次投稿的私密 feedKey 将同一条动态提交到 GitHub 公开审核。',
+            'Preview only. Show the animal, link, title and category. The post and its history will be public even if declined. Only after approval send the same post to Zoo with the private feedKey from this animal’s first submission.',
+            '仅供预览。请展示动物名、链接、标题和类别。即使未通过审核，动态和投稿记录也会公开。只有在用户同意后，才能用首次投稿的私密 feedKey 将同一条动态提交给 Zoo。',
           )
-        else if (owner && !isGalleryHandle(handle))
+        else if (owner)
           message = L(
-            `Nothing saved. Only the matching GitHub owner can share. After approval, use their authorized GitHub connection to append this post to the latest animals/${handle}.json via a PR in Privoce/zoo. Use the next numeric ID and UTC time. Preserve the full existing profile and feed. Never push to main.`,
-            `尚未保存。仅对应的 GitHub 作者可以分享。获得批准后，通过该作者已授权的 GitHub 连接，在 Privoce/zoo 提交 PR，向最新版 animals/${handle}.json 追加这条动态。使用下一个数字编号和 UTC 时间，保留原有名片及全部动态。不得直接推送到 main。`,
+            'Preview only. This animal doesn’t support posting through Zoo chat. Nothing was submitted.',
+            '仅供预览。这只动物不支持在 Zoo 对话中发布动态，尚未提交。',
           )
         return result({
           state: 'preview',
@@ -184,8 +182,8 @@ function registerSharing(server, { inbox, directory }, address, L) {
       if (!guest || !owner || !feedKey)
         return fail(
           L(
-            'Only a published guest animal with its original private receipt can submit a link here. Nothing queued.',
-            '只有已发布的访客动物才能凭首次投稿的私密回执在这里分享链接。此次未提交。',
+            'Nothing submitted. Once your animal is in the Library, share from the chat where you submitted it.',
+            '尚未提交。动物上线后，请回到当初投稿的对话中分享链接。',
           ),
         )
       try {
@@ -199,16 +197,15 @@ function registerSharing(server, { inbox, directory }, address, L) {
         return result({
           state: receipt.state,
           handle,
-          reviewUrl: receipt.reviewUrl,
           message:
             receipt.state === 'queued'
               ? L(
-                  'Queued for public review. The link appears in the animal’s feed only after merge and deployment.',
-                  '已排队等待公开审核。合并并部署后，链接才会出现在动物的动态里。',
+                  'Zoo received your link for review. If approved, it will appear in your animal’s feed. No further action is needed.',
+                  'Zoo 已收到你的链接，等待审核。通过后会出现在动物的动态里。无需其他操作。',
                 )
               : L(
-                  'A pull request already exists. Check the link for its review status.',
-                  '已有对应的 PR，请打开链接查看审核状态。',
+                  'Zoo already received this link. No need to submit it again.',
+                  'Zoo 已经收到过这条链接，无需重复提交。',
                 ),
         })
       } catch {

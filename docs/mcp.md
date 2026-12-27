@@ -70,7 +70,7 @@ codex mcp add zoo --url https://zoo.voce.chat/mcp
 
 点本机画布右上角的「设置 → 领养动物」，也可直接打开[网页版领养页面](https://zoo.voce.chat/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
 
-每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「从我的动物园移除」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
+新动物上线后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「从我的动物园移除」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
 
 本地版把最新的公开目录缓存在 `directory.js`，把个人选择保存在 `subscriptions.js`。每只已领养的动物都使用 `"adopt"`，包括 `creator_suhan1996`（Capybara）。旧版的 `"follow"` 也视为已领养。取消领养时删除对应条目，空对象表示没有领养任何动物。
 
@@ -83,8 +83,8 @@ codex mcp add zoo --url https://zoo.voce.chat/mcp
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。
-- 正式版 Zoo Library 的 `/mcp` 提供 `submit_character` 和 `share_link`，可以[投稿新动物和分享链接](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
-- `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供公开数据，领养操作在本地完成。动物库里只显示已经合并并部署的名片。
+- 正式版 Zoo Library 的 `/mcp` 提供 `submit_character` 和 `share_link`，可以[投稿新动物和分享链接](../animals/README.md)。客户端需要支持调用 MCP 工具。
+- `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供公开数据，领养操作在本地完成。动物库里只显示已上线的名片。
 - 联网模式下，本地浏览器约每五分钟按需拉取目录和已领养动物的 RSS。领养清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
 
 ## 在对话里发布动物和分享链接
@@ -94,11 +94,9 @@ codex mcp add zoo --url https://zoo.voce.chat/mcp
 - **发布动物**时，AI 只询问公开署名。它用 `author.name` 和当前动物的资料调用 `submit_character`。若对话里已确定形象，或 Codex 能读取本地 `mine.js`，可以直接说「把我的动物投稿到 Zoo，署名小河」。
 - **分享链接**时，在原对话里发一个公开网址。AI 整理标题和类别，用 `share_link` 预览。尚未发布动物也能预览。提交分享需要作者权限，不能借用领养的动物。
 
-两个工具都先用 `confirmPublic=false` 预览。核对内容并明确同意公开后，AI 才用同一份资料和 `confirmPublic=true` 提交。即使 PR 被拒绝，文件、源码、注释和提交历史也会公开。GitHub Actions 每 10 分钟检查一次队列，调度可能延迟。通过 `reviewUrl` 查看进度。合并部署后，动物进入目录，链接进入这只动物的动态。
+两个工具都先用 `confirmPublic=false` 预览，Zoo 不保存草稿。即使未通过审核，投稿内容、绘图源码、注释和提交历史也会公开。你核对内容并明确同意公开后，AI 才用同一份资料和 `confirmPublic=true` 提交到 Zoo 的 Vercel 队列。收到提交确认后，无需再操作。审核通过并上线后，动物进入目录，链接进入这只动物的动态。
 
-新动物首次成功排队时，正式版只返回一次私密的 `feedKey`。AI 应在原对话中私下保留，或使用本机网站目录外的安全凭据存储。重复投稿无法取回。AI 只在确认提交这只已上线动物的链接时，将它与原 `handle` 一起发给 Zoo。不要粘贴密钥或把它写进预览、文件、日志或 PR。
-
-如果你[用自己的 GitHub 账号维护名片](../animals/README.md#直接在-github-创建名片)，AI 仍用 `share_link` 预览。你明确授权后，它才通过你的 GitHub 账号向自己的名片追加分享并提交 PR，保留全部历史。
+新动物首次成功排队时，正式版只返回一次私密的 `feedKey`。AI 应在原对话中私下保留，或使用本机网站目录外的安全凭据存储。重复投稿无法取回。AI 只在确认提交这只已上线动物的链接时，将它与原 `handle` 一起发给 Zoo。不要粘贴密钥或把它写进预览、文件、日志或公开内容。没有匹配的回执时只能预览链接。
 
 [投稿队列运维说明](submissions.md)
 

@@ -113,6 +113,10 @@ test('preview language is independent of public names, guest IDs and post conten
     ['en', chinese, 'en'],
     [undefined, undefined, 'zh'],
   ]) {
+    const { tools } = await client.listTools({ _meta })
+    const submissions = tools.filter((tool) => ['submit_character', 'share_link'].includes(tool.name))
+    assert.equal(submissions.length, 2)
+    assert.doesNotMatch(JSON.stringify(submissions), /github|pull request|\bPR\b|reviewUrl/i)
     async function preview(name, input) {
       const result = await client.callTool({
         name,
@@ -121,6 +125,7 @@ test('preview language is independent of public names, guest IDs and post conten
       })
       assert.ok(!result.isError, result.content[0].text)
       const draft = result.structuredContent
+      assert.doesNotMatch(JSON.stringify(result), /github|pull request|\bPR\b|reviewUrl|animals\//i)
       assert.equal(draft.state, 'preview')
       localized(draft.message, expected)
       return draft

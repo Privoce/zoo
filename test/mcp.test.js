@@ -432,7 +432,9 @@ test('only the library can preview and queue a new public guest card, with expli
   const preview = (await call({ ...card, confirmPublic: false })).structuredContent
   assert.equal(preview.state, 'preview')
   assert.equal(preview.card.animal.sketch, animal.sketch)
-  assert.match(preview.path, /^animals\/zoo-[a-f0-9]{16}\.json$/)
+  assert.equal(preview.handle, preview.card.author.handle)
+  assert.equal(preview.path, undefined)
+  assert.match(preview.message, /public even if/)
   for (const args of [
     card,
     { ...card, confirmPublic: 'true' },
@@ -450,6 +452,8 @@ test('only the library can preview and queue a new public guest card, with expli
   const receipt = (await call({ ...card, confirmPublic: true })).structuredContent
   assert.equal(receipt.state, 'queued')
   assert.equal(receipt.handle, preview.handle)
+  assert.deepEqual(Object.keys(receipt).sort(), ['handle', 'message', 'state'])
+  assert.match(receipt.message, /Zoo received your animal/)
   assert.deepEqual(submitted, [preview.card])
   assert.equal((await request('/mcp/creator_' + receipt.handle)).status, 404)
   assert.equal((await request('/api/review', { method: 'POST' })).status, 404)
@@ -486,34 +490,54 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
     sketch: 'function drawAnimal(p,z) {p.circle(0, 0, 50)}',
   })
   const animal = JSON.parse(prompt.split('\n').at(-1))
-  const submit = (confirmPublic) =>
-    client.callTool({ name: 'submit_character', arguments: { animal, author: { name: 'River' }, confirmPublic } })
+  const submit = async (confirmPublic, language = 'en', agent = client) => {
+    const response = await agent.callTool({
+      name: 'submit_character',
+      arguments: { animal, author: { name: 'River' }, confirmPublic, language },
+    })
+    assert.doesNotMatch(JSON.stringify(response), /github|pull request|\bPR\b|reviewUrl|animals\//i)
+    return response
+  }
   const card = (await submit(false)).structuredContent.card
   assert.deepEqual(card.animal, animal)
   assert.equal(record, null)
-  const { handle, feedKey } = (await submit(true)).structuredContent
+  const { handle, feedKey, message } = (await submit(true)).structuredContent
   assert.ok(feedKey)
+  assert.match(message, /this chat/)
+  assert.doesNotMatch(message, /feedKey|zoo_feed_/)
   assert.equal((await submit(true)).structuredContent.feedKey, undefined)
   assert.deepEqual(await inbox.next(), card)
   const fields = { url: 'https://example.org/film.mp4', title: 'A short film' }
-  const share = (agent, data) => agent.callTool({ name: 'share_link', arguments: data })
+  const share = async (agent, data) => {
+    const response = await agent.callTool({ name: 'share_link', arguments: data })
+    assert.doesNotMatch(JSON.stringify(response), /github|pull request|\bPR\b|reviewUrl|animals\//i)
+    return response
+  }
   const draft = { ...fields, confirmPublic: false }
   const send = { ...fields, handle, feedKey, confirmPublic: true }
   const firstPreview = (await share(client, draft)).structuredContent
   assert.deepEqual(firstPreview.post, { ...fields, category: 'video' })
   assert.equal((await share(client, send)).isError, true, 'A pending animal has no public feed')
   assert.equal(await inbox.ack(handle, 4), true)
+  const duplicate = (await submit(true, 'zh')).structuredContent
+  assert.equal(duplicate.state, 'review')
+  assert.match(duplicate.message, /无需重复投稿/)
+  assert.equal(duplicate.feedKey, undefined)
+  assert.equal(await inbox.next(), null)
   // Simulate the human review and deployment, using only disposable files.
   writeFileSync(join(dir, handle + '.json'), JSON.stringify(card))
   const published = await serve(t, false, dir, inbox)
   const agent = await published.connect('/mcp')
+  const liveAnimal = (await submit(true, 'en', agent)).structuredContent
+  assert.equal(liveAnimal.state, 'published')
+  assert.ok(liveAnimal.profileUrl.endsWith('/@' + handle))
   const before = JSON.stringify(record)
   const targetPreview = (await share(agent, { ...draft, handle })).structuredContent
   assert.equal(targetPreview.animalName, 'Nova')
   assert.deepEqual(targetPreview.post, firstPreview.post)
   assert.ok(!JSON.stringify(targetPreview).includes(feedKey))
   const ownerPreview = (await share(agent, { ...draft, handle: 'suhan1996' })).structuredContent
-  assert.match(ownerPreview.message, /animals\/suhan1996.json/)
+  assert.match(ownerPreview.message, /Preview only.*Nothing was submitted/)
   for (const patch of [
     { handle: undefined },
     { feedKey: undefined },
@@ -535,6 +559,8 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
   assert.equal(JSON.stringify(record), before)
   const queued = (await share(agent, send)).structuredContent
   assert.equal(queued.state, 'queued')
+  assert.equal(queued.handle, handle)
+  assert.match(queued.message, /Zoo received your link/)
   assert.ok(!JSON.stringify(queued).includes(feedKey))
   assert.deepEqual((await share(agent, send)).structuredContent, queued)
   const pending = await inbox.next()
@@ -546,6 +572,10 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
   mkdirSync(join(dir, 'posts'))
   writeFileSync(join(dir, 'posts', postID(pending) + '.json'), JSON.stringify(pending))
   assert.equal(await inbox.ack(postID(pending), 5), true)
+  const linkRetry = (await share(agent, { ...send, language: 'zh' })).structuredContent
+  assert.equal(linkRetry.state, 'review')
+  assert.equal(linkRetry.handle, handle)
+  assert.match(linkRetry.message, /无需重复提交/)
   assert.equal(await inbox.next(), null)
   const live = await serve(t, false, dir, inbox)
   const rss = await (await live.request(path)).text()

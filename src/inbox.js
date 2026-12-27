@@ -7,7 +7,6 @@ const pendingID = (card) => card.author?.handle ?? postID(card)
 const digest = (key) => createHash('sha256').update(key).digest()
 
 const key = 'submissions/v1/inbox.json'
-const repo = 'https://github.com/Privoce/zoo'
 const maxPending = 40
 const windowMs = 15 * 60 * 1000
 
@@ -95,10 +94,8 @@ export function createInbox(store = privateStorage(), clock = Date.now) {
         if (!saved || typeof feedKey !== 'string' || !timingSafeEqual(digest(feedKey), Buffer.from(saved, 'hex')))
           return { value: { state: 'unauthorized' } }
       }
-      const receipt = state.receipts.find((r) => r.handle === handle)
-      if (receipt) return { value: { state: 'review', handle, reviewUrl: repo + '/pull/' + receipt.number } }
-      const query = encodeURIComponent('is:pr head:zoo/submit-' + handle)
-      const value = { state: 'queued', handle, reviewUrl: repo + '/pulls?q=' + query }
+      if (state.receipts.some((r) => r.handle === handle)) return { value: { state: 'review', handle } }
+      const value = { state: 'queued', handle }
       if (state.pending.some((c) => pendingID(c) === handle)) return { value }
       if (!admit(state, address, clock())) return { value: { state: 'limited' } }
       if (!link && !state.owners?.[handle]) {

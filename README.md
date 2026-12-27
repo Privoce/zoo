@@ -52,7 +52,7 @@ https://zoo.voce.chat/mcp
 
 ## 领养动物
 
-打开[设置 → 领养动物](https://zoo.voce.chat/viewer.html?library)，浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
+打开[设置 → 领养动物](https://zoo.voce.chat/viewer.html?library)，浏览已上线的动物。点动物查看作品，点作者名字打开公开名片。
 
 如果你还在用默认的 Milo，动物库会标注「你的动物」，画布上只出现一只。换了自己的动物后，可以领养 [Han Su 的原版 Milo](https://zoo.voce.chat/@zoo-milo)，让它们一起生活。
 
@@ -79,9 +79,9 @@ Milo 使用英短蓝猫模板。Vela 和橘猫 Yuzu 各有一段独立的 `drawA
 - **发布动物**只需告诉 AI 你的公开署名。提示词带有当前动物的资料，粘贴前请检查自绘源码和注释中的隐私。
 - **分享链接**只需发一个公开网址。请在发布动物的原对话里继续，AI 会整理标题和类别。动物上线后才能提交分享。
 
-AI 会先给你看预览。你明确同意公开后，Zoo 才会排队创建 GitHub Pull Request（PR），无需 GitHub 账号。即使未通过审核，PR、源码、注释和提交历史也会公开。合并部署后，新动物会出现在[动物库](https://zoo.voce.chat/viewer.html?library)，链接会出现在它的动态里。也可以[用自己的 GitHub 账号维护名片](animals/README.md#直接在-github-创建名片)。
+AI 会先给你看完整预览。**即使未通过审核，投稿内容、绘图源码、注释和提交历史也会公开。** 你明确同意公开后，AI 才会把稿件交给 Zoo。收到提交确认后，无需再操作。审核通过并上线后，新动物会出现在[动物库](https://zoo.voce.chat/viewer.html?library)，链接会出现在它的动态里。
 
-[投稿格式](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
+[投稿指南](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
 
 ## 开发
 

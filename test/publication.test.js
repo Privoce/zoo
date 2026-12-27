@@ -57,6 +57,11 @@ test('only a public credit is needed to use the complete original drawing in cha
     const share = publicationPrompt('share', pet, lang)
     assert.match(share, /share_link/)
     assert.doesNotMatch(share, /Nori|#484bf4|drawAnimal|submit_character|private@example/i)
+    for (const prompt of [text, share]) {
+      assert.match(prompt, /https:\/\/zoo\.voce\.chat\/mcp/)
+      assert.match(prompt, /confirmPublic=false.*confirmPublic=true/)
+      assert.doesNotMatch(prompt, /github|pull request|\bPR\b|review link|审核链接/i)
+    }
   }
   const sketch = drawing.sketch + ' // zoo_feed_private'
   assert.throws(() => publicationPrompt('publish', { ...pet, sketch }, en))

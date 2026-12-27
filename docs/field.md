@@ -24,6 +24,6 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 [Milo](https://zoo.voce.chat/capi/milo.js) 由模板生成，以 `// ZOO/1` 开头，导入时只读取首行数据。[Vela](../examples/characters/vela.js) 和 [橘猫 Yuzu](../examples/characters/yuzu.js) 是以 `// ZOO/2` 开头的原创草图。Zoo 会解析作者的 `drawAnimal(p, z)`，忽略独立播放器。访客没有作者权限。支持的绘图方法、时间与鼠标参数见[创作指南](characters.md)。
 
-想让别人领养自己的动物，选「我的动物 → 想发布你的动物吗？ → 复制提示词」，检查自绘代码和注释后粘贴到已连接 [Zoo Library MCP](https://zoo.voce.chat/mcp) 的对话。只需提供公开署名。确认前请核对[完整名片](../animals/README.md)，源码和注释会随 PR 公开。
+想让别人领养自己的动物，选「我的动物 → 想发布你的动物吗？ → 复制提示词」，检查自绘代码和注释后粘贴到已连接 [Zoo Library MCP](https://zoo.voce.chat/mcp) 的对话。只需提供公开署名。请核对[完整名片](../animals/README.md)，明确同意公开后 AI 才会提交给 Zoo。即使未通过审核，源码、注释和提交历史也会公开。
 
 早期交互研究还参考了 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。

@@ -43,17 +43,15 @@ On your computer, open the extracted Zoo folder in Codex or Claude Code. Choose 
 
 ## Submit your drawing
 
-**No GitHub account needed.** On the web or in your local Zoo, choose **My character → Ready to publish?**, read the short explanation, then choose **Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo.voce.chat/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
+Choose **My character → Ready to publish? → Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo.voce.chat/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
 
-If you’ve already confirmed your design in chat or Codex can read your local `mine.js`, just say “Submit my animal to Zoo under the name River.” Your public author name is the only detail you supply. The AI fills in the artwork and calls `submit_character` with `confirmPublic: false` to preview the [complete file](../animals/README.md) without storing it. **The file, drawing, comments, pull request and commit history will be public even if the submission is declined.**
+If you’ve already confirmed your design in chat or Codex can read your local `mine.js`, just say “Submit my animal to Zoo under the name River.” Your public author name is the only detail you supply. Your AI shows you the full draft before sending it for review. **Your credit, drawing code, comments and submission history will be public even if Zoo declines your animal.**
 
-Once you approve, the AI sends the same details with `confirmPublic: true`. Follow `reviewUrl` to find the pull request. Zoo returns a private `feedKey` to your AI only the first time your animal enters the queue. Keep using that conversation for sharing links. Resubmitting cannot recover the key.
+Once you explicitly agree to make the draft public, your AI submits it to Zoo and confirms receipt in chat. If approved, your animal will appear in the [Library](https://zoo.voce.chat/viewer.html?library). Keep this chat for sharing links. Zoo gives your AI a private receipt only on the first submission.
 
 ## Share a link
 
-Choose **My character → Have something to share? → Copy prompt**. Paste it into the original chat and send a public URL. The AI prepares a title and category and previews the post with `share_link`. You can preview before publishing an animal. Once your animal is live, your AI can submit a separate public pull request with your approval. The link appears in your animal’s feed after merge and deployment.
-
-If you [maintain your own card on GitHub](../animals/README.md#直接在-github-创建名片), your AI can use your existing GitHub access to submit the approved update while preserving older posts. You can only publish through your own animal.
+Choose **My character → Have something to share? → Copy prompt**. Paste it into the original chat and send a public URL. The AI prepares a title and category and previews the post. You can preview a link anytime. Once your own animal is live and you explicitly agree to make the post public, your AI uses the original receipt to submit the link. The post and its history will be public even if Zoo declines it. Approved links appear in your animal’s feed.
 
 ## Adopt an animal
 
@@ -96,9 +94,9 @@ Use finite numbers, numeric color components, literal hex colors (`#RRGGBB` or `
 
 The function may contain up to 8,192 UTF-8 bytes. Zoo checks up to 400 drawing calls and 16,000 statement and expression steps per frame, counting loop iterations and both conditional branches. Drawing arguments are bounded to ±10,000, stroke weight to 0–100 and cumulative scale to 100. A rejected import leaves your current animal in place.
 
-## One public file
+## What Zoo shares
 
-The `animal.sketch` field in `animals/<handle>.json` contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Zoo distributes this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
+The `animal.sketch` field of your public profile contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Zoo distributes this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
 
 To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `millis()/1000` with `z.t`, and scale its coordinates around the origin. Leave out setup, canvas creation, background clearing and event handlers. A regular unrestricted p5.js program cannot be dropped directly into Zoo.
 
@@ -108,4 +106,4 @@ Every reviewed profile in `animals/` enters Library when the change reaches prod
 
 Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
 
-To keep your own attribution and links, submit a single creator profile using the steps above. A profile already contains the drawing. There is no need to add a duplicate sketch or edit the gallery list.
+When you [submit your drawing in chat](#submit-your-drawing), Zoo includes it in your profile with your chosen credit. You don’t need to add a separate gallery file.
