@@ -17,15 +17,23 @@ let base = process.env.ZOO_WIDGET_BASE,
 const errors = []
 
 function host({ result, view, url, message, decline }) {
-  const frame = document.createElement('iframe')
+  let frame = document.createElement('iframe')
   frame.sandbox = 'allow-scripts' // Opaque origin, no localStorage.
   frame.width = view === 'library' ? '375' : '620'
   frame.height = '460'
   frame.src = url
   window.methods = []
   window.messages = []
+  window.freshWidget = (next) => {
+    result = next
+    const previous = frame
+    frame = previous.cloneNode()
+    previous.replaceWith(frame)
+  }
   window.addEventListener('message', ({ source, data }) => {
-    if (source !== frame.contentWindow || data?.jsonrpc !== '2.0') return
+    if (source !== frame.contentWindow) return
+    if (data?.followUp) return window.messages.push(data.followUp)
+    if (data?.jsonrpc !== '2.0') return
     window.methods.push(data.method)
     const send = (msg) => source.postMessage({ jsonrpc: '2.0', ...msg }, '*')
     if (data.method === 'ui/initialize') {
@@ -65,12 +73,17 @@ function host({ result, view, url, message, decline }) {
   document.body.append(frame)
 }
 
-async function check(resource, view, message, decline = false) {
+function editTarget(text) {
+  assert.match(text, /design_animal/)
+  assert.doesNotMatch(text, /submit_character|share_link|confirmPublic|creator_|Capybara|Yuzu/)
+  return JSON.parse(text.trimEnd().split('\n').at(-1))
+}
+
+async function check(resource, view, { message, decline = false, legacy = false } = {}) {
   const design = (draft) => client.callTool({ name: 'design_animal', arguments: draft })
+  const pip = { name: 'Pip', species: 'fox', color: '#a97adb' }
   const result =
-    view === 'design'
-      ? await design({ name: 'Pip', species: 'fox', color: '#a97adb' })
-      : await client.callTool({ name: 'show_zoo', arguments: { view } })
+    view === 'design' ? await design(pip) : await client.callTool({ name: 'show_zoo', arguments: { view } })
   assert.equal(result.structuredContent?.view, view)
   const { resourceDomains, connectDomains } = resource._meta.ui.csp
   const csp =
@@ -79,6 +92,14 @@ async function check(resource, view, message, decline = false) {
     '; connect-src ' +
     connectDomains.join(' ')
   const page = await browser.newPage({ locale: 'en-US' })
+  if (legacy) {
+    await page.addInitScript(() => {
+      if (window === window.parent) return
+      window.openai = {
+        sendFollowUpMessage: async (followUp) => window.parent.postMessage({ followUp }, '*'),
+      }
+    })
+  }
   page.setDefaultTimeout(12000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
@@ -140,7 +161,8 @@ async function check(resource, view, message, decline = false) {
     assert.fail('Missing canvas action ' + target)
   }
   if (view === 'zoo') {
-    const acceptsText = !!message?.text
+    const acceptsText = !!message?.text || legacy
+    const useFollowUp = legacy && !message?.text
     assert.equal(await canvas.evaluate(() => 'chatPrompt' in window.zooWidget), acceptsText)
     // There is only a p5 canvas. Observe its fallback guidance as it paints.
     const widgetFrame = page.frame({ url })
@@ -180,12 +202,14 @@ async function check(resource, view, message, decline = false) {
         count++
         await page.waitForFunction((expected) => window.messages.length === expected, count)
         const sent = await page.evaluate(() => window.messages.at(-1))
-        const text = sent.content[0].text
-        assert.deepEqual(sent, { role: 'user', content: [{ type: 'text', text }] })
+        const text = useFollowUp ? sent.prompt : sent.content[0].text
+        assert.deepEqual(
+          sent,
+          useFollowUp ? { prompt: text } : { role: 'user', content: [{ type: 'text', text }] },
+        )
         if (action !== 'Edit') assert.match(text, /confirmPublic=false/)
         if (action === 'Edit') {
-          assert.match(text, /design_animal/)
-          assert.doesNotMatch(text, /submit_character|share_link|confirmPublic/)
+          assert.deepEqual(editTarget(text), starterAnimal)
         } else if (action === publish) {
           assert.match(text, /submit_character/)
           assert.deepEqual(JSON.parse(text.split('\n').at(-1)), starterAnimal)
@@ -205,7 +229,7 @@ async function check(resource, view, message, decline = false) {
       }
       await labelled(titles.zoo)
     }
-    if (!message) {
+    if (!message && !legacy) {
       // A sandbox without clipboard access can still open the public invite page.
       await canvas.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { value: undefined })
@@ -258,6 +282,39 @@ async function check(resource, view, message, decline = false) {
     await canvas.press('Enter')
     await labelled('Pip (yours), Capybara')
     assert.ok(await painted('#a97adb'), 'Saved fox has the proposed coat color')
+    // Simulate a model changing one field in the supplied design. Each response
+    // opens a fresh opaque iframe, with no access to the previous widget's pet.
+    const savedPet = () => canvas.evaluate(() => JSON.parse(window.zooWidget.storage.getItem('zoo:local:v1')).pet)
+    let current = pip
+    for (const change of [{ color: '#b7a4df' }, { name: 'Clover' }]) {
+      const count = await page.evaluate(() => window.messages.length)
+      await focusAction(current.name)
+      await canvas.press('Enter')
+      await labelled(current.name + ' · by you')
+      await focusAction('Edit')
+      await canvas.press('Enter')
+      await labelled('Edit character')
+      await focusAction('Continue in chat')
+      assert.equal(await page.evaluate(() => window.messages.length), count)
+      await canvas.press('Enter')
+      await labelled(current.name + ' (yours), Capybara')
+      const sent = await page.evaluate(() => window.messages)
+      assert.equal(sent.length, count + 1)
+      const target = editTarget(sent.at(-1).content[0].text)
+      assert.deepEqual(target, current)
+      assert.deepEqual(await savedPet(), current)
+      const next = await design({ ...target, ...change })
+      current = { ...current, ...change }
+      assert.deepEqual(next.structuredContent?.design, current)
+      await page.evaluate((payload) => window.freshWidget(payload), next)
+      await labelled(titles.design)
+      assert.deepEqual(await savedPet(), starterAnimal, 'The fresh widget waits for Save')
+      await focusAction('Save')
+      await canvas.press('Enter')
+      await labelled(current.name + ' (yours), Capybara')
+      assert.deepEqual(await savedPet(), current)
+      assert.ok(await painted(current.color))
+    }
     // Reuse the same widget for successive proposals. Save only the last one.
     await deliver(await design({ name: 'Rae', species: 'rabbit' }))
     await focusAction('Save')
@@ -280,6 +337,7 @@ async function check(resource, view, message, decline = false) {
     await canvas.press('Enter')
     await labelled('月 (yours), Capybara')
     assert.ok(await painted('#14ac79'), 'A rename keeps the local artwork')
+    assert.equal(await page.evaluate(() => window.messages.length), 2, 'Only Continue sends a chat prompt')
   }
   if (view === 'library') {
     await focusAction('Adopt Yuzu')
@@ -348,10 +406,14 @@ try {
   const tool = (await client.listTools()).tools.find((t) => t.name === 'show_zoo')
   assert.ok(tool?._meta?.ui?.resourceUri)
   const [resource] = (await client.readResource({ uri: tool._meta.ui.resourceUri })).contents
-  for (const view of ['zoo', 'library', 'gallery', 'design']) await check(resource, view)
-  await check(resource, 'zoo', { image: {} })
-  await check(resource, 'zoo', { text: {} })
-  await check(resource, 'zoo', { text: {} }, true)
+  for (const view of ['zoo', 'library', 'gallery']) await check(resource, view)
+  await check(resource, 'design', { message: { text: {} } })
+  await check(resource, 'zoo', { message: { image: {} } })
+  await check(resource, 'zoo', { message: { text: {} } })
+  await check(resource, 'zoo', { message: { text: {} }, decline: true })
+  await check(resource, 'zoo', { legacy: true })
+  // A declined MCP message must not be retried through the legacy bridge.
+  await check(resource, 'zoo', { message: { text: {} }, decline: true, legacy: true })
   assert.deepEqual(errors, [])
   console.log('Passed MCP Apps sandbox, chat handoff, storage-free adoption, p5 drag and character previews.')
 } finally {

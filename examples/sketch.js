@@ -91,9 +91,12 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
       c.restore()
     }
   }
-  // Match the blue coat rather than the name so Milo can be renamed, exported
-  // and adopted without changing the appearance of other cats.
-  if (s === 'cat' && ink.toLowerCase() === '#8297b1') {
+  // A coat edit must keep the same silhouette, eyes and paws. Custom p5
+  // drawings have already been handled above, independently of the template.
+  if (s === 'cat') {
+    const blue = ink.toLowerCase() === '#8297b1'
+    const pawShadow = blue ? '#627893' : deep
+    const paw = blue ? '#a4b6ca' : 'rgb(' + rgb.map((v) => Math.round(v + (255 - v) * 0.28)).join(',') + ')'
     // A slow breath and small local movements keep the head steady at rest.
     const breath = sin(q * 1.04)
     const turn = gl * (0.22 + 0.78 * attention)
@@ -132,7 +135,7 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     c.fill(head)
     const graphite = '#172339'
     both((k) => {
-      c.fillStyle = '#5e7490'
+      c.fillStyle = blue ? '#5e7490' : deep
       c.fill(new Path2D(`M26 -33 Q31 ${ear(k) + 4} 33 ${ear(k) + 6} Q35 -35 35 -26 Q31 -31 26 -33Z`))
     })
 
@@ -167,12 +170,13 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
       }
     })
     c.translate(3 * turn, 4.6)
-    c.fillStyle = graphite
+    const muzzle = dark ? '#fffdf3' : graphite
+    c.fillStyle = muzzle
     c.fill(new Path2D('M-3.25 0 Q0 -1.1 3.25 0 C4.4 1.4 1.2 4.5 0 4.5 C-1.2 4.5 -4.4 1.4 -3.25 0Z'))
-    stroke('M0 4 V5.8', 1.18, graphite)
+    stroke('M0 4 V5.8', 1.18, muzzle)
     both((k) => {
       c.scale(1 - 0.22 * k * turn, 1)
-      stroke('M0 5.8 C0.65 8.05 3.25 8.85 5.4 7.45', 1.25, graphite)
+      stroke('M0 5.8 C0.65 8.05 3.25 8.85 5.4 7.45', 1.25, muzzle)
     })
     c.restore()
 
@@ -180,9 +184,9 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     both((k) => {
       c.translate(23 + 3 * k * turn, 35 + 0.35 * k * breath - joy * (4 + 1.5 * sin(4 * t + k)))
       c.rotate(-0.18 - 0.08 * k * joy)
-      disk(0, -0.7, 10.8, 9.1, '#627893')
-      disk(0, 0.8, 10.5, 8.8, '#a4b6ca')
-      stroke('M-2 -7.5 Q-3 -5.4 -2.5 -3.5', 1.15, '#627893')
+      disk(0, -0.7, 10.8, 9.1, pawShadow)
+      disk(0, 0.8, 10.5, 8.8, paw)
+      stroke('M-2 -7.5 Q-3 -5.4 -2.5 -3.5', 1.15, pawShadow)
     })
     c.restore()
     return
@@ -330,14 +334,9 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
   both((k) => {
     c.rotate(0.038 * sin(q * 2.77 + k) + joy * 0.085 * k)
     switch (s) {
-      case 'cat':
       case 'fox':
         c.fillStyle = ink
-        c.fill(
-          new Path2D(
-            s === 'cat' ? 'M11 -36 Q33 -57 36 -55 Q39 -54 40 -11Z' : 'M4 -35 Q43 -67 46 -63 Q49 -60 37 -10Z',
-          ),
-        )
+        c.fill(new Path2D('M4 -35 Q43 -67 46 -63 Q49 -60 37 -10Z'))
         break
       case 'rabbit':
         disk(15, -43, 9, 29, ink, 0.25 + 0.12 * beat * k)
@@ -381,7 +380,6 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     if (s === 'fox') disk(22, 11, 16, 6, '#ffeacb', -0.38)
     if (s === 'orangutan') disk(12, -4, 20, 15, '#eea47c')
     if (s === 'deer') for (let j = 0; j < 3; j++) disk(8 + j * 8, -27 + j * 3, 1.8, 1.8, '#fff3da')
-    if (s === 'cat') stroke('M32 6 L47 4 M32 10 L45 13', 1.35, face)
     const col = s === 'panda' ? 'white' : face
     if (joy > 0.48) {
       c.translate(gap, ey)

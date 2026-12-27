@@ -100,6 +100,11 @@ async function start() {
   } catch {
     window.openai?.notifyIntrinsicHeight?.(480)
   }
+  // Some ChatGPT hosts expose only the compatibility bridge. Never retry a
+  // declined message through it, which could send the same request twice.
+  if (!widget.chatPrompt && typeof window.openai?.sendFollowUpMessage === 'function') {
+    widget.chatPrompt = (prompt) => window.openai.sendFollowUpMessage({ prompt })
+  }
   widget.locale = app.getHostContext()?.locale ?? window.openai?.locale
   window.zooWidget = widget
   await import('./app.js')

@@ -462,6 +462,15 @@ export function socialPages({
   function chatGuide(example, prompt, hint) {
     if (widget && (!widget.chatPrompt || d.manual)) {
       block(L('Ask in this chat', '在当前对话中说'))
+      if (page === 'edit') {
+        const { name, species, color } = me.pet
+        block(
+          L(
+            `I’m editing my Zoo animal ${name} (${species}, ${color}).`,
+            `我想修改我的 Zoo 动物 ${name}（${species}，${color}）。`,
+          ),
+        )
+      }
       block(example, { size: 17, color: ink, shade: true })
       return
     }
@@ -496,14 +505,15 @@ export function socialPages({
   if (page === 'edit') {
     block(
       L(
-        'Tell your AI what you’d like to change. Choose Save when the preview feels right.',
-        '告诉 AI 你想怎么改。预览满意后，点「保存」。',
+        `Tell your AI what you’d like to change about ${me.pet.name}. Choose Save when the preview feels right.`,
+        `告诉 AI 你想怎么改${me.pet.name}。预览满意后，点「保存」。`,
       ),
       { size: 17, color: ink },
     )
+    if (me.pet.sketch) block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
     chatGuide(
       L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
-      () => editPrompt({ inChat: Boolean(widget), viewer: net.localFiles ? location.origin : undefined }),
+      () => editPrompt(me.pet, { inChat: Boolean(widget), viewer: net.localFiles ? location.origin : undefined }),
       L(
         'Paste the prompt into your AI chat, then open the preview link in this browser.',
         '把提示词粘贴到 AI 对话里，再用这个浏览器打开预览链接。',

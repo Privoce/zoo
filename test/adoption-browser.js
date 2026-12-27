@@ -188,7 +188,7 @@ async function chatEdits() {
   await page.waitForFunction(() => window.painted.has('Copy prompt'))
   await choose(page, 'Copy prompt')
   const prompt = await page.evaluate(() => window.promptText)
-  assert.ok(prompt.includes(viewer + '#design=1&color=b7a4df'))
+  assert.ok(prompt.includes(viewer + '#design=1'))
   assert.doesNotMatch(prompt, /vercel\.app|submit_character|share_link/)
   assert.deepEqual(writes, [])
 

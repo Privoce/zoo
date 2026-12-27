@@ -328,7 +328,7 @@ function chatGuides(zh = false) {
       action: zh ? '编辑' : 'Edit',
       title: zh ? '编辑动物' : 'Edit character',
       id: 'edit',
-      tool: /design_animal/,
+      tool: /viewer\.html#design=1/,
     },
     { action: publish, title: publish, id: 'publish', tool: /submit_character/ },
     { action: share, title: share, id: 'share', tool: /share_link/ },
@@ -422,8 +422,10 @@ async function chatActions(page, animal, zh = false) {
     await surface(page)
     assert.equal(await page.evaluate(() => window.copied), previous, 'Opening a page must not copy anything')
     const labels = await page.evaluate(() => window.paintedText.map((t) => t.text))
-    if (id === 'edit')
+    if (id === 'edit') {
+      assert.ok(labels.join('').includes(animal.name), 'The guide names the animal being edited')
       await label(page, zh ? '「把我家动物的毛色改成淡紫色。」' : '“Give my animal a lavender coat.”')
+    }
     for (const field of ['GitHub username', 'GitHub 用户名', 'Display name', '显示名', 'URL', 'Review', '预览'])
       assert.ok(!labels.includes(field))
     await photo(page, id + '-chat' + suffix)
@@ -433,10 +435,13 @@ async function chatActions(page, animal, zh = false) {
     assert.match(prompt, tool)
     assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
     if (id === 'edit') {
-      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/mcp'))
-      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/viewer.html#design=1&color=b7a4df'))
-      assert.match(prompt, zh ? /动物/ : /animal/i)
-      assert.doesNotMatch(prompt, /submit_character|share_link|drawAnimal/)
+      assert.ok(prompt.includes('https://zoo-mcp-library.vercel.app/viewer.html#design=1'))
+      assert.match(prompt, zh ? /只用文字/ : /reply in text only/i)
+      assert.doesNotMatch(prompt, /design_animal|&color=b7a4df/)
+      assert.doesNotMatch(prompt, /submit_character|share_link|confirmPublic|private drawing note|Capybara|Yuzu/)
+      const target = JSON.parse(prompt.trimEnd().split('\n').at(-1))
+      const expected = animal.sketch ? { ...animal, sketch: animal.sketch.replace(/^\/\/.*\n/, '') } : animal
+      assert.deepEqual(target, expected, 'Only the current animal’s editable drawing goes into chat')
     } else if (id === 'publish') {
       const lines = prompt.trimEnd().split('\n')
       assert.deepEqual(JSON.parse(lines.pop()), animal)
@@ -489,7 +494,7 @@ async function publication(a, b) {
     name: 'Luna',
     species: 'frog',
     color: '#85c2db',
-    sketch: 'function drawAnimal(p,z) {\n  p.fill(z.color)\n  p.circle(0,0,64)\n}',
+    sketch: '// private drawing note\nfunction drawAnimal(p,z) {\n  p.fill(z.color)\n  p.circle(0,0,64)\n}',
   }
   await b.goto(designURL(base, custom))
   await click(b, 'Save')

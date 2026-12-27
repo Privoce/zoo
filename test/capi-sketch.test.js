@@ -364,6 +364,19 @@ test('Milo turns equally far to either side of center while idle and when tracki
   assert.ok(Math.abs(nearLeft + faceX(500)) < 0.01)
 })
 
+test('recoloring a cat preserves its eyes, face and paw shapes even after a rename', () => {
+  for (const name of ['Milo', 'Maru']) {
+    const pet = { ...starterAnimal, name }
+    const before = sketch('', undefined, pet, {}).draw(500)
+    const after = sketch('', undefined, { ...pet, color: '#b7a4df' }, {}).draw(500)
+    const shapes = (frame) => frame.ellipses.map(({ x, y, rx, ry }) => [x, y, rx, ry])
+    assert.deepEqual(shapes(after), shapes(before))
+    assert.deepEqual(after.positions, before.positions)
+    assert.ok(after.colors.has('#ffc064') && after.colors.has('#b7a4df'))
+    assert.ok(!after.colors.has(starterAnimal.color))
+  }
+})
+
 test('offline Milo tilts the lids at middle distance without shrinking the eyes or pupils', () => {
   const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const viewer = sketch('', undefined, old, {})
