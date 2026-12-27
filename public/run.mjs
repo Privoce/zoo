@@ -6,26 +6,26 @@ import { constants, readFileSync, renameSync } from 'node:fs'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { isCreatorName, publicEmail, publicLink } from './author.js'
+import { isCreatorName } from './author.js'
 import { compileCharacter } from './character.js'
 import { validateDesign } from './design.js'
-import { galleryIds, localAnimal, localDirectory, localSubscriptions } from './starter.js'
+import { galleryIds, localAnimal, localSubscriptions } from './starter.js'
 
 if (process.argv.includes('--help')) {
   console.log(
     L(
-      'node run.mjs [--offline]  ·  Run Zoo locally on port 4328. Use --offline to skip network updates. Set PORT=0 for a free port. Press Ctrl+C to stop.',
-      'node run.mjs [--offline]  ·  在本机打开 Zoo。加 --offline 可关闭网络更新。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。',
+      'node run.mjs [--offline]  ·  Run locally on port 4328. Set PORT=0 for a free port. Press Ctrl+C to stop. Both modes use bundled data. Opening Adopt checks the public catalog.',
+      'node run.mjs [--offline]  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。两种方式均使用本地数据，打开「领养动物」时检查公共目录。',
     ),
   )
   process.exit(0)
 }
 
-const offline = process.argv.includes('--offline')
 const assets = new Set([
   'acorn.js',
   'artist.js',
   'directory.js',
+  'zoo-data.js',
   'character.js',
   ...galleryIds.map((id) => id + '.js'),
   'abilities.js',
@@ -72,125 +72,6 @@ const read = (name) => readFile(file(name), readOptions)
 const revision = (data) => '"' + createHash('sha256').update(data).digest('hex') + '"'
 const editable = new Set(['mine.js', 'subscriptions.js'])
 const species = new Set(JSON.parse(await read('templates.json')).map((t) => t.species))
-const feeds = new Map([['/feed/library.xml', { marker: '<zoo:directory' }]])
-function register(handle) {
-  if (!/^[a-z0-9-]{1,39}$/i.test(handle)) return
-  const id = 'creator_' + handle
-  const path = '/feed/' + id + '.xml'
-  if (!feeds.has(path)) feeds.set(path, { id, marker: '<zoo:animal id="' + id + '"' })
-}
-// This cache travels with the folder. A new bundled directory invalidates
-// older snapshots. Never evaluate a cached JS file.
-const bundled = await read('creators.json')
-const cacheHeader = '// Zoo directory for ' + revision(bundled) + '\n'
-let directory = JSON.parse(bundled)
-let snapshot = ''
-try {
-  const cached = (await read('directory.js')).toString()
-  if (cached === localDirectory(directory)) {
-    snapshot = cacheHeader + cached
-  } else if (cached.startsWith(cacheHeader)) {
-    const rows = JSON.parse(cached.trimEnd().split('\n').at(-1))
-    if (cached === cacheHeader + localDirectory(rows) && validDirectory(rows)) {
-      directory = rows
-      snapshot = cached
-    }
-  }
-} catch {
-  // An old, missing or incomplete cache falls back to the shipped catalog.
-}
-for (const { author } of directory) register(author.handle)
-
-function validDirectory(rows) {
-  if (!Array.isArray(rows)) return false
-  const seen = new Set()
-  const text = (s, max) => typeof s === 'string' && s.length <= max && !/[\p{Cc}\p{Bidi_Control}]/u.test(s)
-  for (const { author, animal } of rows) {
-    const { handle, name, bio, email, links } = author
-    if (
-      typeof handle !== 'string' ||
-      !/^[a-z0-9-]{1,39}$/i.test(handle) ||
-      seen.has(handle.toLowerCase()) ||
-      !name ||
-      !text(name, 36) ||
-      !text(bio, 140) ||
-      (email !== undefined && (!text(email, 254) || !publicEmail.test(email))) ||
-      !Array.isArray(links) ||
-      links.length > 5 ||
-      !links.every(
-        (l) => l.title && text(l.title, 36) && text(l.url, 2048) && publicLink(l.url)?.protocol === 'https:',
-      ) ||
-      !petFile(animal, handle === 'suhan1996')
-    )
-      return false
-    seen.add(handle.toLowerCase())
-  }
-  return rows.some(({ author }) => author.handle === 'suhan1996')
-}
-
-async function updateDirectory(xml) {
-  // Only decode Zoo's fixed profile records. Reconstruct JSON from parsed
-  // fields rather than copying any source XML to the file:// preview.
-  const entities = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", '#13': '\r' }
-  const rows = []
-  for (const [, id, source] of xml.matchAll(/<zoo:profile handle="([a-z0-9-]{1,39})">([^<]+)<\/zoo:profile>/gi)) {
-    const value = JSON.parse(source.replace(/&(lt|gt|amp|quot|apos|#13);/g, (_, k) => entities[k]))
-    const { handle, name, bio, email, links } = value.author
-    if (handle !== id) throw Error('Mismatched handle')
-    rows.push({
-      author: { handle, name, bio, email, links: links.map(({ title, url }) => ({ title, url })) },
-      animal: value.animal,
-    })
-  }
-  if (rows.length !== xml.split('<zoo:profile').length - 1 || !validDirectory(rows))
-    throw Error('Invalid Zoo directory')
-  const next = cacheHeader + localDirectory(rows)
-  if (snapshot === next) return
-  directory = rows
-  const paths = new Set(rows.map(({ author }) => '/feed/creator_' + author.handle + '.xml'))
-  for (const [path, feed] of feeds) if (feed.id && !paths.has(path)) feeds.delete(path)
-  for (const { author } of rows) register(author.handle)
-  const temp = file('.zoo-' + randomUUID())
-  try {
-    await writeFile(temp, next, { flag: 'wx', mode: 0o600 })
-    renameSync(temp, file('directory.js'))
-    snapshot = next
-  } catch {
-    // Keep live discovery available when running from a read-only folder.
-    snapshot = ''
-    await unlink(temp).catch(() => {})
-  }
-}
-
-async function pull(path, feed) {
-  try {
-    // The caller can only select entries in the Zoo directory. Never follow external redirects.
-    const res = await fetch(site + path, {
-      redirect: 'error',
-      credentials: 'omit',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) throw Error()
-    const chunks = []
-    let size = 0
-    for await (const chunk of res.body) {
-      size += chunk.length
-      if (size > (path === '/feed/library.xml' ? 4194304 : 512000)) throw Error()
-      chunks.push(chunk)
-    }
-    const xml = Buffer.concat(chunks).toString()
-    if (/<!DOCTYPE/i.test(xml) || !xml.includes(feed.marker) || !xml.includes('</rss>')) throw Error()
-    if (path === '/feed/library.xml') await updateDirectory(xml)
-    feed.xml = xml
-    feed.stale = false
-  } catch {
-    feed.stale = true
-    if (!feed.xml && feed.id === 'creator_suhan1996') feed.xml = await read('feed.xml')
-  } finally {
-    feed.next = feed.stale && !feed.id ? 0 : Date.now() + 300000
-    feed.pending = null
-  }
-}
 
 async function readJson(req, limit) {
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''))
@@ -283,7 +164,7 @@ function subscriptionFile(entries) {
   return localSubscriptions(entries)
 }
 
-function petFile(pet, founder = false) {
+function petFile(pet) {
   if (Object.keys(pet).some((k) => !['name', 'color', 'species', 'sketch'].includes(k))) return
   if (pet.sketch !== undefined) {
     try {
@@ -297,7 +178,7 @@ function petFile(pet, founder = false) {
     typeof name !== 'string' ||
     !/^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(name) ||
     !name.trim() ||
-    (founder ? name !== 'Capybara' || pet.sketch !== undefined : isCreatorName(name)) ||
+    isCreatorName(name) ||
     typeof kind !== 'string' ||
     !species.has(kind) ||
     typeof color !== 'string' ||
@@ -310,8 +191,7 @@ function petFile(pet, founder = false) {
 const server = createServer(async (req, res) => {
   const host = '127.0.0.1:' + server.address().port
   const origin = 'http://' + host
-  const [path, query] = req.url.split('?')
-  const localOnly = offline || new URLSearchParams(query).get('offline') === '1'
+  const [path] = req.url.split('?')
   const send = (code, body, type = 'text/plain') => {
     res.writeHead(code, {
       'Content-Type': type + '; charset=utf-8',
@@ -319,7 +199,7 @@ const server = createServer(async (req, res) => {
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self'${localOnly ? '' : ' https:'}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      'Content-Security-Policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' ${site}/api/characters ${site}/api/catalog.json; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
     })
     res.end(body)
   }
@@ -332,26 +212,9 @@ const server = createServer(async (req, res) => {
       return send(await saveLocal(req, res, req.url.slice(1)))
     }
     if (req.method !== 'GET') return send(405)
-    const feed = feeds.get(path)
-    if (feed) {
-      // Offline requests must never enter the refresh path, even on a cold start.
-      if (localOnly) {
-        res.setHeader('X-Zoo-Feed', 'stale')
-        const xml = feed.xml ?? (feed.id === 'creator_suhan1996' ? await read('feed.xml') : null)
-        return xml ? send(200, xml, types.xml) : send(503)
-      }
-      if (!(feed.next > Date.now())) await (feed.pending ??= pull(path, feed))
-      if (feed.stale) res.setHeader('X-Zoo-Feed', 'stale')
-      return feed.xml ? send(200, feed.xml, types.xml) : send(503)
-    }
     const name =
       path === '/' ? 'viewer.html' : /^\/@[a-z0-9-]{1,39}\/?$/i.test(path) ? 'profile.html' : path.slice(1)
     if (!path.startsWith('/') || !assets.has(name)) return send(404)
-    if (name === 'creators.json') {
-      if (offline) res.setHeader('X-Zoo-Offline', '1')
-      res.setHeader('X-Zoo-Directory', 'current')
-      return send(200, JSON.stringify(directory), types.json)
-    }
     const body = await read(name)
     if (editable.has(name)) {
       const tag = revision(body)

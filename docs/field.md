@@ -8,7 +8,7 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 [Privoce Avo 的 blob 模式](https://github.com/Privoce/avo/blob/c4afaaa1a5b3d837bdf5196de5fec36a172dd89d/js/avo.js) 用名字和变体决定比例、眼距和眼睛大小。Zoo 采用同样的种子算法，为 Capybara 选用变体 61。轮廓是一条闭合曲线，圆耳朵和脸颊连成一体。三层轮廓各自采样 p5 的噪声，随呼吸产生细小的相位差。黑色眼睛上方各有一道倾斜的白色高光。光标靠近时，视线会跟着移动。休息时眼睛轻轻合上，问好时向上弯起。没有摄像头或麦克风输入。
 
-[绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。RSS 传递名字、物种和颜色等数据，动画由本地代码逐帧绘制。旧版客户端如需更新绘图代码，可以重新获取[本地包](https://zoo.voce.chat/capi/capi.zip)，保留自己的 `mine.js`、`greeting.js`、`last-session.json` 和 `subscriptions.js`。
+[绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。公开目录包含名字、物种和颜色等数据，动画由本地代码逐帧绘制。旧版客户端如需更新绘图代码，可以重新获取[本地包](https://zoo.voce.chat/capi/capi.zip)，保留自己的 `mine.js`、`greeting.js`、`last-session.json` 和 `subscriptions.js`。
 
 ## 作品参考
 
@@ -24,6 +24,6 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 [Milo](https://zoo.voce.chat/capi/milo.js) 由模板生成，以 `// ZOO/1` 开头，导入时只读取首行数据。[Vela](../examples/characters/vela.js) 和 [橘猫 Yuzu](../examples/characters/yuzu.js) 是以 `// ZOO/2` 开头的原创草图。Zoo 会解析作者的 `drawAnimal(p, z)`，忽略独立播放器。访客没有作者权限。支持的绘图方法、时间与鼠标参数见[创作指南](characters.md)。
 
-想让别人领养自己的动物，选「我的动物 → 想发布你的动物吗？ → 复制提示词」，检查自绘代码和注释后粘贴到已连接 [Zoo Library MCP](https://zoo.voce.chat/mcp) 的对话。只需提供公开署名。请核对[完整名片](../animals/README.md)，明确同意公开后 AI 才会提交给 Zoo。即使未通过审核，源码、注释和提交历史也会公开。
+想让别人领养自己的动物，选「我的动物 → 想发布你的动物吗？」，填写公开署名。预览[完整名片](../animals/README.md)，确认源码和注释中没有隐私信息后再亲自提交。即使未通过审核，提交内容和历史也可能在 GitHub 上继续公开。
 
 早期交互研究还参考了 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。

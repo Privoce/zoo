@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { zipSync } from 'fflate'
 import { createCharacterRuntime } from '../public/character.js'
@@ -7,11 +8,24 @@ const parserFile = (name) => readFileSync(new URL('../node_modules/acorn/' + nam
 const license = '/* Acorn\n' + parserFile('LICENSE') + '*/\n'
 export const browserParser = () => Buffer.from(license + parserFile('dist/acorn.mjs'))
 
-// The SDK distributes small, human-readable resources. The archive also contains
-// the actual canvas client, the p5 runtime and a dependency-free local launcher.
-export function capiAssets(pack) {
+// One public snapshot for the site, the editable folder and the single-file viewer.
+// Escape markup so this exact payload is safe to inline in the downloaded HTML.
+export function browserSnapshot(directory, feeds) {
+  const json = JSON.stringify({ directory, feeds })
+  const version = createHash('sha256').update(json).digest('hex')
+  return (
+    'window.zooSnapshot = ' +
+    json.replaceAll('<', '\\u003c') +
+    ';\nwindow.zooSnapshotVersion = "' +
+    version +
+    '";\n'
+  )
+}
+
+export function capiAssets(pack, snapshotScript) {
   const files = Object.fromEntries(pack.files.map((f) => [f.name, Buffer.from(f.text)]))
-  files['directory.js'] = Buffer.from(localDirectory(JSON.parse(files['creators.json'])))
+  const directory = JSON.parse(files['creators.json'])
+  files['directory.js'] = Buffer.from(localDirectory(directory))
   files['p5.min.js'] = readFileSync(new URL('../node_modules/p5/lib/p5.min.js', import.meta.url))
   // file:// cannot import ES modules. Load the exact same interpreter as a
   // classic script there, without requesting a CDN or enabling unsafe-eval.
@@ -24,6 +38,9 @@ export function capiAssets(pack) {
   )
   const offline = { ...files }
   offline['acorn.js'] = browserParser()
+  offline['zoo-data.js'] = Buffer.from(
+    snapshotScript ?? browserSnapshot(directory, { creator_suhan1996: files['feed.xml'].toString() }),
+  )
   for (const name of [
     'abilities.js',
     'animals.js',

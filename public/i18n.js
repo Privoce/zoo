@@ -9,10 +9,9 @@ export function deviceLanguage(browser) {
 }
 
 const key = 'zoo:language'
-const locale = globalThis.zooWidget?.locale
-const device = deviceLanguage(locale ? { language: locale } : globalThis.navigator)
+const device = deviceLanguage(globalThis.navigator)
 function preferences() {
-  return globalThis.zooWidget?.storage ?? globalThis.localStorage
+  return globalThis.localStorage
 }
 function preference() {
   if (typeof window === 'undefined') return
@@ -37,8 +36,7 @@ export function setLanguage(next) {
     else preferences().setItem(key, next)
   } catch {
     // With storage disabled, keep the choice within this history entry.
-    if (!window.zooWidget)
-      history.replaceState({ ...history.state, zooLanguage: next === device ? null : next }, '')
+    history.replaceState({ ...history.state, zooLanguage: next === device ? null : next }, '')
   }
   active = next
   document.documentElement.lang = next

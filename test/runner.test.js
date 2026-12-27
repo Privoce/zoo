@@ -10,30 +10,27 @@ import { runInNewContext } from 'node:vm'
 import { unzipSync } from 'fflate'
 import { localAnimal } from '../public/starter.js'
 import { capiPack } from '../src/capi.js'
-import { capiAssets } from '../src/capi-assets.js'
-import { directoryRss } from '../src/library.js'
+import { browserSnapshot, capiAssets } from '../src/capi-assets.js'
 
-const bundle = unzipSync(capiAssets(capiPack('https://example.test'))['capi.zip'])
+const pack = capiPack('https://example.test')
+const directory = JSON.parse(pack.files.find(({ name }) => name === 'creators.json').text)
+const feeds = { creator_suhan1996: pack.files.find(({ name }) => name === 'feed.xml').text }
+const snapshot = browserSnapshot(directory, feeds)
+const bundle = unzipSync(capiAssets(pack, snapshot)['capi.zip'])
 
-async function start(t, port = 0, savedDirectory, args = []) {
+async function start(t, port = 0, args = []) {
   const dir = mkdtempSync(join(tmpdir(), 'Zoo runner-'))
   const file = (name) => join(dir, name)
   const read = (name) => readFileSync(file(name), 'utf8')
   for (const [name, bytes] of Object.entries(bundle)) writeFileSync(file(name), bytes)
-  const creators = JSON.parse(read('creators.json'))
-  creators.push({ author: { handle: 'sample' } })
-  writeFileSync(file('creators.json'), JSON.stringify(creators))
-  if (savedDirectory) writeFileSync(file('directory.js'), savedDirectory)
-  // Replace fetch before the extracted runner starts. No live network calls.
+  // Fail closed if the extracted runner ever tries to dial out.
   writeFileSync(
     file('stub.mjs'),
     `
-    import { appendFileSync,readFileSync } from 'node:fs'
-    globalThis.fetch=async(url,{redirect,credentials}={})=>{
-      appendFileSync('requests',JSON.stringify({url,redirect,credentials})+'\\n')
-      if(url.endsWith('/creator_sample.xml'))return new Response('<rss><zoo:animal id="creator_sample" /></rss>')
-      if(url.endsWith('/library.xml'))return new Response(readFileSync('library.xml'))
-      throw Error('offline')
+    import { appendFileSync } from 'node:fs'
+    globalThis.fetch=async(url)=>{
+      appendFileSync('requests',String(url)+'\\n')
+      throw Error('unexpected outbound request')
     }`,
   )
   const run = spawn(process.execPath, ['--import', './stub.mjs', 'run.mjs', ...args], {
@@ -71,7 +68,15 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
   assert.match(help.stdout, /--offline/)
   assert.equal(await (await request('/')).text(), read('viewer.html'))
   assert.equal(await (await request('/@suhan1996')).text(), read('profile.html'))
-  const modules = new Set(['app.js', 'profile.js', 'mine.js', 'greeting.js', 'capi.js', 'p5.min.js'])
+  const modules = new Set([
+    'app.js',
+    'profile.js',
+    'zoo-data.js',
+    'mine.js',
+    'greeting.js',
+    'capi.js',
+    'p5.min.js',
+  ])
   for (const url of JSON.parse(read('manifest.json')).personal.examples)
     modules.add(new URL(url).pathname.split('/').pop())
   for (const name of modules) {
@@ -106,33 +111,33 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
   assert.equal(wrongHost, 403)
 })
 
-test('--offline serves the folder, saved catalog and bundled posts with no outbound requests', async (t) => {
-  const online = await start(t)
-  const initial = JSON.parse(Buffer.from(bundle['creators.json']))
-  const added = {
-    author: { handle: 'test-owl', name: 'Test', bio: '', links: [] },
-    animal: { name: 'Moon', species: 'fox', color: '#ffeedd' },
-  }
-  const catalog = [...initial, added]
-  writeFileSync(join(online.dir, 'library.xml'), directoryRss(catalog))
-  assert.equal((await online.request('/feed/library.xml')).status, 200)
-  assert.match(online.read('requests'), /library\.xml/)
-
-  const { base, read, request } = await start(t, 0, online.read('directory.js'), ['--offline'])
-  for (const page of ['/', '/viewer.html?offline=0', '/@test-owl']) {
+test('the default launcher serves the bundled library and never proxies refreshes or submissions', async (t) => {
+  const { base, read, request } = await start(t)
+  for (const page of ['/', '/viewer.html?offline=0', '/?mine&offline=1', '/@suhan1996']) {
     const response = await request(page)
     assert.equal(response.status, 200)
-    assert.match(response.headers.get('content-security-policy'), /connect-src 'self';/)
+    assert.match(
+      response.headers.get('content-security-policy'),
+      /connect-src 'self' https:\/\/zoo\.voce\.chat\/api\/characters https:\/\/zoo\.voce\.chat\/api\/catalog\.json;/,
+    )
+    const html = await response.text()
+    assert.match(html, /<script src="\/?zoo-data\.js"><\/script>\s*([\s\S]*?)<script type="module"/)
   }
-  const directory = await request('/creators.json')
-  assert.equal(directory.headers.get('x-zoo-offline'), '1')
-  assert.deepEqual(await directory.json(), catalog)
-  const feed = await request('/feed/creator_suhan1996.xml')
-  assert.equal(feed.headers.get('x-zoo-feed'), 'stale')
-  assert.equal(await feed.text(), read('feed.xml'))
-  assert.equal(await (await request('/feed.xml')).text(), read('feed.xml'))
-  for (const path of ['/feed/library.xml', '/feed/creator_test-owl.xml', '/feed/creator_test-owl.xml?offline=0'])
-    assert.equal((await request(path)).status, 503)
+  assert.deepEqual(await (await request('/creators.json')).json(), directory)
+  assert.equal(await (await request('/feed.xml')).text(), feeds.creator_suhan1996)
+  const publicData = await (await request('/zoo-data.js')).text()
+  assert.equal(publicData, snapshot)
+  assert.equal(read('zoo-data.js'), snapshot)
+  for (const path of [
+    '/feed/library.xml',
+    '/feed/creator_suhan1996.xml',
+    '/feed/creator_sample.xml?offline=0',
+    '/api/catalog.json',
+    '/api/characters',
+  ]) {
+    assert.equal((await request(path)).status, 404)
+  }
+  assert.equal((await request('/api/characters', { method: 'POST' })).status, 405)
   const pet = { name: 'Ink', species: 'cat', color: '#345678' }
   const tag = (await request('/mine.js')).headers.get('etag')
   const updated = await request('/mine.js', {
@@ -142,19 +147,16 @@ test('--offline serves the folder, saved catalog and bundled posts with no outbo
   })
   assert.equal(updated.status, 204)
   assert.equal(read('mine.js'), localAnimal(pet))
+  assert.equal(await (await request('/zoo-data.js')).text(), snapshot)
   assert.throws(() => read('requests'), { code: 'ENOENT' })
 })
 
-test('a local preview restricts connections without changing the normal launcher', async (t) => {
-  const { request, read } = await start(t)
-  const preview = await request('/?mine&offline=1')
-  assert.match(preview.headers.get('content-security-policy'), /connect-src 'self';/)
-  assert.equal(await (await request('/feed/creator_suhan1996.xml?offline=1')).text(), read('feed.xml'))
+test('--offline launch commands still work without background requests', async (t) => {
+  const { request, read } = await start(t, 0, ['--offline'])
+  assert.equal(await (await request('/')).text(), read('viewer.html'))
+  assert.equal(await (await request('/zoo-data.js')).text(), snapshot)
+  assert.equal((await request('/feed/library.xml')).status, 404)
   assert.throws(() => read('requests'), { code: 'ENOENT' })
-  assert.match((await request('/')).headers.get('content-security-policy'), /connect-src 'self' https:;/)
-  assert.equal((await request('/creators.json')).headers.has('x-zoo-offline'), false)
-  assert.equal((await request('/feed/creator_sample.xml')).status, 200)
-  assert.match(read('requests'), /creator_sample\.xml/)
 })
 
 test('the local edit helper rejects foreign URLs, mismatched files and executable mine.js content', async (t) => {
@@ -186,26 +188,10 @@ test('the local edit helper rejects foreign URLs, mismatched files and executabl
   assert.equal(edit(['show']).status, 1)
 })
 
-test('approved RSS profiles survive a restart without executing XML text or restoring removed entries', async (t) => {
-  const kit = await start(t)
-  const file = join(kit.dir, 'library.xml')
-  const path = '/feed/library.xml'
-  const api = async (next) => {
-    const response = await next.request('/creators.json')
-    assert.equal(response.headers.get('x-zoo-directory'), 'current')
-    return response.json()
-  }
-  const preview = (next) => {
-    const context = { window: {} }
-    runInNewContext(next.read('directory.js'), context)
-    assert.equal(context.window.evil, undefined)
-    return JSON.parse(JSON.stringify(context.window.zooDirectory))
-  }
-  const initial = preview(kit)
-  assert.deepEqual(initial, JSON.parse(Buffer.from(bundle['creators.json'])))
-  const founder = initial.find((c) => c.author.handle === 'suhan1996')
+test('inlining profiles and feed text keeps markup and drawing code inert', () => {
+  const bio = '</script>"; window.evil = true; // & <p>'
   const artist = {
-    author: { handle: 'ink', name: 'Artist', bio: '</script>"; window.evil = true; // & <p>', links: [] },
+    author: { handle: 'ink', name: 'Artist', bio, links: [] },
     animal: {
       name: 'Kite',
       species: 'fox',
@@ -213,60 +199,13 @@ test('approved RSS profiles survive a restart without executing XML text or rest
       sketch: 'function drawAnimal(p, z) {\r\n if (z.t < 10 && z.gazeX > 0) p.circle(0, 0, 75)\r\n}',
     },
   }
-  // Failed attempts must not delay discovery after the connection returns.
-  for (const invalid of [
-    [artist],
-    [founder, founder],
-    [founder, { ...artist, animal: { ...artist.animal, sketch: 'window.evil = true' } }],
-  ]) {
-    writeFileSync(file, directoryRss(invalid))
-    assert.equal((await kit.request(path)).status, 503)
-    assert.deepEqual(preview(kit), initial)
-  }
-  const current = [founder, artist]
-  writeFileSync(file, directoryRss(current))
-  assert.equal((await kit.request(path)).status, 200)
-  assert.deepEqual(await api(kit), current)
-  assert.deepEqual(preview(kit), current)
-  assert.doesNotMatch(kit.read('directory.js'), /<\/script>/)
-  assert.equal((await kit.request('/feed/creator_sample.xml')).status, 404)
-  // A clean port, browser and process can read this folder when offline.
-  const offline = await start(t, 0, kit.read('directory.js'))
-  assert.deepEqual(await api(offline), current)
-  assert.equal((await offline.request('/feed/creator_ink.xml')).status, 503)
-  assert.equal((await offline.request('/feed/creator_sample.xml')).status, 404)
-  const incomplete = await start(t, 0, kit.read('directory.js').slice(0, -6))
-  assert.deepEqual(await api(incomplete), JSON.parse(incomplete.read('creators.json')))
-})
-
-test('only subscribed directory feeds use the fixed host, bundled Capybara works offline and requests are cached', async (t) => {
-  const { read, request } = await start(t)
-  for (const path of ['/feed/creator_other.xml', '/feed/creator_sample.json', '/feed/creator_%2Fexample.xml']) {
-    assert.equal((await request(path)).status, 404)
-  }
-  const expected = []
-  for (const handle of ['suhan1996', 'sample']) {
-    const path = '/feed/creator_' + handle + '.xml'
-    const first = await request(path + '?url=https://example.com')
-    assert.equal(first.status, 200)
-    assert.equal(first.headers.get('x-zoo-feed'), handle === 'sample' ? null : 'stale')
-    assert.match(first.headers.get('content-type'), /rss\+xml/)
-    const xml = await first.text()
-    assert.equal(xml, handle === 'sample' ? '<rss><zoo:animal id="creator_sample" /></rss>' : read('feed.xml'))
-    assert.equal(await (await request(path)).text(), xml)
-    expected.push({
-      url: 'https://zoo.voce.chat' + path,
-      redirect: 'error',
-      credentials: 'omit',
-    })
-  }
-  assert.deepEqual(
-    read('requests')
-      .trim()
-      .split('\n')
-      .map((row) => JSON.parse(row)),
-    expected,
-  )
+  const reviewed = { directory: [...directory, artist], feeds: { ...feeds, creator_ink: bio } }
+  const script = browserSnapshot(reviewed.directory, reviewed.feeds)
+  assert.doesNotMatch(script, /<\/script>/i)
+  const context = { window: {} }
+  runInNewContext(script, context)
+  assert.equal(context.window.evil, undefined)
+  assert.deepEqual(JSON.parse(JSON.stringify(context.window.zooSnapshot)), reviewed)
 })
 
 test('the folder saves one adoption mode for every animal and preserves opt-outs', async (t) => {
@@ -303,6 +242,8 @@ test('the folder saves one adoption mode for every animal and preserves opt-outs
     read('subscriptions.js'),
     'window.zooSubscriptions = {"creator_suhan1996":"adopt","creator_sample":"adopt"}\n',
   )
+  assert.equal(read('zoo-data.js'), snapshot)
+  assert.throws(() => read('requests'), { code: 'ENOENT' })
 })
 
 test('viewer can replace mine.js with validated data from a same-origin PUT', async (t) => {

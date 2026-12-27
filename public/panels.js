@@ -2,7 +2,7 @@ import { socialPages } from './social.js'
 import { gazeFor, portrait, species } from './animals.js'
 import { sameAppearance } from './starter.js'
 import { clamp } from './field.js'
-import { editPrompt, readReply, starterPrompt } from './design.js'
+import { readReply, starterPrompt } from './design.js'
 
 export function panels({
   updateStarter,
@@ -326,40 +326,25 @@ export function panels({
       })
     }
     function starterActions(draft, save) {
-      const widget = s.widget
-      const direct = widget?.chatPrompt && !d.manual
       const copy = L('Copy to edit this look', '复制提示词，修改造型')
       async function begin() {
         if (d.busy || s.data !== d) return
         d.busy = true
         try {
-          if (direct) {
-            try {
-              await widget.chatPrompt(editPrompt(draft, { inChat: true }))
-            } catch {
-              d.manual = true
-              return
-            }
-          } else {
-            const session = net.localFiles ? crypto.randomUUID() : null
-            const text = widget ? editPrompt(draft, { inChat: true }) : starterPrompt(draft, session)
-            try {
-              await clipboard(text, L('Paste into your AI chat', '粘贴到 AI 对话中'))
-            } catch {
-              if (widget) {
-                d.blocked = true
-                return
-              }
-              if (window.prompt(copy, text) === null) return
-            }
-            if (session && s.data === d) {
-              d.session = session
-              net.watchDraft(
-                session,
-                () => s.data === d && d.session === session,
-                (patch) => updateStarter(d, patch),
-              )
-            }
+          const session = net.localFiles ? crypto.randomUUID() : null
+          const text = starterPrompt(draft, session)
+          try {
+            await clipboard(text, L('Paste into your AI chat', '粘贴到 AI 对话中'))
+          } catch {
+            if (window.prompt(copy, text) === null) return
+          }
+          if (session && s.data === d) {
+            d.session = session
+            net.watchDraft(
+              session,
+              () => s.data === d && d.session === session,
+              (patch) => updateStarter(d, patch),
+            )
           }
           if (s.data !== d) return
           d.started = true
@@ -379,24 +364,13 @@ export function panels({
         }
         if (s.data === d) updateStarter(d, readReply(value))
       }
-      if (d.blocked) {
-        const { name, species, color } = draft
-        block(
-          L(
-            `Ask in this chat: “Start with ${name} (${species}, ${color}) and help me edit this look.”`,
-            `在当前对话里说「以 ${name}（${species}，${color}）为起点，帮我修改造型。」`,
-          ),
-          { shade: true },
-        )
-      } else if (!d.started) {
-        button(direct ? L('Continue in chat', '在对话中继续') : copy, begin, {
+      if (!d.started) {
+        button(copy, begin, {
           primary: true,
-          icon: direct ? 'right' : 'copy',
-          subtitle: direct
-            ? ''
-            : L('Paste into your current AI chat to continue.', '粘贴到当前 AI 对话中继续设计。'),
+          icon: 'copy',
+          subtitle: L('Paste into your current AI chat to continue.', '粘贴到当前 AI 对话中继续设计。'),
         })
-      } else if (!widget) {
+      } else {
         if (d.manual) {
           input(
             'reply',
@@ -417,19 +391,17 @@ export function panels({
       }
       if (d.started || s.error) {
         gap(7)
-        const hint = widget
-          ? L('Describe your changes in this chat.', '在当前对话中描述想要的改动。')
-          : net.localFiles
-            ? L(
-                'Codex or Claude Code updates this preview from your Zoo folder. In other chats, copy the reply back here.',
-                '在 Zoo 文件夹中用 Codex 或 Claude Code 修改，预览会自动更新。其他对话请把回复粘贴回来。',
-              )
-            : L('Paste each reply here to see your changes.', '每次把回复粘贴回来，就能看到改动。')
+        const hint = net.localFiles
+          ? L(
+              'Codex or Claude Code updates this preview from your Zoo folder. In other chats, copy the reply back here.',
+              '在 Zoo 文件夹中用 Codex 或 Claude Code 修改，预览会自动更新。其他对话请把回复粘贴回来。',
+            )
+          : L('Paste each reply here to see your changes.', '每次把回复粘贴回来，就能看到改动。')
         block(s.error || hint, { size: 13, color: s.error ? spot : muted })
       }
       if (d.original.sketch) block(L('This will replace your custom drawing.', '采用后会替换你自绘的形象。'))
       if (s.sessionOnly) block(L('Changes last only in this view.', '更改仅在当前画布打开时保留。'))
-      button(d.updated || (widget && d.started) ? L('Save', '保存') : L('Use as is', '直接使用'), save, {
+      button(d.updated ? L('Save', '保存') : L('Use as is', '直接使用'), save, {
         primary: Boolean(d.updated),
       })
     }
@@ -438,6 +410,7 @@ export function panels({
     if (page === 'design') {
       title = L('My character', '我的动物')
       const { draft, original } = d
+      const renamed = draft.name !== original.name
       const save = async () => {
         if (d.busy || d !== s.data || draft !== d.draft) return
         if (['name', 'species', 'color', 'sketch'].some((key) => original[key] !== s.me.pet[key]))
@@ -446,11 +419,20 @@ export function panels({
         try {
           await set('pet', { ...draft, sketch: draft.sketch ?? null })
           if (s.data !== d) return
-          if (!d.starter) return close()
-          // Return past the picker to My character, ready to edit in chat.
-          back()
-          back()
-          s.focus = null
+          if (!d.starter || s.trail.length === 1) close()
+          else {
+            // Return past the picker to My character, ready to edit in chat.
+            back()
+            back()
+            s.focus = null
+          }
+          if (renamed && !d.starter)
+            notify(
+              s.sessionOnly
+                ? L('Name changed for this visit only.', '新名字仅在本次打开时有效。')
+                : L('Saved as ' + draft.name, '已保存新名字：' + draft.name),
+              1600,
+            )
         } finally {
           d.busy = false
         }
@@ -466,9 +448,16 @@ export function panels({
         gap(8)
         block(
           s.error ||
-            (s.sessionOnly
-              ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
-              : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
+            (!sameAppearance(original, s.me.pet)
+              ? L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试')
+              : s.sessionOnly
+                ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
+                : renamed
+                  ? L(
+                      'Save to rename ' + original.name + ' to ' + draft.name + '.',
+                      '点「保存」将 ' + original.name + ' 改名为 ' + draft.name + '。',
+                    )
+                  : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
           { size: 13, color: s.error ? spot : muted },
         )
       }
@@ -486,7 +475,7 @@ export function panels({
         'ability',
         'link',
         'connect',
-        'plugins',
+        'review',
         'share',
         'invite',
       ].includes(page)

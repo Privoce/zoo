@@ -7,26 +7,41 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync } from 'fflate'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { createZoo } from '../src/server.js'
 import { capiPack } from '../src/capi.js'
 
-test('one public URL yields the same local files over HTTP, MCP and the offline download', async (t) => {
+test('the public start link, static manifest and offline download agree on the bundled files', async (t) => {
   const http = createServer().listen(0, '127.0.0.1')
   await once(http, 'listening')
   const base = 'http://127.0.0.1:' + http.address().port
   const zoo = createZoo({ base })
   http.on('request', zoo.app)
-  const client = new Client({ name: 'reader', version: '1' })
-  t.after(async () => {
-    await client.close()
+  t.after(() => {
     http.close()
     zoo.close()
   })
-  const url = base + '/mcp/capi'
-  const manifest = await (await fetch(url)).json()
-  assert.equal(manifest.mcp, url)
+  const manifest = await (await fetch(base + '/capi/manifest.json')).json()
+  assert.equal(manifest.personal.start, base + '/start')
+  assert.equal(manifest.personal.local.start, 'node run.mjs --offline')
+  assert.doesNotMatch(JSON.stringify(manifest), /"mcp":|\/mcp\b/i)
+  const start = await fetch(manifest.personal.start)
+  assert.equal(start.status, 200)
+  assert.match(start.headers.get('content-type'), /text\/html/)
+  const guide = await start.text()
+  for (const hint of [
+    'Use as is',
+    '直接使用',
+    'Copy to edit this look',
+    '修改造型',
+    'node run.mjs --offline',
+    'https://zoo.voce.chat/start',
+    'zoo-prompt.en.md',
+    'zoo-prompt.md',
+  ])
+    assert.ok(guide.includes(hint), hint)
+  assert.doesNotMatch(guide, /\bMCP\b/i)
+  assert.ok(guide.includes('https://zoo.voce.chat/capi/capi.zip'))
+  assert.match(guide, /start#design=1&amp;species=fox&amp;color=91d9bd&amp;name=Pip/)
   assert.equal(manifest.personal.library, base + '/viewer.html?library')
   assert.equal(manifest.personal.viewer, base + '/viewer.html')
   assert.equal(manifest.personal.chatgptSetup, base + '/viewer.html?chatgpt')
@@ -44,22 +59,9 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   assert.equal(manifest.prompt.minimumGapSeconds, 3600)
   assert.equal(manifest.prompt.event, 'new_conversation')
   assert.match(manifest.prompt.prompt, /an hour/)
-  const zh = await (await fetch(url, { headers: { 'Accept-Language': 'zh-CN' } })).json()
+  const zh = capiPack(base, undefined, 'zh').manifest
   assert.match(zh.prompt.prompt, /一小时没有新对话/)
   assert.equal(zh.animal.name, manifest.animal.name)
-  assert.equal((await fetch(url, { headers: { accept: 'text/event-stream' } })).status, 405)
-  assert.equal((await fetch(url, { headers: { origin: 'https://unrelated.example' } })).status, 403)
-  await client.connect(new StreamableHTTPClientTransport(new URL(url)))
-  assert.deepEqual(
-    (await client.listTools()).tools.map((t) => t.name),
-    ['capi_subscription'],
-  )
-  const result = await client.callTool({ name: 'capi_subscription', arguments: {} })
-  assert.deepEqual(result.structuredContent, manifest)
-  assert.deepEqual(
-    result.content.slice(1).map((c) => c.resource.uri),
-    ['mine.js', 'capi.js', 'greeting.js', 'feed.xml'].map((name) => manifest.files[name]),
-  )
   const files = unzipSync(new Uint8Array(await (await fetch(manifest.download)).arrayBuffer()))
   for (const file of [
     ...Object.keys(manifest.files),
@@ -81,11 +83,10 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   assert.equal(Buffer.from(files['zoo-prompt.en.md']).toString(), manifest.instructions)
   assert.equal(Buffer.from(files['zoo-prompt.md']).toString(), zh.instructions)
   assert.deepEqual(JSON.parse(Buffer.from(files['manifest.json'])), manifest)
-  const resources = (await client.listResources()).resources
-  for (const r of resources) {
-    const file = Buffer.from(files[r.name]).toString('utf8')
-    assert.equal((await client.readResource({ uri: r.uri })).contents[0].text, file)
-    assert.equal(await (await fetch(r.uri)).text(), file)
+  for (const [name, uri] of Object.entries(manifest.files)) {
+    const response = await fetch(uri)
+    assert.equal(response.status, 200, uri)
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(files[name]), name)
   }
   assert.ok(files['p5.min.js'].length > 100000)
   assert.equal(
@@ -96,7 +97,6 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   const rss = await (await fetch(manifest.rss)).text()
   assert.equal(Buffer.from(files['feed.xml']).toString(), rss)
   assert.doesNotMatch(rss, /LinkedIn|zoo_web|zoo_mcp|hansu@/)
-  assert.deepEqual(await (await fetch(base + '/mcp')).json(), manifest)
 })
 
 test('a fresh Codex conversation can request a local p5 gesture only after one full hour', (t) => {

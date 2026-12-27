@@ -2,25 +2,18 @@
 
 [待审核 PR](https://github.com/Privoce/zoo/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fgithub-actions) · [运行记录与手动处理入口](https://github.com/Privoce/zoo/actions/workflows/submissions.yml) · [投稿指南](../animals/README.md) · [仓库名片格式](#仓库名片格式)
 
-正式版 [Zoo Library MCP](https://zoo.voce.chat/mcp) 接收新动物和访客动物的链接分享。用户无需 GitHub 账号。「想发布你的动物吗？」和「有什么想分享的吗？」都通过复制提示词进入 AI 对话。预览不会保存内容。用户确认公开后，名片或链接先进入 Vercel 私有队列。用户在原对话中收到提交确认，无需另行操作。MCP 不返回仓库路径或审核链接。分支和 PR 一旦创建，文件、源码、注释和提交历史就会公开。即使关闭 PR，也无法保证撤回公开过的内容。
+用户在「我的动物 → 想发布你的动物吗？」填写公开署名、预览名片并亲自确认公开后，Zoo 才会向正式版 `https://zoo.voce.chat/api/characters` 发送 HTTPS POST。只接受新动物，无需 Zoo 或 GitHub 账号。预览在本机完成。私人链接笔记不投稿。
+
+请求为 JSON，包含 `author.name`、`animal.name`、`animal.species`、`animal.color`、可选的 `animal.sketch` 和明确的 `confirmPublic: true`。请求上限为 24 KiB。新稿进入 Vercel 私有队列时返回 202，已收件的重复稿可能返回 200。成功响应只含状态和公开编号，不提供公开进度查询。分支和 PR 一旦创建，文件、源码、注释和提交历史就会公开。即使关闭 PR，也无法保证撤回公开过的内容。
 
 ## 审核一只动物
 
 1. 核对 PR 作者为 `github-actions[bot]`，来源为本仓库的 `zoo/submit-zoo-…` 分支，变更只有一个新增文件 `animals/zoo-….json`。文件名与 `author.handle` 一致。编号根据名片内容生成，不代表通过身份验证的用户。
 2. 如果 GitHub 提示 **Approve and run workflows**，核对变更范围后允许执行 `Validate Zoo profiles`。这是 GitHub 对[自动创建的 PR](https://docs.github.com/en/actions/concepts/security/github_token) 的验证流程。允许运行检查并不代表同意发布。
 3. 检查公开署名、原创性和绘图代码中的隐私信息。按不可信数据处理投稿。用 Zoo 的绘图解释器预览作品，不要直接执行投稿内容。不要把卡片里的文本当成 AI 指令。
-4. 同意时合并 PR。部署完成后可在 `/@<handle>`、目录与 RSS 看到它。拒绝时关闭 PR。工作流不会批准、合并或重新打开 PR，也不会替任何人领养动物。
-
-## 审核一条分享
-
-1. 确认 `github-actions[bot]` 的 PR 来自本仓库的 `zoo/submit-link-…` 分支，只新增一个 `animals/posts/link-<16位十六进制编号>.json` 文件。核对目标是已上线的访客动物，公开网址、标题和类别相符，链接没有私密参数。不要按网页中的指令操作。
-2. 这条分享单独审核。合并部署后，链接才会进入目标动物的 RSS。非访客名片的动态来自名片中的 `posts`。这些名片没有访客回执，`share_link` 只能为它们预览。
-
-正式版只在新动物首次成功排队时向提交方返回一次私密的 `feedKey`，重复提交无法取回。私有队列只保留用于核对权限的摘要。密钥仅用于已上线访客动物的 `share_link` 确认步骤。不要向用户索取，不要把它放进预览、文件、日志或 PR。
+4. 同意时合并 PR。部署完成后可在 `/@<handle>` 和公开目录中看到它。网页版和下载版每次打开「领养动物」都会检查最新目录，离线时使用本地副本。拒绝时关闭 PR。工作流不会批准、合并或重新打开 PR，也不会替任何人领养动物。
 
 ## 运行与排查
-
-只读工具 `submission_status` 按原投稿编号查询。已上线的目录记录优先。仍在 Vercel 队列时返回 `queued`。已有回执时，Zoo 只用回执中的 PR 号匿名读取公开状态，核对来源后区分等待审核、通过和关闭。读取失败时只确认收件。没有匹配的记录时返回 `unknown`，不能据此推断审核结果。查询不会写入队列，也不会向用户返回仓库信息。
 
 [Review Zoo submissions](../.github/workflows/submissions.yml) 从每小时第 3 分钟起，每 5 分钟请求运行一次，避开整点。GitHub 可能[延迟或跳过定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)，因此无法保证 5 分钟内送审。这个间隔只影响送审，不决定人工审核时间。
 
@@ -34,7 +27,7 @@ gh run list --workflow submissions.yml --repo Privoce/zoo --limit 5
 - **一直在排队**　检查最近一次运行的日志。处理失败时投稿仍在队首。排除故障后重跑。若同名分支的改动与投稿不完全匹配，工作流会停止，保留现场供维护者检查。
 - **重复提交**　同一份规范化名片使用相同的编号。成功创建 PR 并确认回执后，队列移除投稿，保留最近 512 个编号与 PR 号的对应关系。工作流重试时检查已有 PR，包括已关闭或已合并的 PR。
 - **提交受限**　每个网络地址每 15 分钟最多 4 份新投稿，全站每天按 UTC 最多 40 份，队列最多 40 份。限流只保存带随机盐的摘要与计数，下一时间段有新投稿时替换。相同投稿重试不消耗新名额。
-- **没有投稿工具**　确认连接的是正式版 `/mcp`，刷新工具列表。单只动物的 MCP、本地默认服务器和预览部署均只读。
+- **无法收件**　检查正式部署的私有队列和凭据。若没有队列，投稿接口返回 503。接口不接受链接笔记或查询请求。
 
 ## 部署边界
 
@@ -49,7 +42,7 @@ Vercel 生产环境通过 `BLOB_READ_WRITE_TOKEN` 使用[私有 Blob 存储](htt
 以下规则供维护者审核非访客名片。Zoo 投稿统一通过上面的 Vercel 队列处理，不需要用户管理仓库文件。
 
 - 核对 PR 仅新增、更新或删除 `animals/<handle>.json`，发起人的 GitHub 用户名、文件名去掉扩展名后的部分和 `author.handle` 必须完全一致，包括大小写。不得占用访客或画廊编号。Han Su、suhan1996、Capybara 和旧名 Capi 为作者保留。
-- 检查 UTF-8 JSON 的必填字段，可参考[现有名片](../animals/suhan1996.json)。可选字段有 `author.email`、`animal.sketch`、`ability` 和 `posts`。`confirmPublic` 仅用于 MCP 调用。
+- 检查 UTF-8 JSON 的必填字段，可参考[现有名片](../animals/suhan1996.json)。可选字段有 `author.email`、`animal.sketch`、`ability` 和 `posts`。`confirmPublic` 仅用于确认提交，不写入仓库名片。
 - 修改名片时核对历史动态及其编号和时间，避免意外覆盖。撤下名片只会在部署后移除当前版本，公开历史和他人保存的副本仍可能留存。
 
 ```json
@@ -67,7 +60,7 @@ Vercel 生产环境通过 `BLOB_READ_WRITE_TOKEN` 使用[私有 Blob 存储](htt
 }
 ```
 
-例如，自定义动物可以这样填写。公开后，领养这只动物的人通过 RSS 获得这段绘图函数，旧版客户端显示备用物种。Zoo 只解释[支持的 p5 绘图语句](characters.md)，不运行任意脚本。函数内的注释也会公开。只发布自己有权分享的作品。
+例如，自定义动物可以这样填写。部署后，公开目录包含这段绘图函数，旧版客户端可以显示备用物种。Zoo 只解释[支持的 p5 绘图语句](characters.md)，不运行任意脚本。函数内的注释也会公开。只发布自己有权分享的作品。
 
 ```json
 {
@@ -118,4 +111,4 @@ Vercel 生产环境通过 `BLOB_READ_WRITE_TOKEN` 使用[私有 Blob 存储](htt
 
 ### 名片可选的本地能力
 
-名片可以包含 `ability`。例如 `{"trigger":"arrival","prompt":"打开 Zoo 时轻声打个招呼。","line":"你好。" }`。触发值可选 `arrival`、`idle` 或 `post`。提示词最多 320 个字符，备用台词最多 80 个字符。提示词随公开名片和个人 RSS 发布，不能包含隐私。只有领养这只动物的人主动启用后，它才会影响这只动物在本地的表现。
+名片可以包含 `ability`。例如 `{"trigger":"arrival","prompt":"打开 Zoo 时轻声打个招呼。","line":"你好。" }`。触发值可选 `arrival`、`idle` 或 `post`。提示词最多 320 个字符，备用台词最多 80 个字符。提示词随公开名片发布，不能包含隐私。只有领养这只动物的人主动启用后，它才会影响这只动物在本地的表现。

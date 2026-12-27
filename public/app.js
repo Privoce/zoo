@@ -7,16 +7,17 @@ import { press, paper } from './press.js'
 import { typing } from './typing.js'
 import { field, clamp } from './field.js'
 import { panels } from './panels.js'
+import { sameAppearance, starterChoices } from './starter.js'
 import { designPreview, readDesign, readReply, validateDesign } from './design.js'
 
-const landing = document.querySelector('main[data-landing]') && (await import('./home.js')).landing
+const startPage = Boolean(document.getElementById('start-guide'))
+const landing =
+  !startPage && document.querySelector('main[data-landing]') ? (await import('./home.js')).landing : null
 
 new window.p5((p) => {
   const textEntry = typing()
-  const widget = window.zooWidget
-  const { storage, sessionOnly } = widget ?? localChoices()
+  const { storage, sessionOnly } = localChoices()
   const state = {
-    widget,
     sessionOnly,
     page: '',
     trail: [],
@@ -45,7 +46,7 @@ new window.p5((p) => {
     toast,
     pressing,
     lastTime = 0
-  const net = client({ change, notify, storage, widget })
+  const net = client({ change, notify, storage })
   function call(pet, force = false) {
     if (!state.sound && !force) return
     audio ??= new AudioContext()
@@ -62,7 +63,7 @@ new window.p5((p) => {
     },
   })
   function newConversation() {
-    if (widget || !state.me) return
+    if (!state.me) return
     if (location.hash === '#greet' && typeof window.capiGreeting === 'function') {
       history.replaceState(null, '', location.pathname + location.search)
       const capi = garden.actors.get('creator_suhan1996')
@@ -73,7 +74,7 @@ new window.p5((p) => {
     history.replaceState(null, '', location.pathname + location.search)
     local.conversation()
   }
-  if (!widget) window.addEventListener('hashchange', newConversation)
+  window.addEventListener('hashchange', newConversation)
   let pendingCreator
   function change(data) {
     Object.assign(state, data)
@@ -86,7 +87,12 @@ new window.p5((p) => {
   }
   function previewDesign(patch) {
     const original = state.me.pet
-    const draft = designPreview(original, patch)
+    // A second AI reply may only describe the next change. Keep the open
+    // draft, including an unsaved name, until it is closed or its base changes.
+    const pending = state.page === 'design' && state.data
+    const current =
+      pending && !pending.busy && sameAppearance(pending.original, original) ? pending.draft : original
+    const draft = designPreview(current, patch)
     // A new draft should never inherit a press on the previous Save button.
     pressing = state.drag = null
     open()
@@ -116,29 +122,13 @@ new window.p5((p) => {
     if (pendingCreator) showCreator()
   }
   function showCreator() {
-    // A downloaded Zoo may first discover this animal via the directory RSS.
+    // A downloaded Zoo may first discover this animal via the catalog.
     const pet = state.library?.animals.find((a) => a.author?.handle === pendingCreator)
     if (!pet) return
     pendingCreator = null
     select({ ...pet, kind: 'library' })
   }
-  if (!widget) window.addEventListener('hashchange', deepLink)
-  // A tool result can open a preview. Persisting it requires a local Save.
-  let widgetView = widget?.view
-  function showWidgetView() {
-    if (widgetView === 'design') return use(() => previewDesign(validateDesign(widget.design)))
-    const gallery = widgetView === 'gallery'
-    if (gallery !== state.library.gallery) net.gallery(gallery)
-    open()
-    if (widgetView === 'library') open('library')
-  }
-  if (widget) {
-    window.addEventListener('zoo:view', ({ detail }) => {
-      if (!['zoo', 'library', 'gallery', 'design'].includes(detail)) return
-      widgetView = detail
-      if (state.me) showWidgetView()
-    })
-  }
+  window.addEventListener('hashchange', deepLink)
   function drawerPage(key) {
     if (drawHome) {
       drawHome = null
@@ -154,14 +144,22 @@ new window.p5((p) => {
   async function start() {
     try {
       state.loading = true
-      await net.start()
-      if (sessionOnly && !widget)
+      const visit = await net.start({ deferSave: startPage || Boolean(drawHome) })
+      if (sessionOnly)
         notify(L('Storage off. Changes last until you close Zoo.', '存储已关闭，更改只保留到关闭 Zoo。'))
-      if (widget) return showWidgetView()
       if (drawHome) return
       const query = new URLSearchParams(location.search)
       const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
+      else if (
+        startPage &&
+        !visit?.returning &&
+        !location.hash.startsWith('#design=') &&
+        !location.hash.startsWith('#creator=')
+      ) {
+        const original = state.me.pet
+        open('starters', { original, choices: starterChoices(original) })
+      }
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -169,8 +167,8 @@ new window.p5((p) => {
       state.loading = false
     }
   }
-  function notify(s) {
-    toast = { s: String(s), until: performance.now() + 3300 }
+  function notify(s, duration = 3300) {
+    toast = { s: String(s), until: performance.now() + duration }
   }
   function back(toDrawer = false) {
     if ((state.page === 'other' || state.page === 'menu') && state.data.more) {
@@ -202,7 +200,7 @@ new window.p5((p) => {
         state.trail.push({ page, data, scroll, limit, focus })
       }
     }
-    if (!widget) {
+    {
       const url = new URL(location.href)
       if (!page) {
         url.searchParams.delete('library')
@@ -223,7 +221,15 @@ new window.p5((p) => {
     state.focus = restore?.focus ?? null
     state.error = ''
     toast = null
-    if (page === 'journal' || page === 'library') use(() => net.refresh(page === 'library'))
+    // Opening the picker is the only trigger. Back navigation and animation
+    // frames reuse the current list so they never send adoption events.
+    if (page === 'library' && !restore) {
+      use(async () => {
+        const fresh = await net.refreshLibrary()
+        if (!fresh && state.data === data)
+          notify(L('Couldn’t refresh. Showing saved animals.', '暂时无法刷新，正在显示本地动物。'))
+      })
+    }
   }
   function error(e) {
     if (state.page) state.error = e.message
@@ -439,7 +445,7 @@ new window.p5((p) => {
     )
     window.addEventListener('paste', (e) => {
       const d = state.data
-      if (state.page !== 'design' || !d.starter || !d.started || widget || !e.clipboardData) return
+      if (state.page !== 'design' || !d.starter || !d.started || !e.clipboardData) return
       e.preventDefault()
       use(() => updateStarter(d, readReply(e.clipboardData.getData('text/plain'))))
     })
@@ -494,6 +500,7 @@ new window.p5((p) => {
     })
     document.documentElement.lang = state.language
     boot()
+    document.getElementById('start-guide')?.remove()
     start()
   }
   p.draw = render

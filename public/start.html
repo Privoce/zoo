@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f5ef" />
+    <title>Zoo · Choose a starter</title>
+    <meta
+      name="description"
+      content="Open Zoo, choose an animal and make it yours. Play in your browser or edit in your AI chat. No account or installation required."
+    />
+    <meta property="og:title" content="Set up your Zoo" />
+    <meta property="og:description" content="Pick a starter. Your Zoo lives on your device." />
+    <link rel="canonical" href="https://zoo.voce.chat/start" />
+    <link rel="icon" href="data:," />
+    <link rel="alternate" type="text/markdown" hreflang="en" href="/zoo-prompt.en.md" />
+    <link rel="alternate" type="text/markdown" hreflang="zh" href="/zoo-prompt.md" />
+    <style>
+      body {
+        margin: 0;
+        background: #f6f5ef;
+        color: #171717;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        outline: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      main {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      #start-guide {
+        height: 100%;
+        overflow: auto;
+        animation: reveal 0.15s 0.7s backwards;
+      }
+      @keyframes reveal {
+        from {
+          opacity: 0;
+        }
+      }
+      article {
+        width: min(88%, 640px);
+        margin: 5vh auto;
+        padding-bottom: 3em;
+      }
+      h1 {
+        font-size: 3rem;
+        letter-spacing: -0.08em;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin-top: 2em;
+      }
+      a {
+        color: #006bff;
+        text-underline-offset: 0.2em;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+    </style>
+    <script defer src="/p5.min.js"></script>
+    <script src="/zoo-data.js"></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <div id="start-guide">
+        <article>
+          <h1>Zoo</h1>
+          <p>
+            <a href="https://zoo.voce.chat/start">Open Zoo</a> and choose a starter. Tap
+            <strong>Use as is</strong> to play. No account or installation required. Return in the same browser to
+            see your Zoo.
+          </p>
+          <p lang="zh">
+            <a href="https://zoo.voce.chat/start">打开 Zoo</a
+            >，选一只动物，点「直接使用」就能玩。无需注册或安装。用同一个浏览器回来，存档就在这里。
+          </p>
+          <noscript>Enable JavaScript to see the animals. 请开启 JavaScript 显示动物。</noscript>
+          <h2>Help me set up my Zoo · 帮我设置自己的 Zoo</h2>
+          <p>
+            For AI assistants, use the person’s language and the one path your environment supports. Keep the
+            first reply short. No account, plugin, API key, or paid plan is needed.
+          </p>
+          <h3>Chat or mobile</h3>
+          <p>
+            Offer <a href="https://zoo.voce.chat/start">Open my Zoo</a> and ask “What animal would you like?” If
+            the user already described one, go straight to a clickable preview. They can keep designing in this
+            chat without copying another prompt.
+          </p>
+          <p>
+            Example for a mint fox called Pip:
+            <code>https://zoo.voce.chat/start#design=1&amp;species=fox&amp;color=91d9bd&amp;name=Pip</code>.
+            Replace the values with the user’s choices. Pick a short name and color if unspecified. Use six hex
+            digits without # and URL-encode the name (1–12 letters or digits, including Chinese). Keep the design
+            after #, never in the query. Supported species: cat, dog, rabbit, fox, panda, deer, penguin, frog,
+            axolotl, flamingo, orangutan, capybara.
+          </p>
+          <p>
+            Tell them to open the preview in the same browser and tap Save. For a rename alone, use
+            <code>https://zoo.voce.chat/start#design=1&amp;name=Bunny</code>. Keep every pending change in later
+            previews. After saving, omit unchanged fields. Never reset a name to Milo or replace a custom drawing
+            on a rename.
+          </p>
+          <p lang="zh">
+            普通对话或手机上，给出「打开
+            Zoo」的链接，问「你想养什么动物？」。已有描述就直接按上面的格式返回可点击的预览链接，无需再复制提示词。提醒用户在同一浏览器打开并点「保存」。只改名字时只传
+            name，保留自绘形象和用户起的名字。
+          </p>
+          <h3>Local coding assistant</h3>
+          <p>
+            With access to the user’s computer and Node.js 24, set up Zoo locally. Reuse their existing folder.
+            For a first install, download
+            <a href="https://zoo.voce.chat/capi/capi.zip">https://zoo.voce.chat/capi/capi.zip</a> and extract into
+            a new Zoo folder without overwriting files. Read AGENTS.md. Run <code>node edit.mjs show</code> to
+            identify their animal. Reuse the local viewer or run <code>node run.mjs --offline</code>, keep it
+            running and open its printed 127.0.0.1 address for the user. Provide that accessible link and ask what
+            to change. For edits use the included local preview command. If the files or viewer would run only in
+            a remote sandbox, use the chat path instead.
+          </p>
+          <p lang="zh">
+            能操作用户电脑的编程助手应直接在本机打开
+            Zoo。优先复用已有文件夹，第一次使用时下载并解压到新文件夹。按上面的指令查看动物并打开本机预览。无法访问用户电脑就用普通对话流程。
+          </p>
+          <h3>Existing animals and custom drawings</h3>
+          <p>
+            For a custom drawing, select <strong>Copy to edit this look</strong> or Settings → My character →
+            Edit. Paste the prompt in chat and use its preview format. Return the full revised JSON when editing a
+            starter. Only the owner saves or submits an animal for public review. For offline play, download
+            <a href="https://zoo.voce.chat/Zoo.html">Zoo.html</a> on a computer.
+          </p>
+          <p lang="zh">
+            自绘动物可以点「复制提示词，修改造型」，已有动物点「设置 → 我的动物 →
+            编辑」。把提示词粘贴到对话，按提示预览，满意后自己点「保存」。
+          </p>
+          <p>
+            <a href="https://zoo.voce.chat/zoo-prompt.en.md">English guide</a> ·
+            <a href="https://zoo.voce.chat/zoo-prompt.md">中文指南</a>
+          </p>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

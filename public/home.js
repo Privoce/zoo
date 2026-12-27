@@ -2,12 +2,11 @@ import { gazeFor, portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
 import { paper } from './press.js'
 import { language, L } from './i18n.js'
-import { site } from './origins.js'
-import { chatPrompt } from './design.js'
+import { startURL } from './origins.js'
+import { setupPrompt } from './design.js'
 
-const library = site + '/mcp'
 document.documentElement.lang = language()
-document.title = L('Zoo · MCP Library', 'Zoo · MCP 动物库')
+document.title = L('Zoo · Choose your animal', 'Zoo · 选择你的动物')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const handle = new URLSearchParams(location.hash.slice(1)).get('creator') || 'suhan1996'
 // The landing scene and the viewer share their canvas and settings drawer.
@@ -20,25 +19,20 @@ export function landing(p, ui, state, menu) {
     feedback = 0,
     copiedForChat = false,
     joy = -5
-  let endpoint = library
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
   async function copy(forChat = false) {
-    const value = forChat ? chatPrompt(endpoint) : endpoint
+    const value = forChat ? setupPrompt() : startURL
     try {
       await navigator.clipboard.writeText(value)
       copiedForChat = forChat
       feedback = performance.now() + 1950
     } catch {
-      window.prompt(
-        forChat ? L('Copy for ChatGPT', '复制给 ChatGPT') : L('Copy MCP link', '复制 MCP 链接'),
-        value,
-      )
+      window.prompt(forChat ? L('Copy AI prompt', '复制 AI 提示词') : L('Copy link', '复制链接'), value)
     }
   }
   return function draw() {
     const entry = state.library?.animals.find((item) => item.author?.handle === handle)
     const author = entry?.author.handle || 'suhan1996'
-    endpoint = author === 'suhan1996' ? library : library + '/creator_' + author
     const visitor = entry || { name: 'Capybara', species: 'capybara', color: species.capybara[1] }
     const mine = state.me?.pet ?? starterAnimal
     const w = p.width,
@@ -54,16 +48,11 @@ export function landing(p, ui, state, menu) {
     c.fillRect(0, 0, w, h)
     ui.logo(margin, margin, logo, t)
     const focus = state.focus
-    const copyName = L('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint
-    const targetW = Math.min(w - 2 * margin, 580)
-    const bottom = h - Math.min(75, Math.max(52, h * 0.078))
+    const start = L('Get started', '开始体验')
+    const targetW = Math.min(w - 2 * margin, 490)
+    const bottom = h - Math.min(82, Math.max(62, h * 0.09))
     const left = (w - targetW) / 2
-    const fontW = ui.width(endpoint, 18, 450, true)
-    const font = Math.min(18, (18 * (targetW - 34)) / fontW)
-    const lines = font < 11 ? endpoint.replace('/mcp', '\n/mcp').split('\n') : [endpoint]
-    const dy = lines.length === 2 ? 19 : 0
-    const baseline = bottom - 24 - dy
-    ui.hit('copy', copyName, left - 6, baseline - 53, targetW + 12, 86 + dy, () => copy())
+    const baseline = bottom - 32
     const d = mobile
       ? Math.min(w * 0.35, (baseline - logo - margin) * 0.24)
       : Math.min(w * 0.182, (baseline - logo - margin) * 0.45, 308)
@@ -117,76 +106,39 @@ export function landing(p, ui, state, menu) {
         },
       )
     }
-    const copied = feedback > now
-    const chatCopied = copied && copiedForChat
-    if (!state.settings)
-      ui.word(
-        chatCopied ? L('Paste into ChatGPT', '粘贴到 ChatGPT') : L('Copy for ChatGPT', '复制给 ChatGPT'),
-        left + targetW,
-        baseline - 36,
-        () => copy(true),
-        {
-          key: 'chatgpt',
-          size: 14,
-          align: 'right',
-          color: chatCopied ? paper.spot : paper.ink,
-        },
-      )
-    const hot = !state.settings && ui.find(mx, my)?.key === 'copy'
-    const linkCopied = copied && !copiedForChat
-    const ink = hot || linkCopied || focus === 'copy' ? paper.spot : paper.ink
-    ui.label(
-      linkCopied ? L('Copied', '已复制') : L('Paste into Codex', '粘贴到 Codex'),
-      left,
-      baseline - 36,
-      14,
-      {
-        weight: 540,
-        color: linkCopied ? ink : paper.muted,
-      },
-    )
-    lines.forEach((line, i) =>
-      ui.label(line, left, baseline + i * dy, Math.max(11, font), { mono: true, weight: 450, color: ink }),
-    )
-    ui.rule(left, bottom, left + targetW, bottom, ink, 1.2)
-    c.save()
-    c.translate(left + targetW - 12, baseline)
-    c.strokeStyle = ink
-    c.lineWidth = 1.6
-    c.lineJoin = 'round'
-    if (linkCopied) c.stroke(new Path2D('M-8 0L-2 6L9 -7'))
-    else {
-      c.strokeRect(-4, -5, 12, 14)
-      c.stroke(new Path2D('M-7 5H-9V-10H3V-8'))
-    }
-    c.restore()
-
     if (!state.settings) {
-      ui.word(
-        L('ChatGPT Free guide', 'ChatGPT 免费版指南'),
-        left + targetW,
-        bottom + 27,
-        () => location.assign('/viewer.html?chatgpt'),
-        { size: 14, align: 'right', color: paper.muted, arrow: true },
-      )
-      if (!mobile && targetW > 330) {
-        const title = L('Download Zoo.html', '下载 Zoo.html')
-        const width = ui.word(title, left, bottom + 27, () => location.assign('/Zoo.html'), {
+      const right = left + targetW
+      const hot = ui.hit('start', start, left, bottom - 64, targetW, 64, () => location.assign('/start'))
+      const ink = hot ? paper.spot : paper.ink
+      ui.label(start, left, baseline, mobile ? 23 : 26, { weight: 550, color: ink })
+      ui.glyph('right', right - 15, baseline, 30, ink)
+      ui.rule(left, bottom, right, bottom, ink, 1.2)
+      const copied = feedback > now
+      const chatCopied = copied && copiedForChat
+      const linkCopied = copied && !copiedForChat
+      const y = bottom + 28
+      ui.word(linkCopied ? L('Link copied', '链接已复制') : L('Copy link', '复制链接'), left, y, () => copy(), {
+        key: 'copy',
+        size: 14,
+        color: linkCopied ? paper.spot : paper.muted,
+      })
+      if (!mobile && targetW > 430) {
+        ui.word(L('Download Zoo.html', '下载 Zoo.html'), w / 2 - 15, y, () => location.assign('/Zoo.html'), {
           key: 'download',
           size: 14,
+          align: 'center',
           color: paper.muted,
-          pad: 20,
         })
-        ui.glyph(
-          'save',
-          left + width + 13,
-          bottom + 26,
-          14,
-          [state.hover, state.focus].includes('download') ? paper.spot : paper.muted,
-        )
       }
+      ui.word(
+        chatCopied ? L('Paste into your AI chat', '粘贴到 AI 对话中') : L('Copy AI prompt', '复制 AI 提示词'),
+        right,
+        y,
+        () => copy(true),
+        { key: 'chatgpt', size: 14, align: 'right', color: chatCopied ? paper.spot : paper.muted },
+      )
     }
     menu.draw(w - margin, margin + logo / 2)
-    return copyName
+    return start
   }
 }

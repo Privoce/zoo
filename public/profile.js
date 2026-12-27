@@ -5,7 +5,8 @@ import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
 import { language, L } from './i18n.js'
-import { site } from './origins.js'
+import { localChoices, site } from './origins.js'
+import { cachedCatalog } from './client.js'
 import { settings } from './settings.js'
 
 const handle = location.pathname.slice(2).replace(/\/$/, '').toLowerCase()
@@ -14,28 +15,15 @@ document.title = L('Zoo · Creator', 'Zoo · 作者主页')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const { ink, muted, spot } = paper
 const state = { theme: paper }
-let record,
-  ui,
+let ui,
   audio,
   lastCall = -2000,
   copyMessage = '',
   clearMessage
-let message = L('Loading…', '正在读取…')
-
-fetch('/creators.json', { credentials: 'omit' })
-  .then(async (r) => {
-    const creators = await r.json()
-    record = creators.find(({ author }) => author.handle.toLowerCase() === handle)
-    if (location.hostname === '127.0.0.1' && r.headers.get('X-Zoo-Directory') !== 'current') {
-      const saved = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
-      record = saved.find(({ author }) => author.handle.toLowerCase() === handle) || record
-    }
-    if (record) document.title = record.author.name + ' × ' + record.animal.name + L(' — Zoo', ' · Zoo 作者主页')
-    else message = L('Profile not found', '未找到作者主页')
-  })
-  .catch(() => {
-    message = L('Unable to load profile', '暂时无法读取主页')
-  })
+const directory = cachedCatalog(localChoices().storage)?.directory ?? window.zooSnapshot?.directory
+const record = directory?.find(({ author }) => author.handle.toLowerCase() === handle)
+if (record) document.title = record.author.name + ' × ' + record.animal.name + L(' — Zoo', ' · Zoo 作者主页')
+const message = L('Profile not found', '未找到作者主页')
 
 async function copy() {
   try {

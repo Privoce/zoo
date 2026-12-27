@@ -1,4 +1,4 @@
-import { legacySite, site } from './origins.js'
+import { site } from './origins.js'
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
 import { L as message, language } from './i18n.js'
@@ -61,7 +61,7 @@ export async function readAnimals(file) {
 }
 
 import { adoptions, galleryHandle, galleryIds, sameAppearance, starterAnimal, upgradeStarter } from './starter.js'
-import { isCreatorName } from './author.js'
+import { isCreatorName, publicEmail, publicLink } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
 
@@ -71,7 +71,7 @@ const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
 
 // Older downloads kept opt-outs only in this browser. Carry one forward once,
-// before fetching RSS, only for the same animal and the default adoption.
+// only for the same animal and the default adoption.
 // Do not add animals from a different installation that used the same port.
 export function legacyOptOut(state, stored, pet) {
   return (
@@ -157,27 +157,106 @@ export function readFeed(xml, id) {
   return { animal: validShape(animal) ? animal : null, posts: [...posts.values()], ability }
 }
 
-export function client({ change, notify, storage = localStorage, widget }) {
+const catalogKey = 'zoo:catalog:v1'
+const catalogLimit = 4 * 1024 * 1024
+
+// Recheck downloaded data and local cache entries before replacing the
+// bundled copy. Reject an incomplete refresh as a unit, including bad feeds.
+function parseCatalog({ directory, feeds }) {
+  if (!Array.isArray(directory) || !feeds || Object.keys(feeds).length !== directory.length)
+    throw Error('Incomplete Zoo catalog')
+  const text = (value, limit) =>
+    typeof value === 'string' && value.length <= limit && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(value)
+  const handles = new Set()
+  const parsed = new Map()
+  for (const { author, animal } of directory) {
+    const { handle, name, bio, email, links } = author
+    const id = 'creator_' + handle
+    if (
+      typeof handle !== 'string' ||
+      handle.length > 39 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(handle) ||
+      handles.has(handle.toLowerCase()) ||
+      !name ||
+      !text(name, 36) ||
+      !text(bio, 140) ||
+      (email !== undefined && (!text(email, 254) || !publicEmail.test(email))) ||
+      !Array.isArray(links) ||
+      links.length > 5 ||
+      !links.every(
+        (link) =>
+          link.title &&
+          text(link.title, 36) &&
+          text(link.url, 2048) &&
+          publicLink(link.url)?.protocol === 'https:',
+      ) ||
+      !validShape(animal) ||
+      Object.keys(animal).some((key) => !['name', 'species', 'color', 'sketch'].includes(key)) ||
+      (id === founder ? animal.name !== 'Capybara' || animal.sketch !== undefined : isCreatorName(animal.name)) ||
+      typeof feeds[id] !== 'string'
+    )
+      throw Error('Invalid Zoo profile')
+    const feed = readFeed(feeds[id], id)
+    if (!feed.animal || !sameAppearance(animal, feed.animal)) throw Error('Mismatched Zoo feed')
+    handles.add(handle.toLowerCase())
+    parsed.set(id, feed)
+  }
+  if (!parsed.has(founder)) throw Error('Missing Zoo founder')
+  return { directory, feeds: parsed }
+}
+
+// Refreshing an old download should work offline again on the next launch.
+// A newer download has its own version and supersedes the previous cache.
+export function cachedCatalog(storage) {
+  try {
+    const item = JSON.parse(storage.getItem(catalogKey))
+    if (item && (!window.zooSnapshot || item.version === window.zooSnapshotVersion)) return parseCatalog(item)
+  } catch {
+    // Fall back to the bundle if browser storage is blocked or damaged.
+  }
+}
+
+export function client({ change, notify, storage = localStorage }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
-  const localFiles = !widget && location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
+  const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
   const snapshot = window.zooSnapshot
-  let offline = Boolean(snapshot) || (localFiles && new URLSearchParams(location.search).get('offline') === '1')
-  // Only the widget loads public data cross-origin. A local kit still reads
-  // the copies served by its launcher, including offline directory updates.
-  const source = widget?.origin ?? ''
-  const viewer = source || location.origin
-  const origin = snapshot || localFiles || viewer === legacySite ? site : viewer
+  // Every visitor receives the same reviewed artwork and posts. Adoptions
+  // only select entries in memory, including when the device is offline.
+  const cached = cachedCatalog(storage)
+  let directory =
+    cached?.directory ??
+    (Array.isArray(snapshot?.directory) && snapshot.directory.length
+      ? snapshot.directory
+      : [
+          {
+            author: { handle: 'suhan1996', name: 'Han Su' },
+            animal: { name: 'Capybara', species: 'capybara', color: species.capybara[1] },
+          },
+        ])
   let state = fresh(),
-    directory = [],
-    showingGallery = widget ? widget.view === 'gallery' : new URLSearchParams(location.search).has('gallery'),
-    cards = [],
-    timer,
-    polling = false,
-    nextPull = 0
+    showingGallery = new URLSearchParams(location.search).has('gallery'),
+    cards = []
   const hiddenPreviews = new Set()
-  const feeds = new Map()
-  const failed = new Set()
-  const save = () => storage.setItem(key, JSON.stringify(state))
+  let feeds = cached?.feeds ?? new Map()
+  if (!cached)
+    for (const [id, xml] of Object.entries(snapshot?.feeds ?? {})) {
+      try {
+        feeds.set(id, readFeed(xml, id))
+      } catch {
+        // A damaged feed must not prevent the other animals or local saves loading.
+      }
+    }
+  function save() {
+    const data = JSON.stringify(state)
+    try {
+      storage.setItem(key, data)
+    } catch (error) {
+      // A replaceable catalog must never crowd out personal edits or adoptions.
+      if (error.name !== 'QuotaExceededError' || !storage.getItem(catalogKey)) throw error
+      storage.removeItem(catalogKey)
+      storage.setItem(key, data)
+    }
+  }
   const load = () => {
     try {
       const stored = JSON.parse(storage.getItem(key))
@@ -189,6 +268,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
       ) {
         state = stored
         if (!localFiles) state.pet = upgradeStarter(state.pet, starterAnimal)
+        return true
       }
     } catch {}
   }
@@ -215,11 +295,10 @@ export function client({ change, notify, storage = localStorage, widget }) {
         author,
         adopted,
         yours: personalMilo && !adopted,
-        feedState: failed.has(id) ? 'stale' : cached ? 'ready' : offline ? 'stale' : 'pending',
+        feedState: feeds.has(id) ? 'ready' : 'stale',
         listed: true,
         galleryFile: galleryFiles.get(id),
-        feed: origin + '/feed/' + id + '.xml',
-        mcp: origin + '/mcp/' + (id === founder ? 'capi' : id),
+        feed: site + '/feed/' + id + '.xml',
       }
       if (adopted) {
         // Keep consent tied to the reviewed ability across UI language changes.
@@ -264,111 +343,53 @@ export function client({ change, notify, storage = localStorage, widget }) {
       },
     })
   }
-  async function updateDirectory() {
-    const response = await fetch(source + '/feed/library.xml', {
-      cache: 'no-cache',
-      credentials: 'omit',
-      redirect: 'error',
-      signal: AbortSignal.timeout(8500),
-    })
-    if (!response.ok) return
-    const xml = await response.text()
-    if (xml.length > 4194304 || /<!DOCTYPE/i.test(xml)) return
-    const doc = new DOMParser().parseFromString(xml, 'application/xml')
-    if (doc.querySelector('parsererror') || !doc.getElementsByTagNameNS('urn:zoo:animal', 'directory').length)
-      return
-    const next = Array.from(doc.getElementsByTagNameNS('urn:zoo:animal', 'profile'), (node) => {
-      const { author, animal } = JSON.parse(node.textContent)
-      if (
-        !validShape(animal) ||
-        !/^[a-z0-9-]{1,39}$/i.test(author.handle) ||
-        author.handle !== node.getAttribute('handle')
-      )
-        throw Error(message('Invalid creator profile.', '作者名片无效。'))
-      return { author, animal }
-    })
-    if (!next.some((c) => c.author.handle === 'suhan1996')) return
-    directory = next
-    render()
+  // Only the Adopt panel triggers a refresh. The request is identical for
+  // every visitor regardless of the animal, author or posts they look at.
+  let lastRequest = 0
+  async function refreshLibrary() {
+    const request = ++lastRequest
+    const base = localFiles || location.protocol === 'file:' ? site : location.origin
     try {
-      storage.setItem('zoo:directory', JSON.stringify(next))
-    } catch {}
-  }
-  // The launcher learns newly reviewed handles from the directory feed.
-  // Wait for that registration before requesting a newly discovered feed.
-  async function pull() {
-    await updateDirectory().catch(() => {})
-    const adopted = directory
-      .map(({ author }) => 'creator_' + author.handle)
-      .filter((id) => state.subscriptions[id])
-    const results = await Promise.allSettled(
-      adopted.map(async (id) => {
-        const res = await fetch(source + '/feed/' + id + '.xml', {
-          cache: 'no-cache',
-          credentials: 'omit',
-          redirect: 'error',
-          signal: AbortSignal.timeout(8000),
-        })
-        if (!res.ok) throw Error(message('Feed unavailable.', '暂时无法读取动态。'))
-        const data = readFeed(await res.text(), id)
-        if (!state.subscriptions[id]) return
-        if (res.headers.get('X-Zoo-Feed') === 'stale') {
-          // A restarted offline runner only has the installation snapshot.
-          // Never replace a reader's newer, cached posts with that snapshot.
-          if (!feeds.has(id)) feeds.set(id, data)
-          failed.add(id)
-          return
-        }
-        failed.delete(id)
-        feeds.set(id, data)
-        try {
-          storage.setItem('zoo:rss:' + id, JSON.stringify(data))
-        } catch {}
-      }),
-    )
-    results.forEach((result, i) => {
-      const id = adopted[i]
-      if (result.status === 'rejected' && state.subscriptions[id]) failed.add(id)
-    })
-    render()
-  }
-  // A new adoption can arrive mid-refresh. Finish the current read, then
-  // honour the pending change instead of missing the next five-minute window.
-  function schedule() {
-    clearTimeout(timer)
-    if (offline || !directory.length || document.hidden || polling) return
-    const delay = nextPull - Date.now()
-    if (delay > 0) {
-      timer = setTimeout(schedule, delay)
-      return
+      const response = await fetch(base + '/api/catalog.json', {
+        method: 'GET',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!response.ok || Number(response.headers.get('content-length')) > catalogLimit) return false
+      const text = await response.text()
+      if (request !== lastRequest || text.length > catalogLimit) return false
+      const catalog = JSON.parse(text)
+      const next = parseCatalog(catalog)
+      directory = next.directory
+      feeds = next.feeds
+      try {
+        storage.setItem(
+          catalogKey,
+          JSON.stringify({ version: window.zooSnapshotVersion, directory, feeds: catalog.feeds }),
+        )
+      } catch {
+        // Still usable in memory if the browser has no room for a cache.
+      }
+      render()
+      return true
+    } catch {
+      return false
     }
-    polling = true
-    nextPull = Infinity
-    pull().finally(() => {
-      polling = false
-      if (nextPull === Infinity) nextPull = Date.now() + 300000
-      schedule()
-    })
-  }
-  async function refresh(discover = false) {
-    render()
-    if (offline) return
-    if (discover && !polling && nextPull > Date.now()) await updateDirectory().catch(() => {})
-    schedule()
   }
   function gallery(enabled) {
     showingGallery = enabled
     hiddenPreviews.clear()
-    if (!widget) {
-      const url = new URL(location.href)
-      if (enabled) url.searchParams.set('gallery', '')
-      else url.searchParams.delete('gallery')
-      history.replaceState(null, '', url)
-    }
+    const url = new URL(location.href)
+    if (enabled) url.searchParams.set('gallery', '')
+    else url.searchParams.delete('gallery')
+    history.replaceState(null, '', url)
     render()
   }
-  async function start() {
-    load()
+  async function start({ deferSave = false } = {}) {
+    const returning = load()
     if (localFiles && window.zooSubscriptions) {
       const stored = window.zooSubscriptions
       if (legacyOptOut(state, stored, window.zooPet)) {
@@ -387,54 +408,11 @@ export function client({ change, notify, storage = localStorage, widget }) {
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
-    if (snapshot) {
-      directory = snapshot.directory
-      for (const [id, xml] of Object.entries(snapshot.feeds)) feeds.set(id, readFeed(xml, id))
-      return refresh()
-    }
-    try {
-      const response = await fetch(source + '/creators.json', {
-        credentials: 'omit',
-        cache: 'no-cache',
-        redirect: 'error',
-        signal: AbortSignal.timeout(6000),
-      })
-      if (!response.ok) throw Error()
-      if (localFiles && response.headers.get('X-Zoo-Offline') === '1') offline = true
-      directory = await response.json()
-      try {
-        if (localFiles && response.headers.get('X-Zoo-Directory') !== 'current') {
-          const remembered = JSON.parse(storage.getItem('zoo:directory') || 'null')
-          if (remembered?.length) directory = remembered
-        }
-        storage.setItem('zoo:directory', JSON.stringify(directory))
-      } catch {}
-    } catch {
-      directory = JSON.parse(storage.getItem('zoo:directory') || '[]')
-      if (!directory.length)
-        directory = [
-          {
-            author: { handle: 'suhan1996', name: 'Han Su' },
-            animal: { name: 'Capybara', species: 'capybara', color: species.capybara[1] },
-          },
-        ]
-    }
-    for (const id of Object.keys(state.subscriptions)) {
-      try {
-        const data = JSON.parse(storage.getItem('zoo:rss:' + id))
-        if (data?.posts) feeds.set(id, data)
-      } catch {}
-    }
-    if (offline && state.subscriptions[founder] && !feeds.has(founder)) {
-      // The packaged snapshot is a local file. The normal /feed/ routes
-      // would ask an online launcher to contact the public library.
-      try {
-        const snapshot = await fetch('/feed.xml', { credentials: 'omit', redirect: 'error' })
-        if (snapshot.ok) feeds.set(founder, readFeed(await snapshot.text(), founder))
-      } catch {}
-    }
-    save()
-    return refresh()
+    // Visiting the landing page or previewing a starter is not a choice.
+    // Only persist once the visitor has a Zoo or explicitly uses an animal.
+    if (!deferSave || returning) save()
+    render()
+    return { returning: Boolean(returning) }
   }
   async function persist(name, value) {
     if (!localFiles) return
@@ -481,14 +459,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
       else delete next[target]
       await persist('subscriptions.js', next)
       state.subscriptions = next
-      if (!adopted) {
-        if (showingGallery) hiddenPreviews.add(target)
-        if (!snapshot) feeds.delete(target)
-        failed.delete(target)
-        storage.removeItem('zoo:rss:' + target)
-      } else {
-        nextPull = 0
-      }
+      if (!adopted && showingGallery) hiddenPreviews.add(target)
     } else if (path === 'ability') {
       state.ability = { trigger: data.trigger, prompt: data.prompt, line: data.line }
     } else if (path === 'remove') {
@@ -553,20 +524,16 @@ export function client({ change, notify, storage = localStorage, widget }) {
       render()
     }
   })
-  document.addEventListener('visibilitychange', schedule)
-  window.addEventListener('online', () => {
-    nextPull = 0
-    schedule()
-  })
   return {
     start,
-    refresh,
+    refresh: render,
+    refreshLibrary,
     api,
     publicCard,
     download,
     importFile,
     gallery,
-    standalone: Boolean(snapshot),
+    standalone: location.protocol === 'file:',
     watchDraft,
     localFiles,
     get petRevision() {

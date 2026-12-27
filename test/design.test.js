@@ -11,7 +11,7 @@ import {
 } from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
 
-test('Edit carries only the personal drawing into chat, including across a fresh widget', () => {
+test('Edit carries only the personal drawing into chat', () => {
   const pet = {
     id: 'mine',
     name: '银河',
@@ -23,7 +23,7 @@ test('Edit carries only the personal drawing into chat, including across a fresh
     subscriptions: ['creator_suhan1996'],
     author: { email: 'private@example.com' },
   }
-  for (const options of [{ inChat: true }, {}]) {
+  for (const options of [{ viewer: 'https://zoo.voce.chat' }, {}]) {
     const prompt = editPrompt(pet, options)
     assert.doesNotMatch(prompt, /personal notes|private|creator_|submit_character|share_link|subscriptions/)
     const current = JSON.parse(prompt.split('\n').at(-1))
@@ -146,4 +146,17 @@ test('an offline edit carries only the personal drawing and accepts data without
     'https://zoo.voce.chat/viewer.html#design=1&name=Pip&name=Other',
   ])
     assert.throws(() => readReply(bad))
+})
+
+test('the shared start URL carries a new animal or just a name, keeping the original artwork', () => {
+  const pet = { ...starterAnimal, sketch: 'function drawAnimal(p,z){p.circle(0,0,60)}' }
+  const rename = readReply('https://zoo.voce.chat/start#design=1&name=Bunny')
+  const bunny = designPreview(pet, rename)
+  assert.deepEqual(bunny, { ...pet, name: 'Bunny' })
+  assert.deepEqual(designPreview(bunny, { color: '#ffaacc' }), { ...bunny, color: '#ffaacc' })
+  assert.deepEqual(readReply('https://zoo.voce.chat/start#design=1&species=fox&color=91d9bd&name=Pip'), {
+    name: 'Pip',
+    color: '#91d9bd',
+    species: 'fox',
+  })
 })

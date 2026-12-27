@@ -4,9 +4,9 @@
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
-Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter**. Pick an animal and choose **Copy to edit this look**. Paste the prompt into your current AI chat. Paste each reply back into the open preview to see your changes. A connected ChatGPT widget offers **Continue in chat**. In the desktop Zoo folder, Codex or Claude Code can send each revision straight to the preview. Choose **Save** to keep the result or **Use as is** to keep an unchanged starter. Adoptions stay in place.
+Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter**. Pick an animal and choose **Copy to edit this look**. Paste the prompt into your current AI chat. Paste each reply back into the open preview to see your changes. In the desktop Zoo folder, Codex or Claude Code can send each revision straight to the preview. Choose **Save** to keep the result or **Use as is** to keep an unchanged starter. Adoptions stay in place.
 
-Every animal’s **•••** menu offers **Copy feed link**, **Local ability**, **Copy MCP link** and **Export .js**. The links point to the matching public Library entry. A private drawing with no matching entry has no public links. Open **Settings** for the combined Zoo Feed and sound controls.
+Open the animal’s **•••** menu to export the drawing as a p5.js sketch.
 
 ## Make your first sketch
 
@@ -27,35 +27,29 @@ function drawAnimal(p, z) {
 ```
 
 - **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo.voce.chat/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
-- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. In the ChatGPT widget, choose **Continue in chat** or ask directly in the same conversation. Refine the preview and press **Save** when you’re ready.
+- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. Open the preview link in the same browser. In Zoo.html, paste the reply back into Zoo. Refine the preview and press **Save** when you’re ready.
 - **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor. For a `ZOO/2` sketch, edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
 ## Edit in a local folder
 
 On your computer, open the extracted Zoo folder in Codex or Claude Code. Choose **My character → Edit → Copy desktop prompt**. Its `AGENTS.md` and `CLAUDE.md` guide the assistant. Ask for a change in plain language. With Node.js 24, Zoo can preview and save offline without installing packages. Your AI client may still use a cloud model.
 
-[ChatGPT mobile cannot open your computer’s folder directly](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt). On your phone, open [My character](https://zoo.voce.chat/viewer.html?mine) in a browser, copy the prompt from **Edit**, and paste it into chat. Return to that browser to open the preview and save. The browser and your computer’s folder have separate saves.
+On your phone, open [Zoo](https://zoo.voce.chat/start) in a browser. Copy the prompt from **My character → Edit** and paste it into chat. Open the preview link in that browser to preview and save. The phone browser and your computer’s folder have separate saves.
 
 1. Run `node edit.mjs show` to read and validate `mine.js` as data. Never execute it to inspect the drawing.
-2. Run `node run.mjs --offline` and keep it running. Use the address it prints, or reuse the viewer already running from this folder. The regular `node run.mjs` also fetches RSS updates.
+2. Run `node run.mjs --offline` and keep it running. Use the address it prints, or reuse the viewer already running from this folder.
 3. Pass a JSON object with all unsaved changes on standard input to `node edit.mjs preview http://127.0.0.1:PORT/`. Replace `PORT` with the actual port. For example, after a rename and a recolor, send `{"name":"Iris","color":"#9025ce"}`. Leave out unchanged fields so a custom sketch survives.
 4. Open the returned local URL, including `?offline=1`. Only the owner presses **Save**. Run `node edit.mjs show` again to verify the saved animal.
 
 ## Submit your drawing
 
-Choose **My character → Ready to publish? → Copy prompt**. The prompt includes your current animal’s name, species, color and any custom drawing. Check the source and comments for private information before pasting into ChatGPT or another AI connected to [Zoo Library MCP](https://zoo.voce.chat/mcp). Copying submits nothing. Inside a chat widget, choose **Continue in chat** if available or follow the prompt on the canvas.
+Choose **My character → Ready to publish?**, enter your public display name and choose **Review**. Check the name, species, color and optional sketch. Read the comments for private details. Choose **Submit for review** only when you agree to make this work public. A public GitHub pull request can expose your credit, source and comments even if the maintainer declines it. See the [submission guide](../animals/README.md).
 
-If you’ve already confirmed your design in chat or Codex can read your local `mine.js`, just say “Submit my animal to Zoo under the name River.” Your public author name is the only detail you supply. Your AI shows you the full draft before sending it for review. **Your credit, drawing code, comments and submission history will be public even if Zoo declines your animal.**
-
-Once you explicitly agree to make the draft public, your AI submits it to Zoo and confirms receipt in chat. If approved, your animal will appear in the [Library](https://zoo.voce.chat/viewer.html?library). Keep this chat for sharing links. Zoo gives your AI a private receipt only on the first submission.
-
-## Share a link
-
-Choose **My character → Have something to share? → Copy prompt**. Paste it into the original chat and send a public URL. The AI prepares a title and category and previews the post. You can preview a link anytime. Once your own animal is live and you explicitly agree to make the post public, your AI uses the original receipt to submit the link. The post and its history will be public even if Zoo declines it. Approved links appear in your animal’s feed.
+**Have something to share?** formats private [link notes](preview.md). They stay out of your submission and the public feed.
 
 ## Adopt an animal
 
-Open [Settings → Adopt an animal](https://zoo.voce.chat/viewer.html?library) to browse. **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
+Every time you open [Settings → Adopt an animal](https://zoo.voce.chat/viewer.html?library), Zoo checks the latest approved public catalog over HTTPS. This works in downloaded copies too. The request is the same for everyone and carries no credentials or personal data. Offline, Zoo uses the local catalog. **Adopt** and **Remove from my Zoo** affect only your own canvas. Capybara is the only default adoption.
 
 If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo.voce.chat/@zoo-milo) alongside it.
 
@@ -96,7 +90,7 @@ The function may contain up to 8,192 UTF-8 bytes. Zoo checks up to 400 drawing c
 
 ## What Zoo shares
 
-The `animal.sketch` field of your public profile contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Zoo distributes this field through the directory, your animal's MCP and the `zoo:sketch` element of the RSS channel. It is independent of any optional local AI ability.
+The `animal.sketch` field of your public profile contains only the drawing function as a JSON string. The header and standalone player stay out of the profile. Zoo includes the drawing in the shared public catalog after approval and deployment. It is independent of any optional local AI ability.
 
 To adapt an existing p5 sketch, move its drawing into `drawAnimal`, replace `millis()/1000` with `z.t`, and scale its coordinates around the origin. Leave out setup, canvas creation, background clearing and event handlers. A regular unrestricted p5.js program cannot be dropped directly into Zoo.
 
@@ -106,4 +100,4 @@ Every reviewed profile in `animals/` enters Library when the change reaches prod
 
 Use lowercase letters, digits and single hyphens in these filenames, up to 35 characters before `.js`. Stems of exactly 16 hexadecimal digits are reserved for guest submissions. Include the `// ZOO/2` header and a valid `drawAnimal` function. Only the drawing before `// ZOO:PLAYER` is read.
 
-When you [submit your drawing in chat](#submit-your-drawing), Zoo includes it in your profile with your chosen credit. You don’t need to add a separate gallery file.
+When you [submit your drawing in Zoo](#submit-your-drawing), Zoo includes it in your profile with your chosen credit. You don’t need to add a separate gallery file.

@@ -5,11 +5,12 @@ import { createServer } from 'node:http'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { createZoo } from '../src/server.js'
-import { creatorFeed, directoryRss, rss } from '../src/library.js'
+import { creatorFeed, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
 import { designURL } from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
+import { site, startURL } from '../public/origins.js'
 
 mkdirSync('test-results', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
@@ -23,7 +24,7 @@ const publishLabel = 'Ready to publish?'
 const shareLabel = 'Have something to share?'
 const publishLabelZh = '想发布你的动物吗？'
 const shareLabelZh = '有什么想分享的吗？'
-const animalTools = ['Copy feed link', 'Local ability', 'Copy MCP link', 'Export .js']
+const animalTools = ['Copy feed link', 'Local ability', 'Export .js']
 const pages = [],
   errors = [],
   forbidden = [],
@@ -152,11 +153,12 @@ async function canvas(width, height, locale = 'en-US') {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|mcp|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:milo|vela|yuzu)\.js|creators\.json|Zoo\.html|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:milo|vela|yuzu)|library)\.xml)$/
+      /^\/(?:|start|mcp|api\/catalog\.json|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:milo|vela|yuzu)\.js|Zoo\.html|viewer\.html)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
-      (url.pathname.startsWith('/feed/') && (url.search || request.headers().cookie)) ||
+      (url.pathname === '/api/catalog.json' &&
+        (url.search || request.headers().cookie || request.headers().referer)) ||
       request.headers().authorization ||
       !asset.test(url.pathname)
     ) {
@@ -268,8 +270,11 @@ async function openTools(page) {
   await click(page, '•••')
   await label(page, animalTools[0])
   const visible = await page.evaluate(() => window.paintedText.map((t) => t.text))
-  assert.deepEqual(visible.slice(visible.indexOf('•••') + 1, visible.indexOf('•••') + 5), animalTools)
-  for (const item of ['Zoo Feed', 'Turn sound on', 'MCP', 'Ability', 'Remove preview'])
+  assert.deepEqual(
+    visible.slice(visible.indexOf('•••') + 1, visible.indexOf('•••') + 1 + animalTools.length),
+    animalTools,
+  )
+  for (const item of ['Zoo Feed', 'Turn sound on', 'Copy MCP link', 'Ability', 'Remove preview'])
     assert.ok(!visible.includes(item), item + ' should not be in the menu')
 }
 
@@ -308,8 +313,8 @@ async function start(width, height, screenshot) {
   await surface(page)
   if (width < 600) {
     await openTools(page)
-    await click(page, 'Copy MCP link')
-    assert.equal(await page.evaluate(() => window.copied), base + '/mcp/capi')
+    await click(page, 'Copy feed link')
+    assert.equal(await page.evaluate(() => window.copied), site + '/feed/creator_suhan1996.xml')
     await click(page, '•••')
     await click(page, 'Local ability')
     await label(page, /After an hour/)
@@ -354,8 +359,8 @@ function chatGuides(zh = false) {
       id: 'edit',
       tool: /viewer\.html#design=1/,
     },
-    { action: publish, title: publish, id: 'publish', tool: /submit_character/ },
-    { action: share, title: share, id: 'share', tool: /share_link/ },
+    { action: publish, title: publish, id: 'publish' },
+    { action: share, title: share, id: 'share' },
   ]
 }
 
@@ -432,25 +437,40 @@ async function personalPanel(page, screenshot) {
   await home(page)
 }
 
+async function typeInto(page, field, text) {
+  await click(page, field)
+  await page.getByRole('textbox', { name: field, exact: true }).fill(text)
+  await page.keyboard.press('Enter')
+  await nextPaint(page)
+}
+
 async function chatActions(page, animal, zh = false) {
   const copy = zh ? '复制提示词' : 'Copy prompt'
   const requests = []
   const track = (request) => requests.push(request.url())
+  const sent = []
+  // The fixture intercepts only the local route. The context blocks all remote writes.
+  await page.route(base + '/api/characters', async (route) => {
+    const req = route.request()
+    sent.push({ method: req.method(), body: req.postDataJSON(), headers: await req.allHeaders() })
+    await route.fulfill({ status: 202, json: { state: 'queued', handle: 'zoo-1234567890abcdee' } })
+  })
   const before = await page.evaluate(() => localStorage.getItem('zoo:local:v1'))
   const suffix = zh ? '-zh' : page.viewportSize().width < 600 ? '-mobile' : ''
   page.on('request', track)
+  const expected = animal.sketch ? { ...animal, sketch: animal.sketch.replace(/^\/\/.*\n/, '') } : animal
   for (const { action, title, id, tool } of chatGuides(zh)) {
     const previous = await page.evaluate(() => window.copied)
     // Test both ends of the full-width rows. Touch the arrow on mobile.
     const row = await label(page, action)
     const { width } = page.viewportSize()
     await tap(page, width < 600 ? { x: width - 30, y: row.y } : row)
-    await label(page, copy)
     await label(page, title)
     await noManualEditor(page)
     await surface(page)
     assert.equal(await page.evaluate(() => window.copied), previous, 'Opening a page must not copy anything')
     const labels = await page.evaluate(() => window.paintedText.map((t) => t.text))
+    await photo(page, id + '-chat' + suffix)
     if (id === 'edit') {
       assert.ok(labels.join('').includes(animal.name), 'The guide names the animal being edited')
       const guide = labels.join(zh ? '' : ' ')
@@ -458,38 +478,54 @@ async function chatActions(page, animal, zh = false) {
       assert.match(guide, zh ? /手机.*复制链接/ : /phone.*copy the link/i)
       assert.ok(!labels.includes(zh ? '复制电脑版提示词' : 'Copy desktop prompt'))
       await label(page, zh ? '「把我家动物的毛色改成淡紫色。」' : '“Give my animal a lavender coat.”')
-    }
-    for (const field of ['GitHub username', 'GitHub 用户名', 'Display name', '显示名', 'URL', 'Review', '预览'])
-      assert.ok(!labels.includes(field))
-    await photo(page, id + '-chat' + suffix)
-    await click(page, copy)
-    await label(page, zh ? '粘贴到 AI 对话中' : 'Paste into your AI chat')
-    const prompt = await page.evaluate(() => window.copied)
-    assert.match(prompt, tool)
-    assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
-    if (id === 'edit') {
+      await click(page, copy)
+      await label(page, zh ? '粘贴到 AI 对话中' : 'Paste into your AI chat')
+      const prompt = await page.evaluate(() => window.copied)
+      assert.match(prompt, tool)
+      assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
       assert.ok(prompt.includes('https://zoo.voce.chat/viewer.html#design=1'))
       assert.match(prompt, zh ? /只用文字/ : /reply in text only/i)
       assert.doesNotMatch(prompt, /design_animal|&color=b7a4df/)
       assert.doesNotMatch(prompt, /submit_character|share_link|confirmPublic|private drawing note|Capybara|Yuzu/)
       const target = JSON.parse(prompt.trimEnd().split('\n').at(-1))
-      const expected = animal.sketch ? { ...animal, sketch: animal.sketch.replace(/^\/\/.*\n/, '') } : animal
       assert.deepEqual(target, expected, 'Only the current animal’s editable drawing goes into chat')
     } else if (id === 'publish') {
-      const lines = prompt.trimEnd().split('\n')
-      assert.deepEqual(JSON.parse(lines.pop()), animal)
-      const instructions = lines.join('\n')
-      assert.match(instructions, /confirmPublic.*false/)
-      assert.match(instructions, zh ? /署名|名字|名称/ : /name/i)
+      const review = zh ? '预览投稿' : 'Review'
+      const submit = zh ? '提交审核' : 'Submit for review'
+      const name = zh ? '小溪' : 'River'
+      assert.doesNotMatch(labels.join(' '), /GitHub username|Email|邮箱|用户名/)
+      await typeInto(page, zh ? '公开署名' : 'Public author name', name)
+      await click(page, review)
+      await label(page, submit)
+      const preview = await page.evaluate(() => window.paintedText.map((t) => t.text).join(''))
+      assert.ok(preview.includes(name) && preview.includes(animal.name) && preview.includes('GitHub'))
+      assert.ok(!preview.includes('private drawing note'))
+      assert.deepEqual(requests, [], 'Editing and reviewing must not submit or fetch anything')
+      await photo(page, 'review' + suffix)
+      await click(page, submit)
+      await label(page, zh ? '已提交审核' : 'Submitted for review')
+      assert.equal(sent.length, 1)
+      const [{ method, body, headers }] = sent
+      assert.equal(method, 'POST')
+      assert.equal(headers['content-type'], 'application/json')
+      for (const header of ['authorization', 'cookie', 'referer']) assert.equal(headers[header], undefined)
+      assert.deepEqual(body, { author: { name }, animal: expected, confirmPublic: true })
+      await page.keyboard.press('Escape')
+      await label(page, review)
     } else {
-      assert.doesNotMatch(prompt, /"species"|"color"|"sketch"|drawAnimal/)
-      assert.ok(!prompt.includes(animal.color))
+      const link = 'https://example.org/reading'
+      const note = zh ? '一起看吧' : 'Something to read'
+      await typeInto(page, zh ? '链接' : 'Link', link)
+      await typeInto(page, zh ? '留言' : 'Note', note)
+      await click(page, zh ? '复制分享内容' : 'Copy link note')
+      await label(page, zh ? '已复制分享内容' : 'Note copied')
+      assert.equal(await page.evaluate(() => window.copied), [animal.name, note, link].join('\n'))
     }
     await page.keyboard.press('Escape')
     await label(page, '•••')
   }
   page.off('request', track)
-  assert.deepEqual(requests, [], 'The chat handoffs must not submit or fetch anything')
+  assert.deepEqual(requests, [base + '/api/characters'], 'Only confirming a public character may send a request')
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), before)
 }
@@ -578,11 +614,12 @@ async function invite(page, native, zh = false) {
     await click(page, action)
     assert.equal(await page.evaluate(() => window.copied), undefined)
   }
+  await click(page, zh ? '复制链接' : 'Copy link')
+  assert.equal(await page.evaluate(() => window.copied), startURL)
   await click(page, copy)
   await label(page, zh ? '提示词已复制' : 'Prompt copied')
   const prompt = await page.evaluate(() => window.copied)
-  assert.match(prompt, zh ? /设置/ : /set up/i)
-  assert.ok(prompt.includes('https://zoo.voce.chat/mcp'))
+  assert.equal(prompt, (zh ? '帮我设置自己的 Zoo' : 'Help me set up my Zoo') + '\n' + startURL)
   assert.doesNotMatch(
     prompt,
     /localhost|127\.0\.0\.1|#design|drawAnimal|creator_|zoo_(web|mcp|hook|feed)_|兔子|Yuzu/i,
@@ -597,27 +634,35 @@ async function landing(width, height, name) {
   await mockClipboard(page)
   await mockShare(page, width < 600 ? 'supported' : 'absent')
   await page.goto(base)
-  const url = 'https://zoo.voce.chat/mcp'
-  await label(page, url)
+  await label(page, 'Get started')
   assert.ok(await page.evaluate(() => window.paintedText.every((t) => !['Milo', 'Capybara'].includes(t.text))))
   await surface(page)
   await photo(page, name)
-  await click(page, url)
-  await label(page, 'Copied')
-  assert.equal(await page.evaluate(() => window.copied), url)
-  await click(page, 'Copy for ChatGPT')
-  await label(page, 'Paste into ChatGPT')
+  await click(page, 'Copy link')
+  await label(page, 'Link copied')
+  assert.equal(await page.evaluate(() => window.copied), startURL)
+  await click(page, 'Copy AI prompt')
+  await label(page, 'Paste into your AI chat')
   const message = await page.evaluate(() => window.copied)
-  assert.ok(message.includes(url) && message.includes('No installation'))
+  assert.equal(message, 'Help me set up my Zoo\n' + startURL)
   if (width >= 600) {
     const download = page.waitForEvent('download')
     await click(page, 'Download Zoo.html')
     assert.equal((await download).suggestedFilename(), 'Zoo.html')
   }
-  const guide = await label(page, 'ChatGPT Free guide')
+  const guide = await label(page, 'Get started')
   if (width < 600) await page.touchscreen.tap(guide.x, guide.y)
   else await page.mouse.click(guide.x, guide.y)
-  await page.waitForURL(base + '/viewer.html?chatgpt')
+  await page.waitForURL(base + '/start')
+  await label(page, 'Choose a starter')
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+  await click(page, 'Rabbit')
+  await label(page, 'Copy to edit this look')
+  await click(page, 'Use as is')
+  await home(page, ['Capybara', 'Lumi'])
+  await page.reload()
+  await home(page, ['Capybara', 'Lumi'])
+  await page.goto(base + '/viewer.html?chatgpt')
   await label(page, 'Copy prompt')
   assert.equal(page.url(), base + '/viewer.html?chatgpt')
   const copy = await label(page, 'Copy prompt')
@@ -625,23 +670,22 @@ async function landing(width, height, name) {
   await click(page, 'Copy prompt')
   await label(page, 'Paste into ChatGPT')
   const prompt = await page.evaluate(() => window.copied)
-  assert.equal(prompt, message)
+  assert.ok(prompt.includes(site + '/viewer.html#design=1') && prompt.includes('No installation'))
   assert.equal(await page.evaluate(() => window.draft), undefined)
-  // Use a normal text reply from an unconnected chat. No MCP or login.
+  // Preview a reply from an ordinary chat without installing anything.
   const example = new URL(prompt.match(/\]\((https:\/\/[^)]+)\)/)[1])
   assert.equal(example.origin, 'https://zoo.voce.chat')
   await page.goto(base + example.pathname + example.hash)
   await label(page, 'Pip')
   await label(page, 'Save')
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Milo')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Lumi')
   await click(page, 'Save')
   await home(page, ['Capybara', 'Pip'])
   await page.reload()
   await home(page, ['Capybara', 'Pip'])
-  await page.evaluate(() => localStorage.removeItem('zoo:local:v1'))
   await page.goto(base + '/mcp')
-  assert.equal(page.url(), base + '/viewer.html')
-  await home(page)
+  assert.equal(page.url(), base + '/start')
+  await home(page, ['Capybara', 'Pip'])
   await page.goto(base)
   await settingsLink(page, 'Adopt an animal', 'library')
   for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
@@ -650,20 +694,6 @@ async function landing(width, height, name) {
   await page.goto(base)
   await settingsLink(page, 'Share Zoo', 'invite')
   await invite(page, width < 600)
-  // Existing links to the ChatGPT setup page still work independently.
-  await page.goto(base + '/viewer.html?chatgpt')
-  await label(page, 'Download Zoo.html')
-  const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(' '))
-  assert.match(setup, /ChatGPT Free.*No plugin needed.*phone.*browser/i)
-  await photo(page, 'chatgpt-setup-' + width)
-  await click(page, 'Connect with MCP')
-  await click(page, 'Copy link & open Plugins')
-  await label(page, 'Copied')
-  assert.equal(await page.evaluate(() => window.copied), url)
-  assert.equal(await page.evaluate(() => window.draft), 'https://chatgpt.com/plugins')
-  await click(page, 'Play in this browser')
-  await home(page)
-  assert.equal(new URL(page.url()).search, '')
 }
 
 async function languages() {
@@ -700,14 +730,17 @@ async function languages() {
     await page.keyboard.press('Escape')
     await click(page, '•••')
     await click(page, copy)
-    assert.equal(await page.evaluate(() => window.copied), base + '/feed/creator_zoo-yuzu.xml')
+    assert.equal(await page.evaluate(() => window.copied), site + '/feed/creator_zoo-yuzu.xml')
   }
 
   await page.goto(base)
-  await check('zh', '粘贴到 Codex', null)
+  await check('zh', '开始体验', null)
+  await click(page, '复制 AI 提示词')
+  await label(page, '粘贴到 AI 对话中')
+  assert.equal(await page.evaluate(() => window.copied), '帮我设置自己的 Zoo\n' + startURL)
   await photo(page, 'locale-home-zh')
   await switchTo('English')
-  await check('en', 'Paste into Codex', 'en')
+  await check('en', 'Get started', 'en')
   await page.goto(base + '/@zoo-yuzu')
   await check('en', 'Han Su', 'en')
   await switchTo('中文')
@@ -787,6 +820,7 @@ async function languages() {
   await label(page, '在浏览器里玩')
   const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(''))
   assert.match(setup, /ChatGPT 免费版.*无需安装插件.*手机.*网页版/)
+  assert.doesNotMatch(setup, /MCP/)
   await click(page, '复制提示词')
   await label(page, '粘贴到 ChatGPT')
   const prompt = await page.evaluate(() => window.copied)
@@ -844,12 +878,16 @@ async function emptyFeeds() {
   await openSettings(page)
   await click(page, 'Zoo Feed')
   await label(page, 'No news from your animals yet.')
-  await page.route('**/feed/creator_suhan1996.xml', (route) => route.fulfill({ status: 503, body: '' }))
-  await page.reload()
-  await home(page)
-  await openPet(page, 'Capybara')
-  await click(page, 'Feed')
-  await label(page, 'Could not refresh the feed.')
+}
+
+function catalog(cards) {
+  const feeds = {}
+  const directory = cards.map(({ author, animal, posts }) => {
+    const id = 'creator_' + author.handle
+    feeds[id] = rss(creatorFeed({ ...animal, author, id, posts }, base))
+    return { author, animal }
+  })
+  return { directory, feeds }
 }
 
 async function readNewsletter() {
@@ -862,20 +900,11 @@ async function readNewsletter() {
     category: 'news',
     publishedAt: new Date(Date.UTC(2026, 0, 1, index)).toISOString(),
   }))
-  const feed = () =>
-    rss(creatorFeed({ ...founder.animal, id: 'creator_suhan1996', author: founder.author, posts }, base))
-  await page.route('**/feed/creator_suhan1996.xml', (r) =>
-    r.fulfill({ body: feed(), contentType: 'application/rss+xml' }),
+  // Use a bundled, public snapshot with no external page or media requests.
+  const snapshot = catalog([{ ...founder, posts }])
+  await page.route(base + '/zoo-data.js', (route) =>
+    route.fulfill({ body: 'window.zooSnapshot = ' + JSON.stringify(snapshot), contentType: 'text/javascript' }),
   )
-  let attempts = 0
-  await page.route('https://example.org/reading-1', (r) => {
-    if (++attempts === 1) return r.abort()
-    return r.fulfill({
-      contentType: 'text/html',
-      headers: { 'access-control-allow-origin': base },
-      body: '<title>Local preview</title><p>This text is a local fixture for the preview.</p>',
-    })
-  })
   await page.goto(base + '/viewer.html')
   await home(page)
   await openSettings(page)
@@ -887,113 +916,21 @@ async function readNewsletter() {
   await page.mouse.wheel(0, 700)
   const row = await label(page, 'Studio 1')
   await click(page, 'Studio 1')
-  await label(page, 'Load preview')
-  assert.equal(attempts, 0)
-  await click(page, 'Load preview')
-  await label(page, 'Preview unavailable.')
-  await click(page, 'Retry preview')
-  await label(page, 'Local preview')
-  assert.equal(attempts, 2)
+  await label(page, 'Open link')
+  assert.ok(
+    await page.evaluate(() => window.paintedText.every((t) => !/Load preview|Retry preview/.test(t.text))),
+  )
+  await click(page, 'Summarize pasted text')
+  await typeInto(page, 'Excerpt', 'A short note about drawing with a clock.')
+  await click(page, 'Summarize locally')
+  await label(page, /A short note/)
+  assert.equal(await page.evaluate(() => window.draft), undefined)
+  await click(page, 'Open link')
+  assert.equal(await page.evaluate(() => window.draft), posts[0].url)
   await page.keyboard.press('Escape')
   await label(page, 'Studio 2')
-  const restored = await label(page, 'Local preview')
-  assert.ok(Math.abs(restored.y - row.y) < 4, 'Expected reading position ' + row.y + ', got ' + restored.y)
-
-  // Keep the same RSS GUID but change the destination while its detail is open.
-  // No preview of the replacement is allowed without a new click.
-  await page.route('https://example.org/reading-2', (route) =>
-    route.fulfill({
-      contentType: 'text/plain',
-      headers: { 'access-control-allow-origin': base },
-      body: 'A short note about drawing with a clock.',
-    }),
-  )
-  await click(page, 'Studio 2')
-  await click(page, 'Load preview')
-  await label(page, /A short note/)
-  posts[1].url = 'https://example.org/changed'
-  await page.clock.fastForward(301000)
-  await label(page, 'Load preview')
-  await click(page, 'Summarize pasted text')
-  posts[1].url = 'https://example.org/revised'
-  await page.clock.fastForward(301000)
-  await label(page, /The link changed/)
-  await page.keyboard.press('Escape')
-  await label(page, 'Load preview')
-  posts.splice(1, 1)
-  await page.clock.fastForward(301000)
-  await label(page, 'This link is no longer in the feed.')
-  await page.keyboard.press('Escape')
-  await label(page, 'Local preview')
-}
-
-async function pollingAcrossReadoption() {
-  const page = await canvas(390, 844)
-  await page.clock.install()
-  const id = 'creator_suhan1996'
-  let count = 0
-  let stale = false
-  const feed = () =>
-    rss(
-      creatorFeed(
-        {
-          ...founder.animal,
-          id,
-          author: founder.author,
-          posts: stale
-            ? []
-            : [
-                {
-                  id: 1,
-                  publishedAt: '2026-12-01T10:00:00Z',
-                  title: 'Edition ' + count,
-                  url: 'https://example.org/1',
-                  category: 'web',
-                },
-              ],
-        },
-        base,
-      ),
-    )
-  await page.route('**/feed/' + id + '.xml', (route) => {
-    count++
-    return route.fulfill({
-      contentType: 'application/rss+xml',
-      headers: stale ? { 'x-zoo-feed': 'stale' } : {},
-      body: feed(),
-    })
-  })
-  await page.goto(base + '/viewer.html')
-  await home(page)
-  await openPet(page, 'Capybara')
-  await click(page, 'Feed')
-  await label(page, 'Edition 1')
-  await page.keyboard.press('Escape')
-  await click(page, 'Remove from my Zoo')
-  await label(page, 'Adopt')
-  await page.keyboard.press('Escape')
-  await home(page, ['Milo'])
-  await page.clock.fastForward(315000)
-  await nextPaint(page)
-  assert.equal(count, 1, 'removing an animal stops RSS polling')
-  await openLibrary(page)
-  await click(page, 'Capybara')
-  await click(page, 'Adopt')
-  await click(page, 'Feed')
-  await label(page, 'Edition 2')
-  await page.clock.fastForward(288000)
-  await nextPaint(page)
-  assert.equal(count, 2)
-  await page.clock.fastForward(15000)
-  await label(page, 'Edition 3')
-  stale = true
-  await page.clock.fastForward(301000)
-  await label(page, 'Could not refresh. Showing saved posts.')
-  await label(page, 'Edition 3')
-  stale = false
-  await page.clock.fastForward(301000)
-  await label(page, 'Edition 5')
-  assert.equal(count, 5)
+  const restored = await label(page, 'Studio 1')
+  assert.ok(Math.abs(restored.y - row.y) < 4, 'Returning from a post preserves the reading position')
 }
 
 async function narrowKeyboard() {
@@ -1072,9 +1009,20 @@ async function narrowKeyboard() {
     }
     assert.equal(await field.getAttribute('aria-label'), action)
     await page.keyboard.press('Enter')
-    await label(page, 'Copy prompt')
     await label(page, title)
     await noManualEditor(page)
+    if (id !== 'edit') {
+      const fieldName = id === 'publish' ? 'Public author name' : 'Link'
+      await label(page, fieldName)
+      await page.keyboard.press('Tab')
+      await nextPaint(page)
+      assert.equal(await field.getAttribute('aria-label'), fieldName)
+      await page.keyboard.press('Escape')
+      await label(page, '•••')
+      await page.keyboard.press('Escape')
+      await home(page)
+      continue
+    }
     for (const target of ['Copy prompt', 'Back', 'Close', 'Copy prompt']) {
       await page.keyboard.press('Tab')
       await nextPaint(page)
@@ -1229,6 +1177,61 @@ async function designDraft() {
   await home(page, ['Capybara', 'Pip'])
   assert.deepEqual(await stored(), { ...initial, pet: { ...pet, color: '#be91d9' } })
   assert.equal(page.url(), viewer)
+}
+
+// A name-only chat edit must keep the personal drawing, even if its old
+// name was the starter's. Check the label actually painted on the field.
+async function renameDrawing() {
+  const page = await canvas(1200, 800)
+  const pet = {
+    name: 'Milo',
+    species: 'cat',
+    color: '#ee9bbe',
+    sketch: 'function drawAnimal(p,z){p.fill(z.color);p.circle(-32,0,30);p.circle(32,0,30);p.circle(0,0,66)}',
+  }
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')).pet)
+  await page.goto(designURL(base, pet))
+  await click(page, 'Save')
+  await home(page)
+  assert.deepEqual(await saved(), pet)
+
+  for (const [before, name] of [
+    ['Milo', 'Bunny'],
+    ['Bunny', '月亮'],
+  ]) {
+    // First load the link from chat, then navigate via a same-page hash.
+    await page.goto(base + '/start#design=1&name=' + encodeURIComponent(name))
+    await label(page, name)
+    assert.deepEqual(await saved(), { ...pet, name: before })
+    if (name === 'Bunny') {
+      // A second partial AI reply can arrive before the owner has saved the rename.
+      await page.evaluate(() => {
+        location.hash = 'design=1&color=f8a5c3'
+      })
+      await page.waitForFunction(() => !location.hash)
+      await nextPaint(page)
+      await label(page, 'Save')
+      assert.ok(
+        await page.evaluate(() => window.paintedText.some((t) => t.text === 'Bunny')),
+        'A color-only edit lost the pending rename',
+      )
+      assert.deepEqual(await saved(), pet)
+      pet.color = '#f8a5c3'
+    }
+    await click(page, 'Save')
+    await label(page, 'Saved as ' + name)
+    await home(page, ['Capybara', name])
+    assert.deepEqual(await saved(), { ...pet, name })
+    const { center } = await focusPet(page, name)
+    await page.keyboard.press('Escape')
+    await home(page, ['Capybara', name])
+    await page.mouse.move(center.x, center.y)
+    await label(page, name)
+    assert.ok(await page.evaluate((old) => window.paintedText.every((t) => t.text !== old), before))
+    await page.reload()
+    await home(page, ['Capybara', name])
+    assert.deepEqual(await saved(), { ...pet, name })
+  }
 }
 
 async function drawerPages() {
@@ -1504,7 +1507,7 @@ async function legacyAdoption() {
   await home(page, ['Pip', 'Yuzu'])
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')).subscriptions)
   assert.deepEqual(await stored(), { 'creator_zoo-yuzu': 'adopt' })
-  await page.waitForFunction(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu'))
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:rss:creator_zoo-yuzu')), null)
   await openPet(page, 'Yuzu')
   await label(page, 'Feed')
   await click(page, '•••')
@@ -1535,32 +1538,61 @@ async function lateArrival() {
     author: { handle: 'zoo-1234567890abcdee', name: 'River', links: [], bio: '' },
     animal: { name: 'Juniper', species: 'cat', color: '#71a2e0' },
   }
-  let publish
-  const gate = new Promise((resolve) => {
-    publish = resolve
+  const requests = []
+  let response = catalog([founder, guest])
+  await page.route(base + '/api/catalog.json', async (route) => {
+    const req = route.request()
+    requests.push({ method: req.method(), url: req.url(), body: req.postData(), headers: await req.allHeaders() })
+    if (response) await route.fulfill({ json: response })
+    else await route.abort()
   })
-  await page.route('**/feed/library.xml', async (r) => {
-    await gate
-    await r.fulfill({ contentType: 'application/rss+xml', body: directoryRss([founder, guest], base) })
-  })
-  await page.goto(base + '/viewer.html#creator=' + guest.author.handle)
+  await page.goto(base + '/viewer.html')
   await home(page)
-  publish()
-  await label(page, 'Juniper')
+  assert.deepEqual(requests, [], 'No background catalog reads')
+  await openLibrary(page)
+  await click(page, 'Juniper')
   await label(page, 'River')
   await label(page, 'Adopt')
   await openTools(page)
-  await click(page, 'Copy MCP link')
-  assert.equal(await page.evaluate(() => window.copied), base + '/mcp/creator_' + guest.author.handle)
+  await click(page, 'Copy feed link')
+  assert.equal(await page.evaluate(() => window.copied), site + '/feed/creator_' + guest.author.handle + '.xml')
   await openTools(page)
   await click(page, 'Local ability')
   await label(page, 'Adopt this animal first.')
-  await label(page, 'Adopt')
+  await click(page, 'Adopt')
+  await label(page, 'Remove from my Zoo')
   await page.keyboard.press('Escape')
-  await home(page)
-  await openLibrary(page)
-  await label(page, 'Juniper')
   await label(page, 'Adopt an animal')
+  await page.keyboard.press('Escape')
+  await home(page, ['Capybara', 'Milo', 'Juniper'])
+  assert.equal(requests.length, 1, 'Adopting and going back must not send any more requests')
+
+  // Only a new visit refreshes the catalog. No request identifies the adopted guest.
+  guest.animal.name = 'Willow'
+  response = catalog([founder, guest])
+  await openLibrary(page)
+  await label(page, 'Willow')
+  await page.keyboard.press('Escape')
+  await home(page, ['Capybara', 'Milo', 'Willow'])
+  assert.equal(requests.length, 2)
+  await page.reload()
+  await home(page, ['Capybara', 'Milo', 'Willow'])
+  assert.equal(requests.length, 2)
+  for (const fallback of [null, { directory: [founder], feeds: {} }]) {
+    response = fallback
+    await openLibrary(page)
+    await label(page, /Showing saved animals/)
+    await label(page, 'Willow')
+    await page.keyboard.press('Escape')
+    await home(page, ['Capybara', 'Milo', 'Willow'])
+  }
+  assert.equal(requests.length, 4)
+  for (const req of requests) {
+    assert.equal(req.method, 'GET')
+    assert.equal(req.url, base + '/api/catalog.json')
+    assert.equal(req.body, null)
+    for (const header of ['cookie', 'authorization', 'referer']) assert.equal(req.headers[header], undefined)
+  }
 }
 
 async function artists() {
@@ -1613,44 +1645,39 @@ async function artists() {
   await click(page, 'Export .js')
   assert.equal(readFileSync(await (await saved).path(), 'utf8'), code)
 
-  // A second reader discovers the artist in the directory then gets a
-  // different piece through the same animal's RSS, without re-subscribing.
+  // A reviewed drawing refreshes in place on a later catalog visit.
   const reader = await canvas(390, 844)
-  await reader.clock.install()
   const [yuzu] = await readAnimals(new Blob([updated]))
   const author = { handle: 'artist', name: 'Artist', links: [], bio: '' }
   let animal = vela
-  await reader.route('**/feed/library.xml', (r) =>
-    r.fulfill({
-      contentType: 'application/rss+xml',
-      body: directoryRss([founder, { author, animal: vela }], base),
-    }),
-  )
-  await reader.route('**/feed/creator_artist.xml', (r) =>
-    r.fulfill({
-      contentType: 'application/rss+xml',
-      body: rss(creatorFeed({ ...animal, id: 'creator_artist', author }, base)),
-    }),
+  await reader.route(base + '/api/catalog.json', (r) =>
+    r.fulfill({ json: catalog([founder, { author, animal }]) }),
   )
   await reader.goto(base + '/viewer.html')
   await home(reader)
-  await reader.waitForFunction(() => localStorage.getItem('zoo:directory')?.includes('"handle":"artist"'))
   await openLibrary(reader)
+  await label(reader, 'Artist')
   await click(reader, 'Vela')
   await label(reader, 'Artist')
   await click(reader, 'Adopt')
   await label(reader, 'Remove from my Zoo')
-  await reader.waitForFunction(() => localStorage.getItem('zoo:rss:creator_artist')?.includes('drawAnimal'))
   for (let k = 0; k < 2; k++) {
     await reader.keyboard.press('Escape')
     await nextPaint(reader)
   }
   await home(reader, ['Capybara', 'Milo', 'Vela'])
   animal = yuzu
-  await reader.clock.fastForward(301000)
+  await openLibrary(reader)
+  await label(reader, 'Yuzu')
+  await reader.keyboard.press('Escape')
   await home(reader, ['Capybara', 'Milo', 'Yuzu'])
   assert.equal(
-    await reader.evaluate(() => JSON.parse(localStorage.getItem('zoo:rss:creator_artist')).animal.sketch),
+    await reader.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('zoo:catalog:v1')).directory.find(
+          (item) => item.author.handle === 'artist',
+        ).animal.sketch,
+    ),
     yuzu.sketch,
   )
 }
@@ -1658,6 +1685,7 @@ async function artists() {
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
+  await renameDrawing()
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
   await chooseStarter()
@@ -1679,11 +1707,10 @@ try {
   await dragNearCorner()
   await exchangeSketch()
   await artists()
-  await pollingAcrossReadoption()
   assert.deepEqual(errors, [])
   assert.deepEqual(forbidden, [])
-  assert.ok(reads.has('/creators.json'))
-  assert.ok(reads.has('/feed/creator_suhan1996.xml'))
+  assert.ok(reads.has('/zoo-data.js'))
+  assert.ok(reads.has('/api/catalog.json'))
   for (const page of pages) assert.deepEqual(await page.context().cookies(), [])
   console.log(
     'Passed personal and guest animals, independent adoption, directory updates, gallery, desktop, touch and publication.',

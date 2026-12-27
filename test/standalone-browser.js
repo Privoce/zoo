@@ -9,12 +9,24 @@ try {
   const page = await browser.newPage({ locale: 'en-US', offline: true, reducedMotion: 'reduce' })
   page.setDefaultTimeout(6000)
   const errors = []
+  const catalogURL = 'https://zoo.voce.chat/api/catalog.json'
+  let requests = 0
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
+    if (message.location().url === catalogURL && message.text().includes('ERR_INTERNET_DISCONNECTED')) return
     if (message.type() === 'error') errors.push(message.text())
   })
   await page.route('**/*', (route) => {
     if (route.request().url() === file) return route.continue()
+    if (route.request().url() === catalogURL) {
+      const request = route.request()
+      requests++
+      assert.equal(request.method(), 'GET')
+      assert.equal(request.postData(), null)
+      assert.equal(request.headers().referer, undefined)
+      assert.equal(request.headers().cookie, undefined)
+      return route.abort('internetdisconnected')
+    }
     errors.push('Unexpected dependency ' + route.request().url())
     return route.abort()
   })
@@ -63,8 +75,11 @@ try {
   await page.goto(file)
   await roster('Milo (yours), Capybara')
   assert.deepEqual(errors, [])
+  assert.equal(requests, 0)
   await click('Settings')
   await click('Adopt an animal')
+  await painted('Couldn’t refresh. Showing saved animals.')
+  assert.equal(requests, 1)
   await click('Yuzu')
   await click('Adopt')
   await painted('Remove from my Zoo')
@@ -135,7 +150,8 @@ try {
   await preview(fox)
   await painted('Changes last only in this view.')
   assert.deepEqual(errors, [])
-  console.log('Zoo.html passed offline adoption, chat editing, preview and reload.')
+  assert.equal(requests, 1, 'local editing, adopting and reloading make no extra requests')
+  console.log('Zoo.html passed offline fallback, local adoption, chat editing, preview and reload.')
 } finally {
   await browser.close()
 }

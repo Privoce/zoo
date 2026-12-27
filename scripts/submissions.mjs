@@ -89,7 +89,7 @@ async function openReview(github, sha, id, card, validateNew) {
         ? 'Review guest link for ' + card.handle + ' (' + id + ')'
         : 'Review guest character ' + card.animal.name + ' (' + id + ')',
       body: [
-        'Submitted through Zoo MCP without a GitHub account. Attribution and links are unverified.',
+        'Submitted through Zoo. Attribution and links are unverified.',
         '',
         ...(link
           ? [

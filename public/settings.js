@@ -102,7 +102,6 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
 
   function visitVoceSpace() {
     const url = 'https://vocespace.com/'
-    if (state.widget) return state.widget.open(url)
     window.open(url, '_blank', 'noopener,noreferrer')
   }
   function credit(x, y, width, leading) {

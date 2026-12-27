@@ -87,116 +87,14 @@ test('non-public, credentialed and non-HTTPS destinations never request a previe
   assert.equal(calls.length, 0)
 })
 
-test('page metadata extraction is inert and ignores unrelated hosts, embedding and base tags', async (t) => {
-  const calls = browser(t, () =>
-    response(`
-    <script>throw Error("not code"); const f='<meta property="og:title" content="forged">'</script>
-    <style>@import "https://third.example.org/s.css"</style>
-    <img src="https://third.example.org/pixel.gif"><iframe src="/frame"></iframe>
-    <!-- <meta name="description" content="forged"> -->
-    <base href="https://third.example.org/"><title>Other title</title>
-    <meta content="Rock &amp; Roll" property="og:title">
-    <meta NAME=description content='The &#x1F41F; returns&#46;'>
-    <meta property="og:image" content="https://third.example.org/poster.png">
-  `),
-  )
-  const card = await preview(post)
-  assert.equal(card.source, 'page')
-  assert.equal(card.title, 'Rock & Roll')
-  assert.equal(card.summary, 'The 🐟 returns.')
-  assert.equal(calls.length, 1)
-  const [{ url, options }] = calls
-  assert.equal(url, post.url.split('#')[0])
-  assert.equal(options.mode, 'cors')
-  assert.equal(options.credentials, 'omit')
-  assert.equal(options.referrerPolicy, 'no-referrer')
-  assert.equal(options.redirect, 'error')
-  assert.equal(options.targetAddressSpace, 'public')
-  assert.equal(options.cache, 'no-store')
-  assert.equal(options.headers, undefined)
-  assert.ok(options.signal instanceof AbortSignal)
-})
-
-test('only one same-origin cover is considered and it cannot itself start a chain', async (t) => {
-  const calls = browser(t, () =>
-    response(`
-    <title>Coral habitat</title><meta property="og:image" content="/poster">
-    <meta name="twitter:image" content="/another">
-    <p>Small <b>reefs</b> shelter fish during the hottest months.</p>`),
-  )
-  const card = await preview(post)
-  assert.deepEqual(
-    calls.map((c) => c.url),
-    [post.url.split('#')[0], 'https://news.example.org/poster'],
-  )
-  assert.equal(card.summary, 'Small reefs shelter fish during the hottest months.')
-  assert.equal(card.image, undefined)
-})
-
-test('CORS, redirects, unsupported or oversized data and mislabeled SVG fall back to the original link', async (t) => {
-  const variants = [
-    () => {
-      throw new TypeError('CORS')
-    },
-    () => Response.redirect('https://other.example.org/'),
-    () => response('<svg/>', 'image/svg+xml'),
-    () => response('<svg/>', 'image/png'),
-    () => response(new Uint8Array(1024), 'video/mp4', { 'Content-Length': '8000000' }),
-    () => response(new Uint8Array(3 * 1024 * 1024 + 1), 'image/png'),
-  ]
-  let index = 0
-  const calls = browser(t, () => variants[index++]())
-  const fallback = await preview(post, { loadMedia: false })
-  for (let i = 0; i < variants.length; i++) assert.deepEqual(await preview(post), fallback)
-  assert.equal(calls.length, variants.length)
-})
-
-test('images and muted video previews use object URLs and draw a single bounded frame', async (t) => {
-  browser(t, (url) =>
-    url.endsWith('png')
-      ? response(Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), 'image/png')
-      : response(Uint8Array.from([26, 69, 223, 163]), 'video/webm'),
-  )
-  const frames = []
-  const sources = []
-  const revoke = t.mock.method(URL, 'revokeObjectURL')
-  // Fake successful decoding. The production code still has to validate the
-  // signatures, use a Blob URL and release it after capturing the canvas.
-  globalThis.document = {
-    createElement(tag) {
-      if (tag === 'canvas') return { getContext: () => ({ drawImage: (el) => frames.push(el) }) }
-      return {
-        tag,
-        naturalWidth: 1600,
-        naturalHeight: 800,
-        videoWidth: 720,
-        videoHeight: 1440,
-        set src(url) {
-          sources.push(url)
-          queueMicrotask(() => (tag === 'video' ? this.onloadeddata() : this.onload()))
-        },
-        removeAttribute() {},
-        load() {},
-      }
-    },
+test('public pages, photos and videos never cause a third-party request', async (t) => {
+  const calls = browser(t, () => response('unexpected'))
+  for (const ext of ['.html', '.png', '.webm', '.mp4']) {
+    const card = await preview({ ...post, url: 'https://example.org/file' + ext }, { loadMedia: true })
+    assert.equal(card.source, 'link')
+    assert.equal(card.image, undefined)
   }
-  t.after(() => {
-    delete globalThis.document
-  })
-  const pic = await preview({ ...post, url: 'https://media.example.org/a.png' })
-  const clip = await preview({ ...post, url: 'https://media.example.org/a.webm' })
-  assert.deepEqual([pic.source, pic.kind, pic.image.width, pic.image.height], ['media', 'image', 640, 320])
-  assert.deepEqual([clip.source, clip.kind, clip.image.width, clip.image.height], ['media', 'video', 240, 480])
-  assert.deepEqual(
-    frames.map((f) => f.tag),
-    ['img', 'video'],
-  )
-  assert.equal(frames[1].muted, true)
-  assert.ok(sources.every((x) => x.startsWith('blob:')))
-  assert.deepEqual(
-    revoke.mock.calls.map((c) => c.arguments[0]),
-    sources,
-  )
+  assert.equal(calls.length, 0)
 })
 
 test('an already installed on-device summarizer can replace an excerpt, without downloading a model', async (t) => {
@@ -211,23 +109,14 @@ test('an already installed on-device summarizer can replace an excerpt, without 
       return { summarize: async () => 'Reef inhabitants.', destroy: () => destroyed++ }
     },
   }
-  assert.equal((await preview(post)).source, 'page')
+  assert.equal((await previewText(post, text)).source, 'excerpt')
   assert.equal(created, 0)
   window.Summarizer.availability = async () => 'available'
-  const card = await preview(post)
+  const card = await previewText(post, text)
   assert.equal(card.source, 'ai')
   assert.equal(card.summary, 'Reef inhabitants.')
   assert.equal(created, 1)
   assert.equal(destroyed, 1)
-})
-
-test('a stalled request has a finite deadline and is aborted', async (t) => {
-  const calls = browser(t, () => new Promise(() => {}))
-  const real = setTimeout
-  t.mock.method(globalThis, 'setTimeout', (fn, ms, ...rest) => real(fn, ms === 4500 ? 1 : ms, ...rest))
-  assert.equal((await preview(post)).source, 'link')
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0].options.signal.aborted, true)
 })
 
 test('pasted Chinese text ranks relevant sentences without submitting the excerpt or fetching the link', async (t) => {

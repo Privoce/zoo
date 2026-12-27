@@ -35,7 +35,6 @@ function publicAnimal(pet, base) {
     color,
     feed: base + '/feed/' + id + '.xml',
     json: base + '/feed/' + id + '.json',
-    mcp: id === 'creator_suhan1996' ? base + '/mcp/capi' : base + '/mcp/' + id,
   }
 }
 

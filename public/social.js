@@ -1,48 +1,27 @@
-import { legacySite, site } from './origins.js'
+import { legacySite, site, startURL } from './origins.js'
 import { portrait } from './animals.js'
 import { starterChoices } from './starter.js'
-import { edition } from './edition.js'
+import { publicLink } from './author.js'
 import {
   chatPrompt,
   designPreview,
   editPrompt,
   offlinePrompt,
-  publicationPrompt,
+  submissionDraft,
+  submitCharacter,
   readReply,
   setupPrompt,
 } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
-let inFlight = 0
-
-const origin = () => (window.zooPet || window.zooSnapshot ? site : location.origin)
-
-function card(post, language, remote = false) {
+function card(post, language) {
   const key = JSON.stringify([post.id, post.url, post.title, post.category, language])
-  let data = cache.get(key)
-  if (!data) {
-    data = { title: post.title, domain: post.domain, summary: '', kind: post.category, source: 'link' }
+  if (!cache.has(key)) {
     if (cache.size >= 60) cache.delete(cache.keys().next().value)
-    cache.set(key, data)
-    summarize(post, { loadMedia: false, language }).then((value) => {
-      if (!data.loaded) Object.assign(data, value)
-    })
+    cache.set(key, summarize(post, { language }))
   }
-  if (remote && !data.loaded && !data.loading && inFlight < 3) {
-    inFlight++
-    data.loading = true
-    summarize(post, { loadMedia: true, language })
-      .then((value) => {
-        if (!data.pasted) Object.assign(data, value)
-      })
-      .finally(() => {
-        inFlight--
-        data.loading = false
-        data.loaded = true
-      })
-  }
-  return data
+  return cache.get(key)
 }
 
 export function socialPages({
@@ -78,12 +57,12 @@ export function socialPages({
   local,
   net,
 }) {
-  const { page, data: d, me, library, widget } = s
+  const { page, data: d, me, library } = s
   const { ink, muted, spot, line } = theme
   const { label, rule, glyph } = ui
   const find = (id) => library.animals.find((a) => a.id === id)
-  const safeOpen = (url) => (widget ? widget.open(url) : window.open(url, '_blank', 'noopener,noreferrer'))
-  const profileLink = (author) => () => safeOpen((widget?.origin ?? origin()) + '/@' + author.handle)
+  const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
+  const profileLink = (author) => () => safeOpen((net.standalone ? site : location.origin) + '/@' + author.handle)
 
   const feedTitle = (animal) => (animal ? animal.name + L('’s Feed', ' 的动态') : L('Zoo Feed', '动物园动态'))
 
@@ -101,19 +80,10 @@ export function socialPages({
 
   function story(post, detail = false) {
     const y = getY()
-    // Painting an RSS update must never fetch a newly substituted destination.
-    // Only a click on the displayed URL's preview action starts a request.
     const data = card(post, s.language)
     portrait(p, post.author, x + 17, y + 16, 29, s.t, {}, 0, 0, 0)
     label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
     gap(44)
-    if (data.image) {
-      const scale = Math.min(l / data.image.width, Math.min(340, h * 0.42) / data.image.height, 1)
-      const width = data.image.width * scale
-      const height = data.image.height * scale
-      c.drawImage(data.image, x + (l - width) / 2, getY(), width, height)
-      gap(height + 15)
-    }
     block(data.title, { color: ink, size: detail ? 21 : 18 })
     if (data.summary) block(data.summary)
     if (!detail) {
@@ -197,19 +167,10 @@ export function socialPages({
       if (pet.listed && !pet.adopted) return notify(L('Adopt this animal first.', '请先领养这只动物。'))
       return ability(pet)
     }
-    function exportSketch() {
-      if (!widget) return net.download(pet)
-      // Sandboxed widgets cannot initiate a file download. A published
-      // edition already has a public URL. Keep private code in this device.
-      const card = net.publicCard(pet)
-      if (card) return safeOpen(widget.origin + '/feed/' + card.id + '.js')
-      return clipboard(edition([pet]), L('Sketch copied. Save as sketch.js', '画作已复制，请另存为 sketch.js'))
-    }
     return [
       { title: L('Copy feed link', '复制动态链接'), run: () => copyLink('feed') },
       { title: abilityTitle, run: localAbility },
-      { title: L('Copy MCP link', '复制 MCP 链接'), run: () => copyLink('mcp') },
-      { title: L('Export .js', '导出 .js'), icon: 'save', run: exportSketch },
+      { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download(pet) },
     ]
   }
   if (page === 'link') {
@@ -262,16 +223,9 @@ export function socialPages({
     const source = find(d.author)
     const posts = d.author ? library.posts.filter((p) => p.author.id === d.author) : library.posts
     const feeds = library.animals.filter((a) => a.adopted && (!d.author || a.id === d.author))
-    if (feeds.some((a) => a.feedState === 'stale')) {
-      block(
-        posts.length
-          ? L('Could not refresh. Showing saved posts.', '暂时无法刷新，正在显示已保存的动态。')
-          : L('Could not refresh the feed.', '暂时无法刷新动态。'),
-      )
-    } else if (!posts.length) {
+    if (!posts.length) {
       const pets = source ? [source] : feeds.length ? feeds.slice(0, 3) : [me.pet]
-      if (feeds.some((a) => a.feedState === 'pending')) emptyFeed(pets, L('Loading…', '正在读取…'))
-      else if (!feeds.length) emptyFeed(pets, L('No animals adopted yet.', '还没有领养动物。'))
+      if (!feeds.length) emptyFeed(pets, L('No animals adopted yet.', '还没有领养动物。'))
       else if (source)
         emptyFeed(pets, L('No news from ' + source.name + ' yet.', source.name + ' 暂时没有新动态。'))
       else emptyFeed(pets, L('No news from your animals yet.', '动物们暂时没有新动态。'))
@@ -300,7 +254,7 @@ export function socialPages({
           d.busy = true
           try {
             const value = await previewText(post, d.text, { language: s.language })
-            Object.assign(card(post, s.language), value, { loaded: true, pasted: true })
+            Object.assign(card(post, s.language), value)
             if (s.data === d) open('post', { id: d.id })
           } finally {
             d.busy = false
@@ -310,25 +264,10 @@ export function socialPages({
       )
       return L('Summary', '摘要')
     }
-    const data = story(post, true)
+    story(post, true)
     block(post.url, { mono: true, size: 12 })
     button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
-    if (widget || net.standalone) return feedTitle(post?.author)
-    if (!data.loaded && !data.loading) {
-      gap()
-      block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
-      button(L('Load preview', '加载预览'), () => card(post, s.language, true), { icon: 'out' })
-    } else if (data.loading) caption(L('Loading…', '正在读取…'))
-    else if (data.source === 'link') {
-      gap()
-      block(L('Preview unavailable.', '暂时无法加载预览。'))
-      button(L('Retry preview', '重试预览'), () => {
-        data.loaded = false
-        card(post, s.language, true)
-      })
-    }
-    if (!data.loading && data.source !== 'page' && data.source !== 'ai')
-      button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
+    button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
     return feedTitle(post?.author)
   }
   if (page === 'ability') {
@@ -394,14 +333,15 @@ export function socialPages({
     }
     block(
       L(
-        'Send this prompt to a friend. They can paste it into ChatGPT, Codex, or their favorite AI chat.',
-        '把这段提示词发给朋友，让他们粘贴到 ChatGPT、Codex 或常用的 AI 对话里。',
+        'Send this to a friend. They can paste it into their AI chat.',
+        '发给朋友，粘贴到他们的 AI 对话里就能开始。',
       ),
-      { color: ink, size: 17 },
+      {
+        color: ink,
+        size: 17,
+      },
     )
-    const url = text.split('\n').at(-1)
-    const size = Math.min(15, Math.floor((15 * (l - 26)) / ui.width(url, 15, 450)))
-    block(text, { shade: true, size: Math.max(13, size), color: ink })
+    block(text, { shade: true, size: 15, color: ink })
     if (d.native)
       button(
         L('Share…', '分享…'),
@@ -419,26 +359,21 @@ export function socialPages({
         },
         { primary: true, icon: 'share' },
       )
-    const copy = L('Copy prompt', '复制提示词')
-    if (widget && (d.blocked || !navigator.clipboard?.writeText)) {
-      button(L('Open in browser', '在浏览器打开'), () => safeOpen(widget.origin + '/viewer.html?invite'), {
-        icon: 'out',
-        primary: !d.native,
-      })
-    } else {
+    function copy(label, value, success, primary) {
       button(
-        copy,
+        label,
         async () => {
           try {
-            await clipboard(text, L('Prompt copied', '提示词已复制'))
+            await clipboard(value, success)
           } catch {
-            if (widget) d.blocked = true
-            else window.prompt(copy, text)
+            window.prompt(label, value)
           }
         },
-        { primary: !d.native, icon: 'copy' },
+        { primary, icon: 'copy' },
       )
     }
+    copy(L('Copy prompt', '复制提示词'), text, L('Prompt copied', '提示词已复制'), !d.native)
+    copy(L('Copy link', '复制链接'), startURL, L('Link copied', '链接已复制'), false)
     return title
   }
   function copyChat(prompt) {
@@ -475,101 +410,23 @@ export function socialPages({
       ),
     )
     button(L('Download Zoo.html', '下载 Zoo.html'), () => location.assign('/Zoo.html'), { icon: 'save' })
-    button(L('Connect with MCP', '通过 MCP 连接'), () => open('plugins'))
-    return 'ChatGPT'
-  }
-  if (page === 'plugins') {
-    const endpoint = site + '/mcp'
-    const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
-    const display = fit < 12 ? site + '\n/mcp' : endpoint
-    block(
-      L(
-        'Custom MCP setup needs an eligible ChatGPT workspace on the web. On Free or mobile, use the browser version.',
-        '添加自定义 MCP 需要有权限的 ChatGPT 工作区和网页版。免费版或手机用户可以直接用浏览器玩。',
-      ),
-      { color: ink },
-    )
-    block(display, { color: ink, size: Math.max(12, Math.min(15, Math.floor(fit))), mono: true })
-    button(
-      L('Copy link & open Plugins', '复制链接并打开插件页'),
-      () => {
-        const copied = clipboard(endpoint)
-        safeOpen('https://chatgpt.com/plugins')
-        return copied
-      },
-      { primary: true, icon: 'out' },
-    )
-    gap(16)
-    block(
-      L(
-        '1. Select + → Add custom MCP server. Paste the link and name it Zoo.',
-        '1. 点「+」添加自定义 MCP 服务器，粘贴链接，名称填 Zoo。',
-      ),
-    )
-    block(
-      L(
-        '2. Choose No authentication. Review permissions, then create and install the plugin.',
-        '2. 选择无需身份验证。查看权限后创建并安装插件。',
-      ),
-    )
-    block(
-      L(
-        '3. Start a new chat, select @Zoo and ask “Show me my Zoo.”',
-        '3. 在新对话中选择 @Zoo，说「打开我的动物园」。',
-      ),
-    )
-    button(L('Play in this browser', '在浏览器里玩'), close)
     return 'ChatGPT'
   }
   function chatGuide(example, prompt, hint) {
-    if (widget && (!widget.chatPrompt || d.manual)) {
-      block(L('Ask in this chat', '在当前对话中说'))
-      if (page === 'edit') {
-        const { name, species, color } = me.pet
-        block(
-          L(
-            `I’m editing my Zoo animal ${name} (${species}, ${color}).`,
-            `我想修改我的 Zoo 动物 ${name}（${species}，${color}）。`,
-          ),
-        )
-      }
-      block(example, { size: 17, color: ink, shade: true })
-      return
-    }
-    if (page === 'edit') block(example, { size: 17, color: ink, shade: true })
-    if (widget) {
-      button(
-        L('Continue in chat', '在对话中继续'),
-        async () => {
-          if (d.busy) return
-          const text = prompt()
-          d.busy = true
-          try {
-            await widget.chatPrompt(text)
-            if (s.data === d) close()
-          } catch {
-            d.manual = true
-          } finally {
-            d.busy = false
-          }
-        },
-        { primary: true },
-      )
-    } else {
-      block(hint)
-      const desktop = page === 'edit' && net.localFiles
-      button(
-        desktop ? L('Copy desktop prompt', '复制电脑版提示词') : L('Copy prompt', '复制提示词'),
-        () =>
-          clipboard(
-            prompt(),
-            desktop
-              ? L('Paste into your desktop chat', '粘贴到电脑上的 AI 对话中')
-              : L('Paste into your AI chat', '粘贴到 AI 对话中'),
-          ),
-        { primary: true },
-      )
-    }
+    block(example, { size: 17, color: ink, shade: true })
+    block(hint)
+    const desktop = page === 'edit' && net.localFiles
+    button(
+      desktop ? L('Copy desktop prompt', '复制电脑版提示词') : L('Copy prompt', '复制提示词'),
+      () =>
+        clipboard(
+          prompt(),
+          desktop
+            ? L('Paste into your desktop chat', '粘贴到电脑上的 AI 对话中')
+            : L('Paste into your AI chat', '粘贴到 AI 对话中'),
+        ),
+      { primary: true },
+    )
   }
   if (page === 'edit' && net.standalone) {
     const pet = me.pet
@@ -614,7 +471,6 @@ export function socialPages({
       L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
       () =>
         editPrompt(me.pet, {
-          inChat: Boolean(widget),
           viewer: net.localFiles || location.origin === legacySite ? location.origin : site,
         }),
       net.localFiles
@@ -629,40 +485,96 @@ export function socialPages({
     )
     return L('Edit character', '编辑动物')
   }
-  if (page === 'publish' || page === 'share') {
-    const publishing = page === 'publish'
-    const ask = publishing
-      ? L('“Publish my animal to Zoo.”', '「把我的动物发布到 Zoo。」')
-      : L('“Share this link on my animal’s feed.”', '「把这条链接分享到我家动物的动态。」')
-    const prompt = () => publicationPrompt(page, me.pet, L)
+  if (page === 'publish') {
     block(
-      publishing
-        ? L(
-            'Choose a public author name in chat and check the preview. Once you confirm, Zoo handles the review. Others can adopt your animal after approval.',
-            '在对话中告诉 AI 你想怎么署名，核对预览后确认投稿。Zoo 会安排审核，通过后大家就能领养你的动物。',
-          )
-        : L(
-            'Send a public link in chat and check the preview. Once you confirm, Zoo reviews the post before it appears in your animal’s feed.',
-            '在对话中发一个公开链接，核对预览后确认提交。Zoo 审核通过后，链接就会出现在你家动物的动态里。',
-          ),
-      { size: 17, color: ink },
+      L(
+        'Credit your drawing with a public name. You’ll see exactly what goes to Zoo before you send it.',
+        '请为你的作品填写公开署名。提交前可以预览全部投稿内容。',
+      ),
+      { color: ink, size: 17 },
     )
-    if (publishing && me.pet.sketch)
-      block(L('Your drawing includes its code and comments.', '作品包含绘图源码和注释。'))
-    gap(6)
-    chatGuide(
-      ask,
-      prompt,
-      publishing
-        ? L(
-            'Paste this prompt into ChatGPT or another AI connected to Zoo.',
-            '把提示词粘贴到已连接 Zoo 的 ChatGPT 或其他 AI 对话中。',
-          )
-        : L(
-            'Paste this prompt into the chat where you published your animal.',
-            '把提示词粘贴到当初发布这只动物的对话中。',
-          ),
+    input('author', L('Public author name', '公开署名'), d.name || '', (v) => (d.name = v), { max: 36 })
+    button(L('Review', '预览投稿'), () => open('review', { draft: submissionDraft(me.pet, d.name) }), {
+      primary: true,
+    })
+    return publishTitle
+  }
+  if (page === 'review') {
+    const { author, animal } = d.draft
+    const size = Math.min(154, l * 0.5, h * 0.22)
+    drawPreview(animal, x + l / 2, getY() + size / 2, size * 0.83)
+    gap(size + 12)
+    block(animal.name + ' · ' + animal.species + ' · ' + animal.color + '\n' + L('By ', '署名：') + author.name, {
+      color: ink,
+      size: 17,
+      shade: true,
+    })
+    if (d.done) {
+      block(
+        L(
+          'Zoo received your animal. It will be available to adopt after approval.',
+          'Zoo 已收到你的投稿，审核通过后大家就能领养这只动物。',
+        ),
+      )
+      button(L('Done', '完成'), close, { primary: true })
+      return L('Submitted for review', '已提交审核')
+    }
+    block(
+      L(
+        'Your author name and drawing will be public on GitHub, even if your animal isn’t approved.',
+        '署名和画作将在 GitHub 上公开，即使未通过审核也会保留记录。',
+      ),
     )
-    return publishing ? publishTitle : shareTitle
+    if (animal.sketch) block(animal.sketch, { size: 12, mono: true, shade: true })
+    button(
+      d.busy ? L('Sending…', '正在提交…') : L('Submit for review', '提交审核'),
+      async () => {
+        if (s.data !== d || d.busy || d.done) return
+        if (JSON.stringify(submissionDraft(s.me.pet, author.name)) !== JSON.stringify(d.draft))
+          throw Error(L('Your animal changed. Go back and review again.', '动物已更改，请返回重新预览。'))
+        d.busy = true
+        s.error = ''
+        try {
+          await submitCharacter(d.draft, net.localFiles || net.standalone)
+          d.done = true
+          if (s.data !== d) notify(L('Submitted for review', '已提交审核'))
+        } catch (error) {
+          if (s.data === d) s.error = error.message
+          else notify(error.message)
+        } finally {
+          d.busy = false
+        }
+      },
+      { primary: true },
+    )
+    return L('Review', '预览投稿')
+  }
+  if (page === 'share') {
+    block(
+      L(
+        'Make a note to paste into a chat. It stays on this device until you share it.',
+        '写一条可以粘贴到聊天里的分享。发出前，内容只留在这台设备上。',
+      ),
+      { color: ink, size: 17 },
+    )
+    input('url', L('Link', '链接'), d.url || '', (v) => (d.url = v), {
+      max: 2048,
+      type: 'url',
+      placeholder: 'https://',
+    })
+    input('note', L('Note', '留言'), d.note || '', (v) => (d.note = v), { max: 300 })
+    button(
+      L('Copy link note', '复制分享内容'),
+      () => {
+        const link = publicLink(d.url?.trim() || '')
+        if (!link) throw Error(L('Enter a public link.', '请输入公开链接。'))
+        return clipboard(
+          [me.pet.name, d.note?.trim(), link.href].filter(Boolean).join('\n'),
+          L('Note copied', '已复制分享内容'),
+        )
+      },
+      { primary: true, icon: 'copy' },
+    )
+    return shareTitle
   }
 }

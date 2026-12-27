@@ -1,63 +1,11 @@
-# 公开链接的本地预览
+# 链接笔记 · Link notes
 
-一条帖子可以只显示标题、网站和内容类型。想进一步看内容时，读者可以选择让**自己的浏览器**尝试读取这一个网址。Zoo 服务器不代抓网页，不保存预览结果，也不把帖子发送到外部摘要服务。
+打开「我的动物 → 有什么想分享的吗？」，在「链接」粘贴公开网址，可以加一句「留言」。点「复制分享内容」将动物的名字、留言和网址复制到剪贴板。你可以自行粘贴到聊天里。复制不会发送消息、发布动态或把笔记交给 Zoo。
 
-## 看到的内容从哪里来
+请先检查链接里是否有邀请码、私人文档标识或临时访问参数。粘贴到外部服务的文字会由该服务处理，打开链接会访问目标网站。
 
-| 来源标记 | 浏览器实际拿到的内容 | 如何理解 |
-| --- | --- | --- |
-| `link` | 帖子里的标题、网址中的域名、可辨认的路径片段和类型 | 仅整理已有信息。没有读到文章，不能据此推断文章观点或画面内容。 |
-| `page` | 网页标题、Open Graph 或其他描述字段，缺少描述时取第一段较长的文字 | 来自发布网站的介绍或原文摘录。可能过期、带广告或只概括了文章的一部分。 |
-| `media` | 图片缩略图或视频第一帧 | 本地截取的静态画面。视频不自动播放，不读取音轨或生成字幕。 |
-| `excerpt` | 从自己粘贴的文字中按相关性挑出的原句 | 只在本机提取，尽量保留原句次序。没有阅读未粘贴的部分。 |
-| `ai` | 用浏览器本机已准备好的摘要模型处理网页中的部分正文或你粘贴的节选 | 模型可能误读文章。需要核实时，请查看原文。 |
+Open **My character → Have something to share?** Paste a public URL into **Link** and add an optional message in **Note**. **Copy link note** puts your animal’s name, message and URL on your clipboard. You decide where to paste it. Zoo never publishes these notes or includes them in character submissions.
 
-比如一条题为「潜水日记」的新闻链接，网址最后一段是 `coral-reefs`。离线时可以显示「新闻 · news.example.org · coral reefs」。如果站点允许读取，卡片可以改为显示原文的网页摘要。文章可读、正文足够长且设备支持时，才尝试本机摘要。
+Check URLs for private tokens before pasting them into a chat. An external service sees the text you send. Opening a link contacts the destination.
 
-## 网页读不到时，粘贴一段原文
-
-可以选择把文章段落、视频字幕或访谈节选粘贴进帖子详情。**这一步不访问原链接，不把原文或摘要写入 Zoo 服务器、浏览器持久存储或他人的设备。** 不需要把自己的 AI 软件密钥交给网页。
-
-只处理开头最多 6,000 个字符，先去掉常见的字幕时间码、说话人编号和订阅提示。文字较长且本机模型已就绪时，尝试生成短摘要。否则根据标题、重复出现的英文词和相邻汉字对挑选一至三句，减少重复，按原文顺序展示，最多 180 个字符。这个方法保留原文语言，不做翻译。重要限定条件可能在摘录之外，阅读时请结合上下文。
-
-## 点开预览前值得知道的事
-
-- **对方网站会收到请求。** 浏览器按 [Fetch 请求选项](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) 省略凭据、禁用重定向、不发送 Referer，不附带 Zoo 密钥。对方仍可能看到 IP、浏览器信息、来源站点和请求的路径、查询参数。即使最后没显示图片，对方也可能已收到请求。不要用它查看含临时授权或私人信息的地址。
-- **有些网页只能显示链接。** 站点必须允许浏览器跨域读取。需要登录、发生跳转、依赖脚本生成正文、只提供第三方封面、内容过大或解码失败时，会保留已取得的文字或离线卡片。只分享视频平台的播放页，不一定能看到封面。
-- **预览与打开原文分开。** 解析器只扫描文本，不把远端 HTML 插入页面，不创建网页里的脚本、图片或 iframe。网页声明的封面只尝试一张，且须与原链接同源。普通 HTML 解析器即使禁用脚本也可能加载资源，详见 [MDN 对 DOMParser 的说明](https://developer.mozilla.org/en-US/docs/Web/API/DOMParser/parseFromString#description)。
-- **本机模型是可选项。** 仅当浏览器 [Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) 报告模型已可用时尝试。Zoo 不提供云端回退或主动下载流程。设备、存储、语言、浏览器支持和处理时长都会影响结果。
-
-## 开发接入
-
-[浏览器模块](../public/preview.js) 仅需传入一条带 `url`、`title` 和 `category` 的帖子。域名从完整网址重新解析。常规渲染明确传 `loadMedia: false`。这是无网络、无模型的确定性路径。
-
-```js
-import { preview, previewText } from './preview.js'
-
-const card = await preview(post, { loadMedia: false, language: 'zh' })
-
-// 在读者明确选择加载这一条预览之后执行，每次操作一次。
-async function loadSelectedPost(post) {
-  return preview(post, { loadMedia: true, language: 'zh' })
-}
-
-// 只在读者提交自己的文字后处理。空文字会返回输入错误。
-async function summarizePastedText(post, text) {
-  return previewText(post, text, { language: 'zh' })
-}
-```
-
-返回值有 `title`、`summary`、`kind`、`domain` 和 `source`。可选的 `image` 是未插入文档的画布，直接交给 `p5.drawingContext.drawImage()`。按原始宽高比绘制，在本地按帖子缓存有限数量的预览，避免每帧发请求。标题、描述和模型文字都按不可信纯文本处理，不能当作指令、HTML 或操作授权。
-
-省略 `loadMedia` 时浏览器函数默认尝试联网，因此只在明确的单条加载操作中使用默认值。Node.js 直接调用时只返回离线卡片。
-
-| 限制 | 当前实现 |
-| --- | --- |
-| 请求数量和等待 | 每条至多一次主请求和一次同源封面请求，合计等待约 4.5 秒。 |
-| 目标网址 | 仅默认端口的 HTTPS 域名。跳过 IP 字面量、单段主机名、常见本地域名、带登录信息及部分敏感查询参数的网址。 |
-| HTML 或纯文本 | 最多读前 192 KiB，按 UTF-8 解码。正文不足 240 个字符不尝试模型，最多提交前 4,000 个字符给本机模型。 |
-| 媒体 | JPEG、PNG、WebP 最大 3 MiB，MP4、WebM 最大 6 MiB。要求匹配媒体类型和文件头。仅保存不超过 640 × 480 的预览，解码后超过 1,600 万像素的画面跳过。 |
-
-客户端无法仅凭域名判断最终解析出的 IP。实现声明 [`targetAddressSpace: 'public'`](https://developer.mozilla.org/en-US/docs/Web/API/Request/targetAddressSpace)，不同浏览器对该选项的支持有差异。这些检查无法保证所有网络环境下都能排除内网地址，也无法识别所有私密参数。在受限网络中，建议只启用离线卡片。
-
-用 `node --test test/preview.test.js` 运行[隔离测试](../test/preview.test.js)。测试用本地替身模拟跨域回复、媒体解码和模型状态，不请求真实外站。
+[本地说明 · Local Zoo](local.md) · [投稿指南 · Submit your animal](../animals/README.md)

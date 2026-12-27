@@ -1,5 +1,6 @@
 // Zoo serves the original address alongside its public custom domain.
 export const site = 'https://zoo.voce.chat'
+export const startURL = site + '/start'
 export const legacySite = 'https://zoo-mcp-library.vercel.app'
 
 // Local HTML files and embedded views can have opaque origins.

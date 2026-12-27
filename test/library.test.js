@@ -10,7 +10,8 @@ const card = { author, ...animal, id: 'creator_suhan1996' }
 test('Capybara RSS contains only actual dated shares and a stable animal identity', () => {
   const empty = creatorFeed(card, base)
   assert.deepEqual(empty.posts, [])
-  assert.equal(empty.author.mcp, base + '/mcp/capi')
+  assert.equal(empty.author.mcp, undefined)
+  assert.equal(empty.author.id, card.id)
   assert.doesNotMatch(rss(empty), /LinkedIn|GitHub|<item>|hansu@/)
   const post = {
     id: 1,
@@ -67,32 +68,34 @@ test('Zoo Prompt accompanies the local starter and spells out who can publish', 
   assert.equal(pack.files.find((f) => f.name === 'zoo-prompt.md').text, pack.instructions)
   assert.equal(pack.manifest.personal.starter.name, 'Milo')
   assert.equal(pack.manifest.personal.templates.length, 12)
-  for (const s of [
-    'Zoo Prompt',
-    '登录',
-    '注册',
-    'node run.mjs',
-    '本地',
-    'RSS',
-    'submit_character',
-    'share_link',
-    'mine.js',
-    'Capybara',
-  ])
-    assert.ok(pack.instructions.includes(s))
+  for (const s of ['Zoo Prompt', '登录', '注册', 'node run.mjs --offline', '本地', 'mine.js', 'Capybara'])
+    assert.ok(pack.instructions.includes(s), s)
 })
 
-test('both packaged guides route publication through Zoo alone', () => {
+test('both guides explain the public catalog, private editing and explicit submission in Zoo', () => {
   for (const language of ['en', 'zh']) {
-    const { instructions } = capiPack(base, undefined, language)
-    assert.doesNotMatch(instructions, /pull request|\bPRs?\b|reviewUrl|\/pulls?\b/i)
-    const publishing = instructions.slice(
-      instructions.indexOf('## ' + (language === 'en' ? 'Publish' : '在对话里发布')),
+    const { instructions, files } = capiPack(base, undefined, language)
+    const file = language === 'en' ? 'zoo-prompt.en.md' : 'zoo-prompt.md'
+    assert.equal(files.find(({ name }) => name === file).text, instructions)
+    assert.doesNotMatch(
+      instructions,
+      /\bMCP\b|submit_character|share_link|submission_status|feedKey|show_zoo|design_animal/i,
     )
-    assert.match(publishing, /https:\/\/zoo\.voce\.chat\/mcp/)
-    assert.match(publishing, /confirmPublic=false/)
-    assert.match(publishing, /submission_status/)
-    assert.match(publishing, /feedKey/)
-    assert.doesNotMatch(publishing, /github|animals\//i)
+    for (const required of [
+      'https://zoo.voce.chat/start',
+      'https://zoo.voce.chat/Zoo.html',
+      'https://zoo.voce.chat/capi/capi.zip',
+      'node run.mjs --offline',
+      'node edit.mjs live',
+      'node edit.mjs preview',
+      'drawAnimal(p, z)',
+      '#RRGGBB',
+      '/api/characters',
+      'GitHub',
+      language === 'en' ? 'Submit for review' : '亲自确认提交审核',
+      language === 'en' ? 'public catalog' : '公开目录',
+      language === 'en' ? 'private link note' : '私人链接笔记',
+    ])
+      assert.ok(instructions.includes(required), language + ': ' + required)
   }
 })

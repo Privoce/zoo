@@ -1,5 +1,5 @@
-// Run independent downloads with fresh browser stores. Only the synthetic
-// directory below can reach the extracted runner, even during RSS discovery.
+// Run independent downloads with fresh browser stores. Playwright intercepts
+// the explicit public catalog request. No live server is contacted.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -9,18 +9,17 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
-import { capiAssets } from '../src/capi-assets.js'
+import { browserSnapshot, capiAssets } from '../src/capi-assets.js'
 import { capiPack } from '../src/capi.js'
 import { loadCatalog } from '../src/catalog.js'
-import { creatorFeed, directoryRss, rss } from '../src/library.js'
+import { creatorFeed, rss } from '../src/library.js'
 import { galleryHandle, galleryIds, localAnimal, localSubscriptions, starterAnimal } from '../public/starter.js'
 
 const origin = 'https://zoo.voce.chat'
 // Keep the fixture deterministic as more artists publish profiles.
 const handles = new Set(['suhan1996', ...galleryIds.map(galleryHandle)])
 const snapshot = loadCatalog().filter(({ author }) => handles.has(author.handle))
-const bundle = unzipSync(capiAssets(capiPack(origin, snapshot))['capi.zip'])
-const initial = JSON.parse(Buffer.from(bundle['creators.json']))
+const initial = snapshot.map(({ author, animal }) => ({ author, animal }))
 const future = {
   author: { handle: 'fixture-tern', name: 'Bird Studio', bio: '', links: [] },
   animal: {
@@ -30,11 +29,19 @@ const future = {
     sketch: 'function drawAnimal(p,z) { p.circle(0,0,60) }',
   },
 }
-const feeds = { '/feed/library.xml': directoryRss([...initial, future], origin) }
-for (const { animal, author } of [...initial, future]) {
-  const id = 'creator_' + author.handle
-  feeds['/feed/' + id + '.xml'] = rss(creatorFeed({ ...animal, author, id }, origin))
+const catalogURL = origin + '/api/catalog.json'
+function catalog(directory) {
+  const feeds = {}
+  for (const { animal, author } of directory) {
+    const id = 'creator_' + author.handle
+    feeds[id] = rss(creatorFeed({ ...animal, author, id }, origin))
+  }
+  return { directory, feeds }
 }
+const bundled = catalog(initial)
+const bundle = unzipSync(
+  capiAssets(capiPack(origin, snapshot), browserSnapshot(initial, bundled.feeds))['capi.zip'],
+)
 
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
 const errors = []
@@ -46,27 +53,20 @@ function kit() {
   writeFileSync(
     join(dir, 'stub.mjs'),
     `
-    import {appendFileSync,readFileSync} from 'node:fs'
-    const feeds = JSON.parse(readFileSync('feeds.json'))
+    import {appendFileSync} from 'node:fs'
     const get = globalThis.fetch
     globalThis.fetch = async (url, options) => {
-      const {origin,pathname} = new URL(url)
-      if (process.argv.includes('--offline') || process.env.TEST_MINE) {
-        const mine = String(url) === process.env.TEST_MINE && (options?.method ?? 'GET') === 'GET'
-        const live = String(url) === process.env.TEST_LIVE && options?.method === 'PUT'
-        if ((mine || live) && options?.redirect === 'error') return get(url, options)
-        appendFileSync('unexpected-fetch', pathname + '\\n')
-        throw Error('Unexpected network request during local editing')
-      }
-      if (origin !== '${origin}' || !feeds[pathname]) throw Error('offline')
-      return new Response(feeds[pathname])
+      const mine = String(url) === process.env.TEST_MINE && (options?.method ?? 'GET') === 'GET'
+      const live = String(url) === process.env.TEST_LIVE && options?.method === 'PUT'
+      if ((mine || live) && options?.redirect === 'error') return get(url, options)
+      appendFileSync('unexpected-fetch', String(url) + '\\n')
+      throw Error('Unexpected network request by local runner')
     }
   `,
   )
   return dir
 }
-async function start(dir, available = {}, flags = []) {
-  writeFileSync(join(dir, 'feeds.json'), JSON.stringify(available))
+async function start(dir, flags = []) {
   const child = spawn(process.execPath, ['--import', './stub.mjs', 'run.mjs', ...flags], {
     cwd: dir,
     env: { PORT: '0' },
@@ -79,13 +79,23 @@ async function start(dir, available = {}, flags = []) {
   return base
 }
 
-async function open(url) {
+async function open(url, onCatalog) {
   const offline = url.startsWith('file:')
   const page = await browser.newPage({ locale: 'en-US', offline })
   page.setDefaultTimeout(6000)
   page.on('pageerror', (err) => errors.push(err.message))
   await page.route('**/*', (route) => {
     const target = new URL(route.request().url())
+    if (onCatalog && target.href === catalogURL) {
+      const request = route.request()
+      assert.equal(request.method(), 'GET')
+      assert.equal(request.postData(), null)
+      assert.equal(request.headers().referer, undefined)
+      assert.equal(request.headers().cookie, undefined)
+      const data = onCatalog()
+      if (!data) return route.abort('internetdisconnected')
+      return route.fulfill({ json: data, headers: { 'Access-Control-Allow-Origin': '*' } })
+    }
     if (offline ? target.protocol === 'file:' : target.origin === new URL(url).origin) return route.continue()
     errors.push(target.href)
     return route.abort()
@@ -125,7 +135,11 @@ async function choose(page, target) {
   assert.fail('Not reachable with Tab: ' + target)
 }
 async function adopt(base, name, viaSettings = false) {
-  const page = await open(viaSettings ? base : base + '?library')
+  let requests = 0
+  const page = await open(viaSettings ? base : base + '?library', () => {
+    requests++
+    return bundled
+  })
   if (viaSettings) {
     await page.waitForFunction(() => window.painted.has('Settings'))
     assert.equal(await page.evaluate(() => window.painted.has('Adopt an animal')), false)
@@ -146,7 +160,63 @@ async function adopt(base, name, viaSettings = false) {
   ])
   assert.equal(saved.status(), 204)
   await page.waitForFunction(() => window.painted.has('Remove from my Zoo'))
+  assert.equal(requests, 1, 'adoption must not send another request')
   await page.close()
+}
+
+async function refreshPicker() {
+  const dir = kit()
+  const base = await start(dir)
+  const updated = catalog([...initial, future])
+  const malformed = { directory: initial, feeds: { ...bundled.feeds, creator_suhan1996: '<invalid />' } }
+  const replies = [bundled, updated, malformed, null]
+  let requests = 0
+  const page = await open(base, () => replies[requests++])
+  const cache = () => page.evaluate(() => localStorage.getItem('zoo:catalog:v1'))
+  async function picker() {
+    await page.waitForFunction(() => window.painted.has('Settings'))
+    await choose(page, 'Settings')
+    await page.waitForFunction(() => window.painted.has('My character'))
+    await choose(page, 'Adopt an animal')
+    await page.locator('canvas[aria-label="Adopt an animal"]').waitFor()
+  }
+  assert.equal(requests, 0)
+  assert.equal(await cache(), null)
+  await picker()
+  await page.waitForFunction(() => localStorage.getItem('zoo:catalog:v1'))
+  assert.equal(requests, 1)
+  assert.equal(await page.evaluate(() => window.painted.has('Tern')), false)
+  await page.keyboard.press('Escape')
+  await page.locator('canvas[aria-label="Milo (yours), Capybara"]').waitFor()
+  await picker()
+  await page.waitForFunction(() => window.painted.has('Tern'))
+  assert.equal(requests, 2)
+  const good = await cache()
+  assert.deepEqual(JSON.parse(good).directory, updated.directory)
+  await choose(page, 'Tern')
+  await page.waitForFunction(() => window.painted.has('Adopt'))
+  await choose(page, 'Adopt')
+  await page.waitForFunction(() => window.painted.has('Remove from my Zoo'))
+  assert.equal(requests, 2)
+  assert.equal(await cache(), good)
+  assert.match(readFileSync(join(dir, 'subscriptions.js'), 'utf8'), /"creator_fixture-tern":"adopt"/)
+  await page.goto(base + '@fixture-tern')
+  await page.waitForFunction(() => document.title.includes('Tern'))
+  assert.equal(requests, 2)
+  for (const count of [3, 4]) {
+    await page.goto(base)
+    await page.locator('canvas[aria-label="Milo (yours), Capybara, Tern"]').waitFor()
+    assert.equal(requests, count - 1)
+    await picker()
+    await page.waitForFunction(() =>
+      [...window.painted].some((label) => label.includes('Showing saved animals.')),
+    )
+    assert.equal(requests, count)
+    assert.equal(await cache(), good)
+    assert.equal(await page.evaluate(() => window.painted.has('Tern')), true)
+  }
+  await page.close()
+  assert.equal(existsSync(join(dir, 'unexpected-fetch')), false)
 }
 
 async function roster(url, expected) {
@@ -197,7 +267,7 @@ async function chatEdits() {
   const subscriptions = join(dir, 'subscriptions.js')
   const adopted = localSubscriptions({ creator_suhan1996: 'adopt', 'creator_zoo-yuzu': 'adopt' })
   writeFileSync(subscriptions, adopted)
-  const base = await start(dir, {}, ['--offline'])
+  const base = await start(dir, ['--offline'])
   const viewer = base + 'viewer.html?offline=1'
   function edit(args, patch) {
     return execFileSync(process.execPath, ['--import', './stub.mjs', 'edit.mjs', ...args], {
@@ -278,7 +348,7 @@ async function chatEdits() {
   assert.deepEqual(writes, [['PUT', base + 'mine.js']])
   writes.length = 0
 
-  // The local handoff must stay in this kit, even when the AI has no MCP.
+  // The local handoff must stay in this kit.
   await choose(page, 'Edit')
   await page.waitForFunction(() => window.painted.has('Copy desktop prompt'))
   const guide = await page.evaluate(() => [...window.painted].join(' '))
@@ -339,6 +409,7 @@ async function chatEdits() {
 }
 
 try {
+  await refreshPicker()
   await chatEdits()
   const first = kit(),
     second = kit()
@@ -347,13 +418,12 @@ try {
   // The second kit was upgraded in place. Its original file should remain
   // readable and the next local edit should use the current adoption format.
   writeFileSync(join(second, 'subscriptions.js'), 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n')
-  const a = await start(first, feeds),
+  const a = await start(first),
     b = await start(second)
   await adopt(a, 'Milo')
   await adopt(a, 'Yuzu', true)
   await roster(b, ['Milo', 'Capybara'])
   await adopt(b, 'Vela')
-  await adopt(a, 'Tern')
   assert.equal(readFileSync(join(first, 'mine.js'), 'utf8'), pet)
   assert.equal(
     readFileSync(join(first, 'subscriptions.js'), 'utf8'),
@@ -361,7 +431,6 @@ try {
       creator_suhan1996: 'adopt',
       'creator_zoo-milo': 'adopt',
       'creator_zoo-yuzu': 'adopt',
-      'creator_fixture-tern': 'adopt',
     }),
   )
   assert.equal(
@@ -373,7 +442,7 @@ try {
   )
   // Keep the old ports occupied so these fresh launches must use different origins.
   for (const [dir, names] of [
-    [first, ['Pip', 'Capybara', 'Milo', 'Yuzu', 'Tern']],
+    [first, ['Pip', 'Capybara', 'Milo', 'Yuzu']],
     [second, ['Milo', 'Capybara', 'Vela']],
   ]) {
     await roster(await start(dir), names)
@@ -386,10 +455,12 @@ try {
     join(legacy, 'subscriptions.js'),
     'window.zooSubscriptions = {"creator_suhan1996":"adopt","creator_zoo-sumi":"adopt"}\n',
   )
-  await roster(await start(legacy, feeds), ['Pip', 'Capybara'])
+  await roster(await start(legacy), ['Pip', 'Capybara'])
   await roster(pathToFileURL(join(legacy, 'index.html')).href, ['Pip', 'Capybara'])
   assert.deepEqual(errors, [])
-  console.log('Passed local chat edits, stale preview rejection, independent adoptions, RSS and offline restart.')
+  console.log(
+    'Passed local chat edits, stale preview rejection, independent adoptions, picker refresh and offline restart.',
+  )
 } finally {
   await browser.close()
   for (const child of runners) {
