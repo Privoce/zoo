@@ -1,12 +1,20 @@
 # Zoo
 
-把这个 MCP 链接发给 Codex。
+[点开就能玩](https://zoo-mcp-library.vercel.app/mcp)，也可以把同一个链接发给 Codex。
 
 ```text
 https://zoo-mcp-library.vercel.app/mcp
 ```
 
-[官网 · 点击复制](https://zoo-mcp-library.vercel.app/)　[Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo-mcp-library.vercel.app/capi/capi.zip)
+**ChatGPT 桌面版**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到 Work 或 Codex 对话。也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
+
+```text
+请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp
+```
+
+**想把画布嵌在聊天消息里？**　在[连接页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)点「复制链接并打开插件页」，按提示安装一次。新对话选 `@Zoo`，说「打开我的动物园」。[OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)
+
+[Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo-mcp-library.vercel.app/capi/capi.zip)
 
 无需注册或登录 Zoo。在支持本地文件和命令的 AI 软件里，可以说「在本地运行这个 Zoo」。首次使用时，AI 从 Zoo Library 取回文件，再在本机启动 p5.js 画布。连接 MCP 本身不会静默安装程序。
 

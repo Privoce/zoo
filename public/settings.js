@@ -7,8 +7,11 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   const choices = [
     { key: 'library', name: L('Library', '动物库'), run: () => visit('library') },
     { key: 'mine', name: L('My character', '我的动物'), run: () => visit('mine') },
-    { key: 'language', name: L('Switch to Chinese', '切换为英文'), run: toggleLanguage },
   ]
+  if (state.landing)
+    choices.push({ key: 'chatgpt', name: L('ChatGPT setup', '连接 ChatGPT'), run: () => visit('chatgpt') })
+  if (!state.widget)
+    choices.push({ key: 'language', name: L('Switch to Chinese', '切换为英文'), run: toggleLanguage })
 
   function close() {
     state.settings = false

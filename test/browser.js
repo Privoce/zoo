@@ -138,7 +138,7 @@ async function canvas(width, height, locale = 'en-US') {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:sumi|vela|yuzu)|library)\.xml)$/
+      /^\/(?:|mcp|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:sumi|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:sumi|vela|yuzu)|library)\.xml)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
@@ -389,10 +389,29 @@ async function landing(width, height, name) {
   await click(page, url)
   await label(page, 'Copied')
   assert.equal(await page.evaluate(() => window.copied), url)
+  await click(page, 'Copy for ChatGPT')
+  await label(page, 'Paste into ChatGPT')
+  const message = await page.evaluate(() => window.copied)
+  assert.ok(message.includes(url) && message.includes('built-in browser'))
+  await page.goto(base + '/mcp')
+  assert.equal(page.url(), base + '/viewer.html')
+  await home(page)
+  await page.goto(base)
   await settingsLink(page, 'Library', 'library')
   for (const name of ['Capybara', 'Sumi', 'Vela', 'Yuzu']) await label(page, name)
   await surface(page)
   await photo(page, 'library-' + width)
+  await page.goto(base)
+  await settingsLink(page, 'ChatGPT setup', 'chatgpt')
+  await label(page, 'Copy link & open Plugins')
+  await photo(page, 'chatgpt-setup-' + width)
+  await click(page, 'Copy link & open Plugins')
+  await label(page, 'Copied')
+  assert.equal(await page.evaluate(() => window.copied), url)
+  assert.equal(await page.evaluate(() => window.draft), 'https://chatgpt.com/plugins')
+  await click(page, 'Play in this browser')
+  await home(page)
+  assert.equal(new URL(page.url()).search, '')
 }
 
 async function languages() {

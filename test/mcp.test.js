@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -44,7 +44,7 @@ test('without a configured inbox the library is anonymous and read-only', async 
     const { tools } = await client.listTools()
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['capi_subscription'],
+      path === '/mcp' ? ['capi_subscription', 'show_zoo'] : ['capi_subscription'],
     )
     assert.equal(tools[0].annotations.readOnlyHint, true)
     const result = await client.callTool({ name: tools[0].name, arguments: {} })
@@ -56,6 +56,63 @@ test('without a configured inbox the library is anonymous and read-only', async 
   for (const path of ['/api/session', '/api/publish', '/webhook', '/register', '/token']) {
     assert.equal((await request(path, { method: 'POST' })).status, 404)
   }
+})
+
+test('one shared URL opens Zoo in a browser while readers and MCP clients keep the manifest', async (t) => {
+  const { request, base } = await serve(t, true)
+  const accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+  for (const [path, viewer] of [
+    ['/mcp', '/viewer.html'],
+    ['/mcp/capi', '/viewer.html'],
+    ['/mcp/creator_zoo-yuzu', '/viewer.html#creator=zoo-yuzu'],
+  ]) {
+    // Node fetch overwrites Sec-Fetch-Mode with cors.
+    const [nav] = await once(get(base + path, { headers: { accept, 'sec-fetch-mode': 'navigate' } }), 'response')
+    nav.resume()
+    assert.equal(nav.statusCode, 302)
+    assert.equal(nav.headers.location, viewer)
+    assert.match(nav.headers.vary, /Sec-Fetch-Mode/i)
+    for (const headers of [{ accept }, { accept: 'application/json' }, { accept: '*/*' }]) {
+      const response = await request(path, { headers })
+      assert.equal(response.status, 200)
+      assert.ok((await response.json()).animal)
+    }
+  }
+})
+
+test('show_zoo opens the requested canvas in chat and links to the same view in a browser', async (t) => {
+  const { connect, base } = await serve(t)
+  const client = await connect('/mcp')
+  const name = 'show_zoo'
+  const tool = (await client.listTools()).tools.find((item) => item.name === name)
+  assert.equal(tool.annotations.readOnlyHint, true)
+  assert.deepEqual(tool._meta.securitySchemes, [{ type: 'noauth' }])
+  const uri = tool._meta.ui.resourceUri
+  assert.match(uri, /^ui:\/\/zoo\/field-v\d+\.html$/)
+  assert.equal(tool._meta['openai/outputTemplate'], uri)
+  const resource = (await client.listResources()).resources.find((r) => r.uri === uri)
+  assert.equal(resource.mimeType, 'text/html;profile=mcp-app')
+  const [widget] = (await client.readResource({ uri })).contents
+  assert.equal(widget.mimeType, resource.mimeType)
+  assert.deepEqual(widget._meta.ui, resource._meta.ui)
+  assert.equal(widget._meta.ui.domain, base)
+  assert.deepEqual(widget._meta.ui.csp, { connectDomains: [base], resourceDomains: [base] })
+  assert.doesNotMatch(widget.text, /<iframe/i)
+  assert.deepEqual(
+    [...widget.text.matchAll(/<script[^>]*src="([^"]+)"/g)].map((match) => match[1]),
+    [base + '/p5.min.js', base + '/chatgpt.js'],
+  )
+  for (const view of [undefined, 'zoo', 'library', 'gallery']) {
+    const url = base + '/viewer.html' + (view && view !== 'zoo' ? '?' + view : '')
+    const result = await client.callTool({ name, arguments: view ? { view } : {} })
+    assert.deepEqual(result.structuredContent, { view: view ?? 'zoo', url })
+    assert.ok(result.content[0].text.includes(url))
+  }
+  for (const args of [{ view: 'https://other.example' }, { adopted: ['Yuzu'] }]) {
+    assert.equal((await client.callTool({ name, arguments: args })).isError, true)
+  }
+  const capi = await connect('/mcp/capi')
+  await assert.rejects(capi.readResource({ uri }))
 })
 
 test('each reviewed creator has the same public data in the UI, static files and named MCP', async (t) => {
@@ -167,7 +224,7 @@ test('only the library can preview and queue a new public guest card, with expli
   const tools = (await client.listTools()).tools
   assert.deepEqual(
     tools.map((t) => t.name),
-    ['capi_subscription', 'submit_character'],
+    ['capi_subscription', 'submit_character', 'show_zoo'],
   )
   assert.equal(tools[1].annotations.readOnlyHint, false)
   assert.equal(tools[1].annotations.idempotentHint, true)

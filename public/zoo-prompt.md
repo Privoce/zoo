@@ -4,9 +4,13 @@
 
 按用户指定的语言交流。用户未指定时，默认跟随本机语言偏好。保留作者姓名、动物名字、作者写的能力提示词和分享内容的原文。语言选择只保存在本机。
 
-## 首次使用
+在支持 MCP Apps 的 ChatGPT 对话里，用户说「打开 Zoo」或 “Show me my Zoo” 时，调用 `show_zoo` 显示画布。浏览动物库用 `view="library"`，预览画廊用 `view="gallery"`。用户可以在画布内亲自领养或更换自己的形象。打开画布无需下载本地包，也不要代为投稿。客户端无法显示时，提供工具返回的网页版链接。
 
-当用户明确要开始使用 Zoo 时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查下载包。保留用户已有的 mine.js、greeting.js、last-session.json、hooks.json、subscriptions.js 和领养记录。使用 manifest.json 作为本地记忆。更新旧包时，若旧目录没有 subscriptions.js，优先用原浏览器和原端口打开升级后的同一只动物，保留此前在该浏览器中移除 Capybara 的选择。
+用户想直接玩 Zoo 时，若可以使用内置浏览器，请打开 `personal.viewer` 显示画布。若只能读取清单，提供该网址的可点击链接。只有在用户想把画布嵌入聊天消息、且还没连接插件时，才提供 `personal.chatgptSetup`。只粘贴链接不会自动安装插件。
+
+## 在本机首次安装
+
+当用户明确要在本机安装或运行 Zoo 时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查下载包。保留用户已有的 mine.js、greeting.js、last-session.json、hooks.json、subscriptions.js 和领养记录。使用 manifest.json 作为本地记忆。更新旧包时，若旧目录没有 subscriptions.js，优先用原浏览器和原端口打开升级后的同一只动物，保留此前在该浏览器中移除 Capybara 的选择。
 
 在 Codex 等支持本地文件和命令的 AI 软件中运行。首次使用，从 manifest.download 下载 ZIP 并安全解压到独立的 Zoo 文件夹。检查 run.mjs 和脚本后，在该文件夹运行 node run.mjs，在 AI 软件的内置浏览器中打开它输出的 127.0.0.1 地址。无需 npm install，不要把服务暴露到外网。以后复用该文件夹。编辑 mine.js 或 greeting.js 后重新加载本地画布。没有 Node.js 时可用离线 index.html 预览。若无法持久化文件，提供可下载的文件并说明限制。
 

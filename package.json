@@ -10,11 +10,12 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test test/*.test.js",
-    "test:browser": "node test/browser.js && node test/adoption-browser.js",
+    "test:browser": "node test/browser.js && node test/adoption-browser.js && node test/chatgpt-browser.js",
     "examples": "node scripts/examples.mjs",
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@vercel/blob": "3.0.1",
     "acorn": "8.19.2",

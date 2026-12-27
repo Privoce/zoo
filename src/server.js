@@ -1,4 +1,5 @@
 import express from 'express'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadCatalog } from './catalog.js'
 import { creatorFeed, directoryRss, rss } from './library.js'
@@ -41,6 +42,10 @@ export function staticFiles({ base, directory, feeds, pack }) {
   for (const [name, bytes] of Object.entries(capiAssets(pack))) files.set('capi/' + name, bytes)
   files.set('p5.min.js', files.get('capi/p5.min.js'))
   files.set('acorn.js', browserParser())
+  // The MCP App loads the official browser bundle from the same origin as Zoo.
+  const sdk = new URL(import.meta.resolve('@modelcontextprotocol/ext-apps/app-with-deps'))
+  const license = readFileSync(new URL('../../LICENSE', sdk), 'utf8')
+  files.set('mcp-app.js', '/* ' + license + ' */\n' + readFileSync(sdk, 'utf8'))
   return files
 }
 
@@ -68,6 +73,11 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
 
   // Vercel serves these exact bytes directly from dist.
   if (!hosted) {
+    // Mirror Vercel's anonymous, public widget assets in the local dev server.
+    app.get(/^\/(?:[\w.-]+\.js|creators\.json|feed\/[\w-]+\.xml)$/, (req, res, next) => {
+      res.set('Access-Control-Allow-Origin', '*')
+      next()
+    })
     app.get('/@:handle', (_, res) => res.sendFile(file('../public/profile.html')))
     for (const [path, bytes] of staticFiles(content)) {
       const mime = path.endsWith('.xml') ? 'application/rss+xml' : path.split('.').pop()
@@ -88,9 +98,19 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     },
     express.json({ limit: '24kb', inflate: false }),
   )
+  // A shared MCP URL can also be opened by a person in ChatGPT's browser.
+  // Only a document navigation goes to the canvas. API reads, including
+  // fetch() with */*, keep the manifest and MCP transports stay untouched.
+  function browserVisit(req, res) {
+    res.vary('Sec-Fetch-Mode').vary('Accept')
+    return (
+      req.method === 'GET' && req.get('sec-fetch-mode') === 'navigate' && req.accepts(['json', 'html']) === 'html'
+    )
+  }
   const endpoints = ['/mcp', '/mcp/capi']
   app.get(endpoints, (req, res) => {
     if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
+    if (browserVisit(req, res)) return res.redirect('/viewer.html')
     res.json(content.pack.manifest)
   })
   app.all(endpoints, (req, res) =>
@@ -99,6 +119,7 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
   app.all('/mcp/:id', (req, res) => {
     const feed = content.feeds.get(req.params.id)
     if (!feed) return res.sendStatus(404)
+    if (browserVisit(req, res)) return res.redirect('/viewer.html#creator=' + feed.author.author.handle)
     return handlePublishedMcp(req, res, feed, origin)
   })
   app.use((_, res) => res.sendStatus(404))

@@ -24,7 +24,7 @@ fetch('/creators.json', { credentials: 'omit' })
   .catch(() => {})
 
 new window.p5((p) => {
-  const state = { theme: paper }
+  const state = { theme: paper, landing: true }
   let c,
     ui,
     copyRect,
@@ -34,17 +34,29 @@ new window.p5((p) => {
     pointer,
     petting = 0,
     feedback = 0,
+    copiedForChat = false,
     joy = -5
-  const order = ['copy', 'settings', 'guest', 'pet']
+  const order = ['copy', 'chatgpt', 'settings', 'guest', 'pet']
+  const chat = () => copy(true)
   const inside = (rect, x, y) =>
     rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
-  async function copy() {
+  async function copy(forChat = false) {
+    const value = forChat
+      ? L(
+          `Open ${endpoint} in the built-in browser. If unavailable, give me a link to play.`,
+          `请用内置浏览器打开 ${endpoint} 。如果没有内置浏览器，请给我可以直接玩的链接。`,
+        )
+      : endpoint
     try {
-      await navigator.clipboard.writeText(endpoint)
+      await navigator.clipboard.writeText(value)
+      copiedForChat = forChat
       feedback = performance.now() + 1950
     } catch {
-      window.prompt(L('Copy MCP link', '复制 MCP 链接'), endpoint)
+      window.prompt(
+        forChat ? L('Copy for ChatGPT', '复制给 ChatGPT') : L('Copy MCP link', '复制 MCP 链接'),
+        value,
+      )
     }
   }
   p.setup = () => {
@@ -70,6 +82,7 @@ new window.p5((p) => {
         e.preventDefault()
         if (state.focus === 'guest') location.assign('/@' + author)
         else if (state.focus === 'pet') joy = performance.now() / 1000
+        else if (state.focus === 'chatgpt') void chat()
         else void copy()
       }
     })
@@ -154,13 +167,35 @@ new window.p5((p) => {
           color: paper.spot,
         })
     }
-    const hot = !state.settings && inside(copyRect, mx, my)
+    ui.reset()
     const copied = feedback > now
-    const ink = hot || copied || focus === 'copy' ? paper.spot : paper.ink
-    ui.label(copied ? L('Copied', '已复制') : L('Paste into Codex', '粘贴到 Codex'), left, baseline - 36, 14, {
-      weight: 540,
-      color: copied ? ink : paper.muted,
-    })
+    const chatCopied = copied && copiedForChat
+    if (!state.settings)
+      ui.word(
+        chatCopied ? L('Paste into ChatGPT', '粘贴到 ChatGPT') : L('Copy for ChatGPT', '复制给 ChatGPT'),
+        left + targetW,
+        baseline - 36,
+        chat,
+        {
+          key: 'chatgpt',
+          size: 14,
+          align: 'right',
+          color: chatCopied ? paper.spot : paper.ink,
+        },
+      )
+    const hot = !state.settings && !ui.find(mx, my) && inside(copyRect, mx, my)
+    const linkCopied = copied && !copiedForChat
+    const ink = hot || linkCopied || focus === 'copy' ? paper.spot : paper.ink
+    ui.label(
+      linkCopied ? L('Copied', '已复制') : L('Paste into Codex', '粘贴到 Codex'),
+      left,
+      baseline - 36,
+      14,
+      {
+        weight: 540,
+        color: linkCopied ? ink : paper.muted,
+      },
+    )
     lines.forEach((line, i) =>
       ui.label(line, left, baseline + i * dy, Math.max(11, font), { mono: true, weight: 450, color: ink }),
     )
@@ -170,14 +205,13 @@ new window.p5((p) => {
     c.strokeStyle = ink
     c.lineWidth = 1.6
     c.lineJoin = 'round'
-    if (copied) c.stroke(new Path2D('M-8 0L-2 6L9 -7'))
+    if (linkCopied) c.stroke(new Path2D('M-8 0L-2 6L9 -7'))
     else {
       c.strokeRect(-4, -5, 12, 14)
       c.stroke(new Path2D('M-7 5H-9V-10H3V-8'))
     }
     c.restore()
 
-    ui.reset()
     menu.draw(w - margin, margin + logo / 2)
     const hit = ui.find(mx, my)
     state.hover = hit?.key

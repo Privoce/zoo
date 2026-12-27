@@ -153,11 +153,12 @@ export function field(p) {
       const phase = 2.33 * o.pet.slot + 1
       const targetX = o.tx + drift * sin(t * 0.34 + phase)
       const targetY = o.ty + drift * cos(t * 0.38 - phase)
-      if (o === held || o.x == null || o.w !== w || o.h !== h) {
+      if (o === held || o.x == null || o.w !== w || o.h !== h || o.count !== n) {
         o.x = targetX
         o.y = targetY
         o.w = w
         o.h = h
+        o.count = n
       }
       const gap = Math.hypot(targetX - o.x, targetY - o.y)
       const f = min(1 - Math.exp(-dt * 6), (dt * 540) / max(gap, 1))

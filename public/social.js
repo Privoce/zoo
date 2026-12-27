@@ -131,12 +131,12 @@ export function socialPages({
   net,
   chooseFile,
 }) {
-  const { page, data: d, me, library } = s
+  const { page, data: d, me, library, widget } = s
   const { ink, muted, spot, line } = theme
   const { label, rule, glyph } = ui
   const find = (id) => library.animals.find((a) => a.id === id)
-  const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
-  const profileLink = (author) => () => safeOpen(origin() + '/@' + author.handle)
+  const safeOpen = (url) => (widget ? widget.open(url) : window.open(url, '_blank', 'noopener,noreferrer'))
+  const profileLink = (author) => () => safeOpen((widget?.origin ?? origin()) + '/@' + author.handle)
 
   const feedTitle = (animal) => (animal ? animal.name + L('’s Feed', ' 的动态') : L('Zoo Feed', '动物园动态'))
 
@@ -236,20 +236,25 @@ export function socialPages({
         run: () =>
           open('appearance', { name: pet.name, species: pet.species, sketch: pet.sketch, original: pet }),
       },
-      { title: L('Share link', '分享链接'), icon: 'right', run: () => open('publish') },
+      widget
+        ? { title: feedTitle(), icon: 'right', run: () => open('journal') }
+        : { title: L('Share link', '分享链接'), icon: 'right', run: () => open('publish') },
     ]
-    const more = [
-      { title: feedTitle(), run: () => open('journal') },
-      { title: L('Ability', '能力'), run: () => ability(pet) },
-      {
-        title: s.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声'),
-        icon: s.sound ? 'sound' : 'mute',
-        run: sound,
-      },
-      { title: L('Publish', '发布'), run: () => open('submit') },
-      { title: 'MCP', run: () => open('connect') },
-      { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download() },
-    ]
+    const voice = {
+      title: s.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声'),
+      icon: s.sound ? 'sound' : 'mute',
+      run: sound,
+    }
+    const more = widget
+      ? [voice]
+      : [
+          { title: feedTitle(), run: () => open('journal') },
+          { title: L('Ability', '能力'), run: () => ability(pet) },
+          voice,
+          { title: L('Publish', '发布'), run: () => open('submit') },
+          { title: 'MCP', run: () => open('connect') },
+          { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download() },
+        ]
     animalDetail({ ...pet, author: me.sketchAuthor }, actions, more, profileLink(me.sketchAuthor))
     return pet.name
   }
@@ -264,24 +269,26 @@ export function socialPages({
     const exportSketch = { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download(a) }
     if (a.kind === 'imported') {
       actions.push({ title: L('Remove', '移除'), icon: 'minus', run: remove })
-      if (a.sketch) more.push(exportSketch)
+      if (!widget && a.sketch) more.push(exportSketch)
     } else if (a.listed) {
       if (a.adopted) {
         actions.push(
           { title: L('Remove from Zoo', '取消领养'), icon: 'minus', run: () => setAdopted(a, false) },
           { title: L('Feed', '动态'), icon: 'right', run: () => open('journal', { author: a.id }) },
         )
-        more.push({ title: L('Copy feed link', '复制动态链接'), run: () => clipboard(a.feed) })
-        if (a.id === 'creator_suhan1996') {
-          more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
-        } else {
-          more.push({ title: L('Local ability', '本地能力'), run: () => ability(a) })
-          if (a.mcp) more.push({ title: L('Copy MCP link', '复制 MCP 链接'), run: () => clipboard(a.mcp) })
+        if (!widget) {
+          more.push({ title: L('Copy feed link', '复制动态链接'), run: () => clipboard(a.feed) })
+          if (a.id === 'creator_suhan1996') {
+            more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
+          } else {
+            more.push({ title: L('Local ability', '本地能力'), run: () => ability(a) })
+            if (a.mcp) more.push({ title: L('Copy MCP link', '复制 MCP 链接'), run: () => clipboard(a.mcp) })
+          }
         }
       } else {
         actions.push({ title: L('Adopt', '领养'), icon: 'plus', run: () => setAdopted(a, true) })
       }
-      if (a.galleryFile) more.push(exportSketch)
+      if (!widget && a.galleryFile) more.push(exportSketch)
       if (!a.adopted && s.park.animals.some((pet) => pet.id === a.id && pet.kind === 'gallery'))
         more.push({ title: L('Remove preview', '移除预览'), icon: 'minus', run: remove })
     }
@@ -343,6 +350,7 @@ export function socialPages({
     const data = story(post, true)
     block(post.url, { mono: true, size: 12 })
     button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
+    if (widget) return feedTitle(post?.author)
     if (!data.loaded && !data.loading) {
       gap()
       block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
@@ -401,12 +409,13 @@ export function socialPages({
   }
   if (page === 'connect') {
     const capi = d.capi
-    const base = origin()
+    const base = d.chatgpt ? 'https://zoo-mcp-library.vercel.app' : origin()
     const endpoint = base + (capi ? '/mcp/capi' : '/mcp')
     const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
     const display = fit < 12 ? base + '\n' + endpoint.slice(base.length) : endpoint
     block(display, { color: ink, size: Math.max(12, Math.min(15, Math.floor(fit))), mono: true })
-    button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(endpoint), { primary: true, icon: 'out' })
+    if (!d.chatgpt)
+      button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(endpoint), { primary: true, icon: 'out' })
     if (capi) {
       gap(16)
       block(
@@ -416,6 +425,38 @@ export function socialPages({
         ),
       )
       return 'Capybara / MCP'
+    }
+    if (d.chatgpt) {
+      button(
+        L('Copy link & open Plugins', '复制链接并打开插件页'),
+        () => {
+          const copied = clipboard(endpoint)
+          safeOpen('https://chatgpt.com/plugins')
+          return copied
+        },
+        { primary: true, icon: 'out' },
+      )
+      gap(16)
+      block(
+        L(
+          '1. Select + → Add custom MCP server. Paste the link and name it Zoo.',
+          '1. 点「+」添加自定义 MCP 服务器，粘贴链接，名称填 Zoo。',
+        ),
+      )
+      block(
+        L(
+          '2. Choose No authentication. Review permissions, then create and install the plugin.',
+          '2. 选择无需身份验证。查看权限后创建并安装插件。',
+        ),
+      )
+      block(
+        L(
+          '3. Start a new chat, select @Zoo and ask “Show me my Zoo.”',
+          '3. 在新对话中选择 @Zoo，说「打开我的动物园」。',
+        ),
+      )
+      button(L('Play in this browser', '在浏览器里玩'), close)
+      return 'ChatGPT'
     }
     return 'MCP'
   }

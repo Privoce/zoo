@@ -1,0 +1,189 @@
+// Use the real MCP response in a disposable host. Only the host side of the
+// MCP Apps bridge is simulated; no account, ChatGPT page or local Zoo is used.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { chromium } from 'playwright'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { createZoo } from '../src/server.js'
+
+const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
+const client = new Client({ name: 'zoo-widget-test', version: '1' })
+let base = process.env.ZOO_WIDGET_BASE,
+  server,
+  zoo
+const errors = []
+
+function host({ result, view, url }) {
+  const frame = document.createElement('iframe')
+  frame.sandbox = 'allow-scripts' // Opaque origin, no localStorage.
+  frame.width = view === 'library' ? '375' : '620'
+  frame.height = '460'
+  frame.src = url
+  window.methods = []
+  window.addEventListener('message', ({ source, data }) => {
+    if (source !== frame.contentWindow || data?.jsonrpc !== '2.0') return
+    window.methods.push(data.method)
+    const send = (msg) => source.postMessage({ jsonrpc: '2.0', ...msg }, '*')
+    if (data.method === 'ui/initialize') {
+      send({
+        id: data.id,
+        result: {
+          protocolVersion: data.params.protocolVersion,
+          hostInfo: { name: 'test', version: '1' },
+          hostCapabilities: { openLinks: {} },
+          hostContext: {
+            displayMode: 'inline',
+            locale: 'en-US',
+            containerDimensions: { width: frame.clientWidth, maxHeight: 520 },
+          },
+        },
+      })
+    } else if (data.method === 'ui/notifications/initialized') {
+      send({ method: 'ui/notifications/tool-input', params: { arguments: { view } } })
+      send({ method: 'ui/notifications/tool-result', params: result })
+    } else if (data.method === 'ui/notifications/size-changed' && data.params.height) {
+      frame.height = String(Math.min(520, data.params.height))
+    }
+  })
+  document.body.append(frame)
+}
+
+async function check(resource, view) {
+  const result = await client.callTool({ name: 'show_zoo', arguments: { view } })
+  assert.equal(result.structuredContent?.view, view)
+  const { resourceDomains, connectDomains } = resource._meta.ui.csp
+  const csp =
+    "default-src 'none'; style-src 'unsafe-inline'; script-src " +
+    resourceDomains.join(' ') +
+    '; connect-src ' +
+    connectDomains.join(' ')
+  const page = await browser.newPage({ locale: 'en-US' })
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    // p5 probes accelerometer events at startup. Leave sensors disabled.
+    if (m.type() === 'error' && !m.text().startsWith('Permissions policy violation: accelerometer'))
+      errors.push(m.text())
+  })
+  const hostServer = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html')
+    if (req.url === '/widget') {
+      res.setHeader('Content-Security-Policy', csp)
+      return res.end(resource.text)
+    }
+    res.end('<!doctype html><body></body>')
+  }).listen(0, '127.0.0.1')
+  page.on('close', () => hostServer.close())
+  await once(hostServer, 'listening')
+  const origin = 'http://127.0.0.1:' + hostServer.address().port
+  const url = origin + '/widget'
+  await page.route('**/*', (route) => {
+    const req = route.request()
+    if (req.url() === origin + '/' || req.url() === url) return route.continue()
+    const dest = new URL(req.url())
+    if (
+      dest.origin === base &&
+      req.method() === 'GET' &&
+      !req.headers().cookie &&
+      !req.headers().authorization &&
+      /^\/(?:[\w.-]+\.js|feed\/[\w-]+\.xml|creators\.json)$/.test(dest.pathname) &&
+      !dest.search
+    )
+      return route.continue()
+    errors.push('Unexpected widget request ' + req.method() + ' ' + req.url())
+    return route.abort()
+  })
+  await page.goto(origin)
+  await page.evaluate(host, { result, view, url })
+  const frame = page.frameLocator('iframe')
+  const canvas = frame.locator('canvas[role=application]')
+  const labelled = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
+  await labelled(
+    view === 'library' ? 'Library' : view === 'gallery' ? /Milo .*Capybara.*Yuzu/ : 'Milo (yours), Capybara',
+  )
+  assert.equal(await canvas.count(), 1)
+  assert.equal(await frame.locator('#fallback').isVisible(), false)
+  const box = await canvas.boundingBox()
+  assert.ok(box.width >= 375 && box.height >= 250, 'Usable inline size')
+  if (view === 'library') {
+    for (let i = 0; i < 25; i++) {
+      const label = await canvas.getAttribute('aria-label')
+      if (label === 'Adopt Yuzu') break
+      await canvas.press('Tab')
+      await frame.getByRole('application', { name: label, exact: true }).waitFor({ state: 'hidden' })
+    }
+    assert.equal(await canvas.getAttribute('aria-label'), 'Adopt Yuzu')
+    const feed = page.waitForResponse(base + '/feed/creator_zoo-yuzu.xml')
+    await canvas.press('Enter')
+    assert.ok((await feed).ok())
+    await canvas.press('Escape')
+    await labelled('Milo (yours), Capybara, Yuzu')
+  }
+  if (view === 'gallery') {
+    // Locate Yuzu by the orange coat the sketch actually painted.
+    const center = () =>
+      canvas.evaluate((el) => {
+        const { width, height } = el
+        const pixels = el.getContext('2d').getImageData(0, 0, width, height).data
+        let x = 0,
+          y = 0,
+          n = 0
+        for (let i = 0; i < pixels.length; i += 4)
+          if (pixels[i] === 255 && pixels[i + 1] === 150 && pixels[i + 2] === 47) {
+            x += (i / 4) % width
+            y += Math.floor(i / 4 / width)
+            n++
+          }
+        if (!n) throw Error('Missing Yuzu')
+        return { x: x / n, y: y / n }
+      })
+    const start = await center()
+    const x = box.width * 0.2,
+      y = box.height * 0.62
+    await page.mouse.move(box.x + start.x, box.y + start.y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + x, box.y + y, { steps: 10 })
+    await frame.locator('canvas[style*="grabbing"]').waitFor()
+    await page.mouse.up()
+    await page.mouse.move(1, 1)
+    await frame.locator('canvas[style*="grabbing"]').waitFor({ state: 'hidden' })
+    await labelled(/Milo .*Capybara.*Yuzu/)
+    const end = await center()
+    assert.ok(Math.hypot(end.x - x, end.y - y) < 15, 'Yuzu follows the drag')
+  }
+  const methods = await page.evaluate(() => window.methods)
+  assert.ok(methods.includes('ui/notifications/initialized'))
+  assert.ok(
+    methods.every((m) =>
+      ['ui/initialize', 'ui/notifications/initialized', 'ui/notifications/size-changed'].includes(m),
+    ),
+    methods.join(),
+  )
+  await page.close()
+}
+
+try {
+  if (!base) {
+    server = createServer().listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    base = 'http://127.0.0.1:' + server.address().port
+    zoo = createZoo({ base })
+    server.on('request', zoo.app)
+  }
+  base = new URL(base).origin
+  await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
+  const tool = (await client.listTools()).tools.find((t) => t.name === 'show_zoo')
+  assert.ok(tool?._meta?.ui?.resourceUri)
+  const [resource] = (await client.readResource({ uri: tool._meta.ui.resourceUri })).contents
+  for (const view of ['zoo', 'library', 'gallery']) await check(resource, view)
+  assert.deepEqual(errors, [])
+  console.log('Passed MCP Apps sandbox, storage-free adoption and p5 drag.')
+} finally {
+  if (errors.length) console.error(errors)
+  await browser.close()
+  await client.close()
+  server?.close()
+  zoo?.close()
+}

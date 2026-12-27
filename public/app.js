@@ -9,7 +9,10 @@ import { panels, layout } from './panels.js'
 
 new window.p5((p) => {
   const textEntry = typing()
+  const widget = window.zooWidget
+  const storage = widget?.storage ?? localStorage
   const state = {
+    widget,
     page: '',
     trail: [],
     drag: null,
@@ -36,7 +39,7 @@ new window.p5((p) => {
     toast,
     pressing,
     lastTime = 0
-  const net = client({ change, notify })
+  const net = client({ change, notify, storage, widget })
   function call(pet, force = false) {
     if (!state.sound && !force) return
     audio ??= new AudioContext()
@@ -46,14 +49,14 @@ new window.p5((p) => {
     if (node) node.joy = 1
   }
   const local = companions({
-    storage: localStorage,
+    storage,
     show(pet, line) {
       call(pet)
       notify(pet.name + '   ' + line.text)
     },
   })
   function newConversation() {
-    if (!state.me) return
+    if (widget || !state.me) return
     if (location.hash === '#greet' && typeof window.capiGreeting === 'function') {
       history.replaceState(null, '', location.pathname + location.search)
       const capi = garden.actors.get('creator_suhan1996')
@@ -64,7 +67,7 @@ new window.p5((p) => {
     history.replaceState(null, '', location.pathname + location.search)
     local.conversation()
   }
-  window.addEventListener('hashchange', newConversation)
+  if (!widget) window.addEventListener('hashchange', newConversation)
   let pendingCreator
   function change(data) {
     Object.assign(state, data)
@@ -86,14 +89,32 @@ new window.p5((p) => {
     pendingCreator = null
     select({ ...pet, kind: 'library' })
   }
-  window.addEventListener('hashchange', deepLink)
+  if (!widget) window.addEventListener('hashchange', deepLink)
+  // ChatGPT can reuse a mounted canvas for a later tool result. The host
+  // supplies a view name only, never an adoption or an edit to a character.
+  let widgetView = widget?.view
+  function showWidgetView() {
+    const gallery = widgetView === 'gallery'
+    if (gallery !== state.library.gallery) net.gallery(gallery)
+    open()
+    if (widgetView === 'library') open('library')
+  }
+  if (widget) {
+    window.addEventListener('zoo:view', ({ detail }) => {
+      if (!['zoo', 'library', 'gallery'].includes(detail)) return
+      widgetView = detail
+      if (state.me) showWidgetView()
+    })
+  }
   async function start() {
     try {
       state.loading = true
       await net.start()
+      if (widget) return showWidgetView()
       const query = new URLSearchParams(location.search)
       if (query.has('library')) open('library')
       else if (query.has('mine')) open('menu')
+      else if (query.has('chatgpt')) open('connect', { chatgpt: true })
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -127,13 +148,16 @@ new window.p5((p) => {
         state.trail.push({ page, data, scroll, limit, focus })
       }
     }
-    const url = new URL(location.href)
-    if (!page) {
-      url.searchParams.delete('library')
-      url.searchParams.delete('mine')
+    if (!widget) {
+      const url = new URL(location.href)
+      if (!page) {
+        url.searchParams.delete('library')
+        url.searchParams.delete('mine')
+        url.searchParams.delete('chatgpt')
+      }
+      if (state.page === 'other' && page !== 'other' && url.hash.startsWith('#creator=')) url.hash = ''
+      if (url.href !== location.href) history.replaceState(null, '', url)
     }
-    if (state.page === 'other' && page !== 'other' && url.hash.startsWith('#creator=')) url.hash = ''
-    if (url.href !== location.href) history.replaceState(null, '', url)
     textEntry.end()
     state.page = page
     state.data = data

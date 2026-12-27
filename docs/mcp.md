@@ -4,7 +4,21 @@
 https://zoo-mcp-library.vercel.app/mcp
 ```
 
-把地址发给能读取网址和运行本地文件的 AI，告诉它「在本地运行 Zoo」。普通 GET 返回 JSON 清单。相同地址也支持 Streamable HTTP。Zoo 不需要登录、密钥或 OAuth。
+在浏览器里点开链接，会直接进入画布。作者专属链接打开对应的动物名片。程序用 GET 读取同一地址会收到 JSON 清单，MCP 客户端使用 Streamable HTTP。Zoo 不需要登录、密钥或 OAuth。
+
+## 在 ChatGPT 里打开
+
+在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到桌面版 Work 或 Codex 对话中。也可以直接说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
+
+## 把 Zoo 嵌入聊天消息
+
+这需要安装一次插件。可从官网的「设置 → 连接 ChatGPT」[一键复制链接并打开插件页](https://zoo-mcp-library.vercel.app/viewer.html?chatgpt)。
+
+1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
+2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。
+3. 拖动动物，或在「设置 → 动物库」里领养。选择保存在当前组件可用的浏览器存储中，与网页版和本地目录各自独立。若宿主禁用存储，选择仅在当前组件打开期间有效。组件会读取公开目录和已领养动物的动态，不会把领养列表发到对话中。
+
+插件能否添加取决于账号和工作区权限。参见 [OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)和[权限说明](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。没有插件入口时，可以[在浏览器里打开](https://zoo-mcp-library.vercel.app/viewer.html)。
 
 ## 在 Codex 里打开
 
@@ -34,6 +48,8 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 离线打开 `index.html` 能看到已领养的动物。需要更改选择时请运行 `node run.mjs`。旧版本可以通过 RSS 发现新名片，更新本地包即可获得新版领养界面和离线预览。
 
 ## MCP 提供什么
+
+- Zoo Library 的 `show_zoo` 只接受可选参数 `view`，取值为 `zoo`、`library` 或 `gallery`。兼容 MCP Apps 的宿主根据 `_meta.ui.resourceUri` 加载画布，其他客户端可用返回的网页链接。
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。

@@ -33,6 +33,8 @@ export function capiPack(base, creators = loadCatalog()) {
     starter: starterAnimal,
     templates,
     zoo: base + '/',
+    viewer: base + '/viewer.html',
+    chatgptSetup: base + '/viewer.html?chatgpt',
     library: base + '/viewer.html?library',
     gallery: base + '/viewer.html?gallery',
     examples: galleryIds.map((id) => base + '/capi/' + id + '.js'),

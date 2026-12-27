@@ -161,13 +161,16 @@ export function readFeed(xml, id) {
   return { animal: validShape(animal) ? animal : null, posts: [...posts.values()], ability }
 }
 
-export function client({ change, notify }) {
+export function client({ change, notify, storage = localStorage, widget }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
-  const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
-  const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : location.origin
+  const localFiles = !widget && location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
+  // Only the widget loads public data cross-origin. A local kit still reads
+  // the copies served by its launcher, including offline directory updates.
+  const source = widget?.origin ?? ''
+  const origin = localFiles ? 'https://zoo-mcp-library.vercel.app' : source || location.origin
   let state = fresh(),
     directory = [],
-    showingGallery = new URLSearchParams(location.search).has('gallery'),
+    showingGallery = widget ? widget.view === 'gallery' : new URLSearchParams(location.search).has('gallery'),
     cards = [],
     timer,
     polling = false,
@@ -175,10 +178,10 @@ export function client({ change, notify }) {
   const hiddenPreviews = new Set()
   const feeds = new Map()
   const failed = new Set()
-  const save = () => localStorage.setItem(key, JSON.stringify(state))
+  const save = () => storage.setItem(key, JSON.stringify(state))
   const load = () => {
     try {
-      const stored = JSON.parse(localStorage.getItem(key))
+      const stored = JSON.parse(storage.getItem(key))
       if (
         validShape(stored?.pet) &&
         !isCreatorName(stored.pet.name) &&
@@ -251,7 +254,7 @@ export function client({ change, notify }) {
     })
   }
   async function updateDirectory() {
-    const response = await fetch('/feed/library.xml', {
+    const response = await fetch(source + '/feed/library.xml', {
       cache: 'no-cache',
       credentials: 'omit',
       redirect: 'error',
@@ -277,7 +280,7 @@ export function client({ change, notify }) {
     directory = next
     render()
     try {
-      localStorage.setItem('zoo:directory', JSON.stringify(next))
+      storage.setItem('zoo:directory', JSON.stringify(next))
     } catch {}
   }
   // The launcher learns newly reviewed handles from the directory feed.
@@ -289,7 +292,7 @@ export function client({ change, notify }) {
       .filter((id) => state.subscriptions[id])
     const results = await Promise.allSettled(
       adopted.map(async (id) => {
-        const res = await fetch('/feed/' + id + '.xml', {
+        const res = await fetch(source + '/feed/' + id + '.xml', {
           cache: 'no-cache',
           credentials: 'omit',
           redirect: 'error',
@@ -308,7 +311,7 @@ export function client({ change, notify }) {
         failed.delete(id)
         feeds.set(id, data)
         try {
-          localStorage.setItem('zoo:rss:' + id, JSON.stringify(data))
+          storage.setItem('zoo:rss:' + id, JSON.stringify(data))
         } catch {}
       }),
     )
@@ -344,10 +347,12 @@ export function client({ change, notify }) {
   function gallery(enabled) {
     showingGallery = enabled
     hiddenPreviews.clear()
-    const url = new URL(location.href)
-    if (enabled) url.searchParams.set('gallery', '')
-    else url.searchParams.delete('gallery')
-    history.replaceState(null, '', url)
+    if (!widget) {
+      const url = new URL(location.href)
+      if (enabled) url.searchParams.set('gallery', '')
+      else url.searchParams.delete('gallery')
+      history.replaceState(null, '', url)
+    }
     render()
   }
   async function start() {
@@ -371,7 +376,7 @@ export function client({ change, notify }) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
     try {
-      const response = await fetch('/creators.json', {
+      const response = await fetch(source + '/creators.json', {
         credentials: 'omit',
         cache: 'no-cache',
         redirect: 'error',
@@ -381,13 +386,13 @@ export function client({ change, notify }) {
       directory = await response.json()
       try {
         if (localFiles && response.headers.get('X-Zoo-Directory') !== 'current') {
-          const remembered = JSON.parse(localStorage.getItem('zoo:directory') || 'null')
+          const remembered = JSON.parse(storage.getItem('zoo:directory') || 'null')
           if (remembered?.length) directory = remembered
         }
-        localStorage.setItem('zoo:directory', JSON.stringify(directory))
+        storage.setItem('zoo:directory', JSON.stringify(directory))
       } catch {}
     } catch {
-      directory = JSON.parse(localStorage.getItem('zoo:directory') || '[]')
+      directory = JSON.parse(storage.getItem('zoo:directory') || '[]')
       if (!directory.length)
         directory = [
           {
@@ -398,7 +403,7 @@ export function client({ change, notify }) {
     }
     for (const id of Object.keys(state.subscriptions)) {
       try {
-        const data = JSON.parse(localStorage.getItem('zoo:rss:' + id))
+        const data = JSON.parse(storage.getItem('zoo:rss:' + id))
         if (data?.posts) feeds.set(id, data)
       } catch {}
     }
@@ -454,7 +459,7 @@ export function client({ change, notify }) {
         if (showingGallery) hiddenPreviews.add(target)
         feeds.delete(target)
         failed.delete(target)
-        localStorage.removeItem('zoo:rss:' + target)
+        storage.removeItem('zoo:rss:' + target)
       } else {
         nextPull = 0
       }

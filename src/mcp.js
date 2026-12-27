@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { edition } from '../public/edition.js'
+import { registerZooViewer } from './chatgpt.js'
 import { guestCard, guestSchema } from './guest.js'
 import { rss } from './library.js'
 
@@ -88,7 +89,10 @@ function createCapiServer({ instructions, files, manifest }, name, { inbox, dire
       structuredContent: manifest,
     }),
   )
-  if (name === 'zoo' && inbox) registerSubmission(server, inbox, address, directory, base)
+  if (name === 'zoo') {
+    if (inbox) registerSubmission(server, inbox, address, directory, base)
+    registerZooViewer(server, base)
+  }
   return server
 }
 

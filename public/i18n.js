@@ -9,9 +9,10 @@ export function deviceLanguage(browser) {
 }
 
 const key = 'zoo:language'
-const device = deviceLanguage(globalThis.navigator)
+const locale = globalThis.zooWidget?.locale
+const device = deviceLanguage(locale ? { language: locale } : globalThis.navigator)
 function preference() {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || window.zooWidget) return
   try {
     return globalThis.localStorage?.getItem(key)
   } catch {
