@@ -1,0 +1,14 @@
+{
+  "author": {
+    "handle": "zoo-416b3c60a93b7e47",
+    "name": "yys",
+    "bio": "",
+    "links": []
+  },
+  "animal": {
+    "name": "Bean",
+    "species": "dog",
+    "color": "#ffffff",
+    "sketch": "function drawAnimal(p,z){const q=z.t*1.1;const w=0.025*p.sin(q*2.3);p.noStroke();p.scale(0.84);p.translate(z.gazeX*3,7-4*z.step*p.abs(p.sin(z.t*8.6))-4*z.joy);p.rotate(0.05*p.sin(q*2)+0.05*z.gazeX);p.scale(1-w,1+w);for(let j=0;j<3;j++){p.fill(255,70+j*50);if(j===2){for(let k=0;k<2;k++){p.push();p.scale(k*2-1,1);p.translate(41,-8);p.rotate(0.09*p.sin(q*2.8+k)-0.32-0.2*z.joy);p.fill('#e3cfb4');p.ellipse(0,0,24,54);p.pop()}p.fill(z.color)}p.beginShape();for(let i=0;i<48;i++){const u=i*p.TAU/48;const r=(54-j*4.5)*(1+0.045*p.cos(3*u+q*0.6+j)+0.025*p.sin(5*u-q*0.8)+0.025*p.sin(2*u+q));p.vertex(r*p.cos(u),r*p.sin(u))}p.endShape(p.CLOSE)}p.push();p.translate(12,-40);p.rotate(0.25+0.06*p.sin(q*3));p.fill('#ff0000');p.arc(0,0,27,30,p.PI,p.TWO_PI);p.fill('#d40000');p.rect(-16,-3,32,6,3);p.fill('#ffffff');p.circle(0,-16,8);p.pop();p.translate(z.gazeX*5,z.gazeY*3);const b=z.t%4.6<0.13?0.1:1;for(let m=0;m<2;m++){const x=m*34-17;p.fill('#ffb3c099');p.ellipse(x*1.6,8,11,7);p.fill('#141416');p.ellipse(x,-4,12,13*b);p.fill('#ffffff');p.circle(x-2,-6.5,4.2*b);p.circle(x+2,-1.5,2*b)}p.fill('#141416');p.ellipse(0,5,8,5.5);p.noFill();p.stroke('#141416');p.strokeWeight(1.9);p.arc(0,9,16,12+z.joy*4,0.15,2.99)}"
+  }
+}
