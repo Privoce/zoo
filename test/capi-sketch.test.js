@@ -25,6 +25,9 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     ellipse(x, y, rx, ry) {
       frame.ellipses.push({ x, y, rx, ry, color: this.fillStyle })
     },
+    bezierCurveTo(cx1, cy1, cx2, cy2, x, y) {
+      frame.curves.push({ x, y, color: this.fillStyle })
+    },
     scale() {},
     lineTo() {},
     fillRect() {
@@ -95,6 +98,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
         colors: new Set(),
         labels: [],
         ellipses: [],
+        curves: [],
         clips: 0,
         strokes: 0,
         faceFills: 0,
@@ -350,7 +354,7 @@ test('Milo turns equally far to either side of center while idle and when tracki
   assert.ok(Math.abs(nearLeft + faceX(500)) < 0.01)
 })
 
-test('offline Milo rests with open eyes and narrows them only at middle distance', () => {
+test('offline Milo tilts the lids at middle distance without shrinking the eyes or pupils', () => {
   const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const viewer = sketch('', undefined, old, {})
   const rest = viewer.draw(500)
@@ -369,14 +373,20 @@ test('offline Milo rests with open eyes and narrows them only at middle distance
   const near = viewer.draw(500)
   assert.equal(near.clips, 0)
   assert.ok(near.colors.has('#ffc064'))
-  const pupils = (frame) => frame.ellipses.filter((e) => e.color === '#172339' && e.rx < e.ry && e.rx < 5)
-  assert.equal(pupils(focused).length, 2)
-  assert.equal(pupils(near).length, 2)
-  assert.deepEqual(
-    pupils(rest).map((e) => e.rx),
-    pupils(near).map((e) => e.rx),
-  )
-  assert.ok(pupils(focused)[0].rx < pupils(near)[0].rx)
+  const sizes = (frame, color) => frame.ellipses.filter((e) => e.color === color).map(({ rx, ry }) => [rx, ry])
+  for (const color of ['#ffc064', '#172339']) {
+    assert.equal(sizes(rest, color).length, 2)
+    assert.deepEqual(sizes(focused, color), sizes(rest, color))
+    assert.deepEqual(sizes(near, color), sizes(rest, color))
+  }
+  const peaks = (frame) => frame.curves.filter((c) => c.color === '#ffc064' && c.y < 0)
+  const round = peaks(rest)
+  const angled = peaks(focused)
+  assert.equal(angled.length, 2)
+  for (const [i, peak] of angled.entries()) {
+    assert.equal(peak.y, round[i].y)
+    assert.ok(peak.x > round[i].x)
+  }
   viewer.p.mouseX = 5
   assert.deepEqual(viewer.draw(500), rest)
 })

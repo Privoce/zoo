@@ -143,21 +143,27 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
     const focus = Math.max(0, Math.min(1, (attention - 0.15) * 6, (0.92 - attention) / 0.26))
     both((k) => {
       c.translate(18 - 2 * k * turn, 0)
-      c.scale(1 - 0.17 * k * turn, 1)
       if (open < 0.21) {
         stroke('M-8 1 C-5 -4 4 -5 8 -1', 1.68, graphite)
       } else {
         c.scale(1, open)
-        // At middle distance the inner corners sit lower over the round irises.
+        // Tilt the upper lid by moving its highest point outward. The eye
+        // keeps its full width and height, and the pupil stays the same size.
+        c.fillStyle = '#ffc064'
+        c.beginPath()
+        c.ellipse(0, 0, 6.25, 6.4, 0, 0, PI)
+        c.bezierCurveTo(-6.25, -3.54 + 3.25 * focus, -3.45 + 1.95 * focus, -6.4, 2.8 * focus, -6.4)
+        c.bezierCurveTo(3.45 + 1.75 * focus, -6.4, 6.25, -3.54, 6.25, 0)
+        c.closePath()
+        c.fill()
         if (focus > 0) {
-          const lid = -5.5 * (1 - focus)
-          c.clip(new Path2D(`M-8 ${lid + 3.4} Q-2 ${lid - 4} 8 ${lid - 1.8} V8 H-8 Z`))
-          disk(0, 0, 6.25, 6.4, graphite)
+          c.clip()
+          c.strokeStyle = graphite
+          c.lineWidth = focus
+          c.stroke()
         }
-        const rim = 0.6 * focus
-        disk(0, 0, 6.25 - rim, 6.4 - rim, '#ffc064')
-        disk(k * gl * 2.15, gt * 2 - rim, 4.35 - 1.45 * focus, 4.8, graphite)
-        disk(k * (gl * 2.15 - 1.3), gt * 2 - 1.8 + 2.1 * focus, 0.94, 0.94, '#fffdf3')
+        disk(k * gl * 2.15, gt * 2, 4.35, 4.8, graphite)
+        disk(k * (gl * 2.15 - 1.3), gt * 2 - 1.8, 0.94, 0.94, '#fffdf3')
       }
     })
     c.translate(3 * turn, 4.6)
