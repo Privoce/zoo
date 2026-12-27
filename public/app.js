@@ -131,7 +131,8 @@ new window.p5((p) => {
       document.title = 'Zoo'
     }
     state.drawer = true
-    if (key === 'chatgpt') open('connect', { chatgpt: true })
+    if (key === 'chatgpt') open('connect')
+    else if (key === 'feed') open('journal')
     else if (key === 'invite') open('invite')
     else open(key === 'mine' ? 'menu' : 'library')
   }
@@ -142,7 +143,7 @@ new window.p5((p) => {
       if (widget) return showWidgetView()
       if (drawHome) return
       const query = new URLSearchParams(location.search)
-      const entry = ['library', 'mine', 'invite', 'chatgpt'].find((key) => query.has(key))
+      const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
       deepLink()
     } catch (e) {
@@ -189,6 +190,7 @@ new window.p5((p) => {
       if (!page) {
         url.searchParams.delete('library')
         url.searchParams.delete('mine')
+        url.searchParams.delete('feed')
         url.searchParams.delete('chatgpt')
         url.searchParams.delete('invite')
       }
@@ -228,7 +230,7 @@ new window.p5((p) => {
   function sound() {
     state.sound = !state.sound
     voiceAt = performance.now() + 45000
-    const animal = state.data?.pet || state.park.animals[0]
+    const animal = state.park?.animals[0]
     if (state.sound && animal) call(animal)
   }
   let voiceAt = 0,
@@ -449,7 +451,7 @@ new window.p5((p) => {
     p.frameRate(45)
     c = p.drawingContext
     ui = press(p, state)
-    menu = settings(p, ui, state, drawerPage)
+    menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined)
     drawHome = landing?.(p, ui, state, menu)
     garden = field(p)
     drawPanel = panels({
@@ -465,7 +467,6 @@ new window.p5((p) => {
       select,
       notify,
       L,
-      sound,
     })
     document.documentElement.lang = state.language
     boot()

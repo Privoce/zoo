@@ -3,21 +3,7 @@ import { gazeFor, portrait, species } from './animals.js'
 import { sameAppearance } from './starter.js'
 import { clamp } from './field.js'
 
-export function panels({
-  p,
-  state: s,
-  local,
-  ui,
-  net,
-  textEntry,
-  open,
-  back,
-  moveFocus,
-  select,
-  notify,
-  L,
-  sound,
-}) {
+export function panels({ p, state: s, local, ui, net, textEntry, open, back, moveFocus, select, notify, L }) {
   const c = p.drawingContext
   const { box, width, label, glyph, rule } = ui
   const close = () => open()
@@ -372,6 +358,7 @@ export function panels({
         'post',
         'excerpt',
         'ability',
+        'link',
         'connect',
         'share',
         'invite',
@@ -397,7 +384,7 @@ export function panels({
         caption,
         animalDetail,
         drawPreview,
-        sound,
+        notify,
         input,
         gap,
         L,

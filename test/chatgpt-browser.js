@@ -258,6 +258,25 @@ async function check(resource, view, { message, decline = false, legacy = false 
       assert.deepEqual(editTarget(await page.evaluate(() => window.messages.at(-1).content[0].text)), rabbit)
     }
     if (!message && !legacy) {
+      // Both animal menus must contain exactly these four keyboard targets.
+      const tools = ['Copy feed link', 'Local ability', 'Copy MCP link', 'Export .js']
+      for (const animal of ['Milo', 'Capybara']) {
+        await focusAction(animal)
+        await canvas.press('Enter')
+        await labelled(new RegExp('^' + animal + ' · '))
+        await focusAction('More')
+        await canvas.evaluate(() => window.painted.clear())
+        await canvas.press('Enter')
+        await waitForPaint(tools[0])
+        for (const tool of [...tools, tools[0]]) {
+          await canvas.press('Tab')
+          await labelled(tool)
+        }
+        await canvas.press('Escape')
+        await labelled('More')
+        await canvas.press('Escape')
+        await labelled(titles.zoo)
+      }
       // A sandbox without clipboard access can still open the public invite page.
       await canvas.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { value: undefined })

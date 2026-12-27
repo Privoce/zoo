@@ -23,6 +23,7 @@ const publishLabel = 'Ready to publish?'
 const shareLabel = 'Have something to share?'
 const publishLabelZh = '想发布你的动物吗？'
 const shareLabelZh = '有什么想分享的吗？'
+const animalTools = ['Copy feed link', 'Local ability', 'Copy MCP link', 'Export .js']
 const pages = [],
   errors = [],
   forbidden = [],
@@ -195,9 +196,11 @@ async function openSettings(page) {
       ? ['Library', 'My character', 'Language', 'Share Zoo']
       : ['动物库', '我的动物', '语言', '分享 Zoo']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const item of entries) assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
+  for (const item of [...entries, 'VoceSpace'])
+    assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
+  await label(page, text === 'Settings' ? 'It runs locally on your device.' : '它在你的设备上本地运行。')
   assert.ok(
     await page.evaluate(() =>
       window.paintedText.every((item) => !/^(ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
@@ -252,8 +255,18 @@ async function singleAdoptionChoice(page) {
   assert.doesNotMatch(text, /\b(?:follow|following|subscribe|unsubscribe)\b|订阅/i)
 }
 
+async function openTools(page) {
+  await click(page, '•••')
+  await label(page, animalTools[0])
+  const visible = await page.evaluate(() => window.paintedText.map((t) => t.text))
+  assert.deepEqual(visible.slice(visible.indexOf('•••') + 1, visible.indexOf('•••') + 5), animalTools)
+  for (const item of ['Zoo Feed', 'Turn sound on', 'MCP', 'Ability', 'Remove preview'])
+    assert.ok(!visible.includes(item), item + ' should not be in the menu')
+}
+
 async function start(width, height, screenshot) {
   const page = await canvas(width, height)
+  await mockClipboard(page)
   await page.goto(base + '/viewer.html')
   await home(page)
   await photo(page, screenshot)
@@ -285,12 +298,13 @@ async function start(width, height, screenshot) {
     assert.ok(!labels.includes(action), 'readers must not see ' + action)
   await surface(page)
   if (width < 600) {
+    await openTools(page)
+    await click(page, 'Copy MCP link')
+    assert.equal(await page.evaluate(() => window.copied), base + '/mcp/capi')
     await click(page, '•••')
-    await click(page, 'MCP')
-    await label(page, 'Copy MCP link')
-    const text = await page.evaluate(() => window.paintedText.map((p) => p.text).join(''))
-    assert.ok(text.includes('/mcp'), text)
-    assert.doesNotMatch(text, /Webhook|Disconnect apps/)
+    await click(page, 'Local ability')
+    await label(page, /After an hour/)
+    await noManualEditor(page)
   }
   return page
 }
@@ -467,8 +481,6 @@ async function chatActions(page, animal, zh = false) {
 }
 
 async function publication(a, b) {
-  await mockClipboard(a)
-  await mockClipboard(b)
   await personalPanel(b, 'menu-mobile')
   await b.goto(designURL(base, { species: 'axolotl' }))
   await label(b, 'Milo')
@@ -772,8 +784,7 @@ async function emptyFeeds() {
   await label(page, 'Remove from my Zoo')
   await page.keyboard.press('Escape')
   await home(page)
-  await openPet(page, 'Milo')
-  await click(page, '•••')
+  await openSettings(page)
   await click(page, 'Zoo Feed')
   await label(page, 'No news from your animals yet.')
   await page.route('**/feed/creator_suhan1996.xml', (route) => route.fulfill({ status: 503, body: '' }))
@@ -810,8 +821,7 @@ async function readNewsletter() {
   })
   await page.goto(base + '/viewer.html')
   await home(page)
-  await openPet(page, 'Milo')
-  await click(page, '•••')
+  await openSettings(page)
   await click(page, 'Zoo Feed')
   await label(page, 'Studio 12')
   await page.mouse.move(160, 360)
@@ -937,6 +947,16 @@ async function narrowKeyboard() {
   const field = page.locator('canvas')
   assert.match(await field.getAttribute('aria-label'), /Milo \(yours\)/)
   await openSettings(page)
+  await click(page, 'Turn sound on')
+  await click(page, 'Turn sound off')
+  await label(page, 'Turn sound on')
+  for (const item of ['Close', 'VoceSpace']) {
+    await page.keyboard.press('Shift+Tab')
+    await nextPaint(page)
+    assert.equal(await field.getAttribute('aria-label'), item)
+  }
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(() => window.draft), 'https://vocespace.com/')
   await tap(page, { x: 288, y: 39 })
   await home(page)
   await openSettings(page)
@@ -970,10 +990,10 @@ async function narrowKeyboard() {
   await nextPaint(page)
   assert.equal(await field.getAttribute('aria-label'), 'More')
   await page.keyboard.press('Enter')
-  await label(page, 'Turn sound on')
+  await label(page, 'Local ability')
   // Only secondary utilities belong in More. The actions behind it
   // stay painted but must not be keyboard targets while the menu is open.
-  for (const target of ['Zoo Feed', 'Ability', 'Turn sound on', 'MCP', 'Export .js', 'Zoo Feed']) {
+  for (const target of [...animalTools, animalTools[0]]) {
     await page.keyboard.press('Tab')
     await nextPaint(page)
     assert.equal(await field.getAttribute('aria-label'), target)
@@ -1020,6 +1040,7 @@ async function chooseStarter() {
     [320, 568, true],
   ]) {
     const page = await canvas(width, height, zh ? 'zh-CN' : 'en-US')
+    await mockClipboard(page)
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
     const pick = zh ? '选择初始动物' : 'Choose a starter'
     const save = zh ? '保存' : 'Save'
@@ -1045,6 +1066,12 @@ async function chooseStarter() {
     await photo(page, 'starter-saved-' + width)
     const pet = { name: 'Lumi', species: 'rabbit', color: species.rabbit[1] }
     assert.deepEqual(await stored(), { ...initial, pet })
+    if (!zh) {
+      await openTools(page)
+      await click(page, 'Copy feed link')
+      await label(page, 'No public link for this animal yet.')
+      assert.equal(await page.evaluate(() => window.copied), undefined)
+    }
     await page.goto(base + '/viewer.html')
     await home(page, ['Lumi', 'Capybara'])
 
@@ -1116,6 +1143,10 @@ async function drawerPages() {
     const firstCanvas = await page.locator('canvas').elementHandle()
     await openSettings(page)
     await photo(page, 'settings-' + width)
+    const credit = await label(page, 'VoceSpace')
+    assert.ok(credit.y > height - 72 && credit.y > (await label(page, 'Share Zoo')).y)
+    await tap(page, credit)
+    assert.equal(await page.evaluate(() => window.draft), 'https://vocespace.com/')
     const left = width < 680 ? 0 : width - 476
     const x = left + (width < 680 ? 31 : 41)
     const y = width < 680 ? 39 : 46
@@ -1135,6 +1166,7 @@ async function drawerPages() {
         await tap(page, { x, y })
         await label(page, inside)
       }
+      assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'VoceSpace')))
       if (row === 'Language') await photo(page, 'language-' + width)
       await tap(page, { x, y })
       await label(page, 'Settings')
@@ -1234,6 +1266,9 @@ async function exchangeSketch() {
   assert.ok((await focusPet(reader, '青柠')).center.y < 270)
   await openPet(reader, '青柠')
   await label(reader, 'Author unknown')
+  await openTools(reader)
+  await reader.keyboard.press('Escape')
+  await nextPaint(reader)
   await click(reader, 'Remove')
   await home(reader)
   await receive(readFileSync('examples/characters/yuzu.js', 'utf8'))
@@ -1326,8 +1361,7 @@ async function adoption() {
   await click(a, '•••')
   await click(a, 'Feed')
   await label(a, 'Remove from my Zoo')
-  await click(a, '•••')
-  for (const item of ['Export .js', 'Copy feed link', 'Copy MCP link', 'Local ability']) await label(a, item)
+  await openTools(a)
   await singleAdoptionChoice(a)
   await a.keyboard.press('Escape')
   await nextPaint(a)
@@ -1396,6 +1430,7 @@ async function legacyAdoption() {
 
 async function lateArrival() {
   const page = await canvas(375, 812)
+  await mockClipboard(page)
   const guest = {
     author: { handle: 'zoo-1234567890abcdee', name: 'River', links: [], bio: '' },
     animal: { name: 'Juniper', species: 'cat', color: '#71a2e0' },
@@ -1413,6 +1448,13 @@ async function lateArrival() {
   publish()
   await label(page, 'Juniper')
   await label(page, 'River')
+  await label(page, 'Adopt')
+  await openTools(page)
+  await click(page, 'Copy MCP link')
+  assert.equal(await page.evaluate(() => window.copied), base + '/mcp/creator_' + guest.author.handle)
+  await openTools(page)
+  await click(page, 'Local ability')
+  await label(page, 'Adopt this animal first.')
   await label(page, 'Adopt')
   await page.keyboard.press('Escape')
   await home(page)

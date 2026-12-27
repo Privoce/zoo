@@ -6,6 +6,8 @@ Every animal shares one p5.js canvas. Zoo places each character, animates the sc
 
 Open [My character](https://zoo-mcp-library.vercel.app/viewer.html?mine) and select **Choose a starter** to browse 12 animated templates. Pick one to preview it. **Save** replaces your current drawing and brings you back to **Edit**. You can always go back before saving. Your adopted animals stay in place.
 
+Every animal’s **•••** menu offers **Copy feed link**, **Local ability**, **Copy MCP link** and **Export .js**. The links point to the matching public Library entry. A private drawing with no matching entry has no public links. Open **Settings** for the combined Zoo Feed and sound controls.
+
 ## Make your first sketch
 
 Save the following as `iris.js` and drag it into Zoo. Move your pointer and watch Iris look back.

@@ -5,7 +5,7 @@ export const paper = {
   ink: '#171715',
   muted: '#656561',
   line: '#bcbdb6',
-  spot: '#f24318',
+  spot: '#0066ff',
   wash: '#e8e8df',
 }
 const sans = '"Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif'

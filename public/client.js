@@ -189,6 +189,13 @@ export function client({ change, notify, storage = localStorage, widget }) {
       }
     } catch {}
   }
+  // A local file has no public ID. Only an unambiguous, complete match can
+  // identify the published drawing for a credit or a copy-link action.
+  function publicCard(pet) {
+    if (pet.listed) return cards.find((card) => card.id === pet.id)
+    const matches = cards.filter((card) => sameAppearance(pet, card))
+    if (matches.length === 1) return matches[0]
+  }
   function render() {
     const pet = { id: 'mine', ...state.pet }
     const animals = [{ ...pet, kind: 'resident', mine: true, slot: 0 }]
@@ -235,8 +242,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
     // unique match to a reviewed drawing, without changing the local file.
     function sketchAuthor(a) {
       if (!a.sketch) return
-      const matches = cards.filter((card) => sameAppearance(a, card))
-      if (matches.length === 1) return matches[0].author
+      return publicCard(a)?.author
     }
     for (const a of state.imports) visitor({ ...a, author: sketchAuthor(a) }, 'imported')
     // Gallery previews share the catalog ID. Adopting a drawing
@@ -519,6 +525,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
     start,
     refresh,
     api,
+    publicCard,
     download,
     importFile,
     gallery,

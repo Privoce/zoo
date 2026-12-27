@@ -1,5 +1,6 @@
 import { portrait } from './animals.js'
 import { starterChoices } from './starter.js'
+import { edition } from './edition.js'
 import { editPrompt, publicationPrompt, setupPrompt } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
@@ -55,7 +56,7 @@ export function socialPages({
   caption,
   animalDetail,
   drawPreview,
-  sound,
+  notify,
   input,
   gap,
   L,
@@ -168,6 +169,45 @@ export function socialPages({
   }
   const publishTitle = L('Ready to publish?', '想发布你的动物吗？')
   const shareTitle = L('Have something to share?', '有什么想分享的吗？')
+  const abilityTitle = L('Local ability', '本地能力')
+  function animalTools(pet) {
+    async function copyLink(key) {
+      const card = net.publicCard(pet)
+      if (!card) return notify(L('No public link for this animal yet.', '这只动物还没有公开链接。'))
+      try {
+        await clipboard(card[key])
+      } catch {
+        // Some chat hosts disallow clipboard access. Show the exact public
+        // address on the canvas without opening it or asking the AI to send it.
+        if (s.data === d) open('link', { url: card[key], name: card.name })
+      }
+    }
+    function localAbility() {
+      if (pet.kind === 'imported')
+        return notify(L('Imported drawings have no ability.', '导入的画作没有本地能力。'))
+      if (pet.listed && !pet.adopted) return notify(L('Adopt this animal first.', '请先领养这只动物。'))
+      return ability(pet)
+    }
+    function exportSketch() {
+      if (!widget) return net.download(pet)
+      // Sandboxed widgets cannot initiate a file download. A published
+      // edition already has a public URL. Keep private code in this device.
+      const card = net.publicCard(pet)
+      if (card) return safeOpen(widget.origin + '/feed/' + card.id + '.js')
+      return clipboard(edition([pet]), L('Sketch copied. Save as sketch.js', '画作已复制，请另存为 sketch.js'))
+    }
+    return [
+      { title: L('Copy feed link', '复制动态链接'), run: () => copyLink('feed') },
+      { title: abilityTitle, run: localAbility },
+      { title: L('Copy MCP link', '复制 MCP 链接'), run: () => copyLink('mcp') },
+      { title: L('Export .js', '导出 .js'), icon: 'save', run: exportSketch },
+    ]
+  }
+  if (page === 'link') {
+    block(d.url, { color: ink, mono: true })
+    block(L('Clipboard access is blocked here.', '这里无法写入剪贴板。'))
+    return d.name
+  }
   if (page === 'menu') {
     const pet = me.pet
     const actions = [
@@ -179,62 +219,34 @@ export function socialPages({
       { title: publishTitle, run: () => open('publish') },
       { title: shareTitle, run: () => open('share') },
     ]
-    const feed = { title: feedTitle(), run: () => open('journal') }
-    const voice = {
-      title: s.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声'),
-      icon: s.sound ? 'sound' : 'mute',
-      run: sound,
-    }
-    const more = widget
-      ? [feed, voice]
-      : [
-          feed,
-          { title: L('Ability', '能力'), run: () => ability(pet) },
-          voice,
-          { title: 'MCP', run: () => open('connect') },
-          { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download() },
-        ]
-    animalDetail({ ...pet, author: me.sketchAuthor }, actions, more, profileLink(me.sketchAuthor))
+    animalDetail({ ...pet, author: me.sketchAuthor }, actions, animalTools(pet), profileLink(me.sketchAuthor))
     return pet.name
   }
   if (page === 'other') {
     const a = find(d.pet.id) || d.pet
     const actions = []
-    const more = []
     const remove = async () => {
       await set('remove', { target: a.id })
       close()
     }
-    const exportSketch = { title: L('Export .js', '导出 .js'), icon: 'save', run: () => net.download(a) }
     if (a.kind === 'imported') {
       actions.push({ title: L('Remove', '移除'), icon: 'minus', run: remove })
-      if (!widget && a.sketch) more.push(exportSketch)
     } else if (a.listed) {
       if (a.adopted) {
         actions.push(
           { title: L('Remove from my Zoo', '从我的动物园移除'), icon: 'minus', run: () => setAdopted(a, false) },
           { title: L('Feed', '动态'), icon: 'right', run: () => open('journal', { author: a.id }) },
         )
-        if (!widget) {
-          more.push({ title: L('Copy feed link', '复制动态链接'), run: () => clipboard(a.feed) })
-          if (a.id === 'creator_suhan1996') {
-            more.push({ title: 'MCP', run: () => open('connect', { capi: true }) })
-          } else {
-            more.push({ title: L('Local ability', '本地能力'), run: () => ability(a) })
-            if (a.mcp) more.push({ title: L('Copy MCP link', '复制 MCP 链接'), run: () => clipboard(a.mcp) })
-          }
-        }
       } else if (a.yours) {
         // The owner may have returned to the starter with a guest card open.
         actions.push({ title: L('My character', '我的动物'), icon: 'right', run: () => select(a) })
       } else {
         actions.push({ title: L('Adopt', '领养'), icon: 'plus', run: () => setAdopted(a, true) })
       }
-      if (!widget && a.galleryFile) more.push(exportSketch)
       if (!a.adopted && s.park.animals.some((pet) => pet.id === a.id && pet.kind === 'gallery'))
-        more.push({ title: L('Remove preview', '移除预览'), icon: 'minus', run: remove })
+        actions.push({ title: L('Remove preview', '移除预览'), icon: 'minus', run: remove })
     }
-    animalDetail(a, actions, more, profileLink(a.author))
+    animalDetail(a, actions, animalTools(a), profileLink(a.author))
     return a.name
   }
   if (page === 'journal') {
@@ -314,9 +326,18 @@ export function socialPages({
     const owner = d.pet.id === me.pet.id
     const a = find(d.pet.id)
     const v = d.definition
-    const title = owner ? L('Ability', '能力') : L('Local ability', '本地能力')
+    const title = abilityTitle
     if (!a || (!owner && (!a.revision || a.revision !== d.revision))) {
       block(L('Ability changed. Reopen this animal.', '能力已更改，请重新打开。'))
+      return title
+    }
+    if (a.id === 'creator_suhan1996') {
+      block(
+        L(
+          'After an hour without a new conversation, Capybara greets you in the next one.',
+          '当用户一小时没有新对话，出现新对话时，向他问好！',
+        ),
+      )
       return title
     }
     const triggers = [
@@ -412,57 +433,41 @@ export function socialPages({
     return title
   }
   if (page === 'connect') {
-    const capi = d.capi
-    const base = d.chatgpt ? 'https://zoo-mcp-library.vercel.app' : origin()
-    const endpoint = base + (capi ? '/mcp/capi' : '/mcp')
+    const base = 'https://zoo-mcp-library.vercel.app'
+    const endpoint = base + '/mcp'
     const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
     const display = fit < 12 ? base + '\n' + endpoint.slice(base.length) : endpoint
     block(display, { color: ink, size: Math.max(12, Math.min(15, Math.floor(fit))), mono: true })
-    if (!d.chatgpt)
-      button(L('Copy MCP link', '复制 MCP 链接'), () => clipboard(endpoint), { primary: true, icon: 'out' })
-    if (capi) {
-      gap(16)
-      block(
-        L(
-          'After an hour without a new conversation, Capybara greets you in the next one.',
-          '当用户一小时没有新对话，出现新对话时，向他问好！',
-        ),
-      )
-      return 'Capybara / MCP'
-    }
-    if (d.chatgpt) {
-      button(
-        L('Copy link & open Plugins', '复制链接并打开插件页'),
-        () => {
-          const copied = clipboard(endpoint)
-          safeOpen('https://chatgpt.com/plugins')
-          return copied
-        },
-        { primary: true, icon: 'out' },
-      )
-      gap(16)
-      block(
-        L(
-          '1. Select + → Add custom MCP server. Paste the link and name it Zoo.',
-          '1. 点「+」添加自定义 MCP 服务器，粘贴链接，名称填 Zoo。',
-        ),
-      )
-      block(
-        L(
-          '2. Choose No authentication. Review permissions, then create and install the plugin.',
-          '2. 选择无需身份验证。查看权限后创建并安装插件。',
-        ),
-      )
-      block(
-        L(
-          '3. Start a new chat, select @Zoo and ask “Show me my Zoo.”',
-          '3. 在新对话中选择 @Zoo，说「打开我的动物园」。',
-        ),
-      )
-      button(L('Play in this browser', '在浏览器里玩'), close)
-      return 'ChatGPT'
-    }
-    return 'MCP'
+    button(
+      L('Copy link & open Plugins', '复制链接并打开插件页'),
+      () => {
+        const copied = clipboard(endpoint)
+        safeOpen('https://chatgpt.com/plugins')
+        return copied
+      },
+      { primary: true, icon: 'out' },
+    )
+    gap(16)
+    block(
+      L(
+        '1. Select + → Add custom MCP server. Paste the link and name it Zoo.',
+        '1. 点「+」添加自定义 MCP 服务器，粘贴链接，名称填 Zoo。',
+      ),
+    )
+    block(
+      L(
+        '2. Choose No authentication. Review permissions, then create and install the plugin.',
+        '2. 选择无需身份验证。查看权限后创建并安装插件。',
+      ),
+    )
+    block(
+      L(
+        '3. Start a new chat, select @Zoo and ask “Show me my Zoo.”',
+        '3. 在新对话中选择 @Zoo，说「打开我的动物园」。',
+      ),
+    )
+    button(L('Play in this browser', '在浏览器里玩'), close)
+    return 'ChatGPT'
   }
   function chatGuide(example, prompt, hint) {
     if (widget && (!widget.chatPrompt || d.manual)) {

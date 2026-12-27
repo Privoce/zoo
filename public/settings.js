@@ -7,15 +7,21 @@ export function layout(w) {
   return { pane, slim, left: w - pane }
 }
 
-export function settings(p, ui, state, visit = (key) => location.assign('/viewer.html?' + key)) {
+export function settings(p, ui, state, visit = (key) => location.assign('/viewer.html?' + key), toggleSound) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const title = () => (state.settings === 'language' ? L('Language', '语言') : L('Settings', '设置'))
   const root = [
     { key: 'library', name: () => L('Library', '动物库') },
     { key: 'mine', name: () => L('My character', '我的动物') },
+    { key: 'feed', name: () => L('Zoo Feed', '动物园动态') },
+    toggleSound && {
+      key: 'sound',
+      name: () => (state.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声')),
+      icon: () => (state.sound ? 'sound' : 'mute'),
+    },
     { key: 'language', name: () => L('Language', '语言') },
     { key: 'invite', name: () => L('Share Zoo', '分享 Zoo') },
-  ]
+  ].filter(Boolean)
   const languages = [
     { key: 'en', name: () => 'English' },
     { key: 'zh', name: () => '中文' },
@@ -46,6 +52,8 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     state.focus = null
   }
   function choose(key) {
+    if (key === 'sound') return toggleSound()
+    if (key === 'vocespace') return visitVoceSpace()
     state.focus = null
     if (key === 'close') return close()
     if (key === 'back') return restore()
@@ -69,7 +77,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       if (e.key === 'ArrowDown') state.focus = root[0].key
     } else {
       const keys = choices().map(({ key }) => key)
-      if (state.settings === 'language') keys.push('back')
+      keys.push(state.settings === 'language' ? 'back' : 'vocespace')
       keys.push('close')
       const i = keys.indexOf(state.focus)
       if (e.key === 'Escape') {
@@ -90,6 +98,29 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     return true
   }
 
+  function visitVoceSpace() {
+    const url = 'https://vocespace.com/'
+    if (state.widget) return state.widget.open(url)
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+  function credit(x, y, width) {
+    const { muted, spot } = state.theme
+    const before = L('Zoo is an open-source app by ', 'Zoo 是由 ')
+    const brand = 'VoceSpace'
+    const after = L('.', ' 开发的开源应用。')
+    const size = Math.min(14, Math.floor((width * 14) / ui.width(before + brand + after, 14, 400)))
+    const linkX = x + ui.width(before, size, 400)
+    const linkWidth = ui.width(brand, size, 400)
+    const hot =
+      state.settings && ui.hit('vocespace', brand, linkX - 5, y - 22, linkWidth + 10, 44, visitVoceSpace)
+    const style = { color: muted, weight: 400 }
+    const color = hot ? spot : muted
+    ui.label(before, x, y, size, style)
+    ui.label(brand, linkX, y, size, { color, weight: 400 })
+    ui.rule(linkX, y + 9, linkX + linkWidth, y + 9, color, 0.8)
+    ui.label(after, linkX + linkWidth, y, size, style)
+    ui.label(L('It runs locally on your device.', '它在你的设备上本地运行。'), x, y + 20, size, style)
+  }
   function draw(right, cy) {
     const { ink, paper, spot } = state.theme
     const amount = progress()
@@ -111,7 +142,9 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     const height = Math.min(p.height, innerHeight)
     const header = Math.min(slim ? 78 : 92, height * 0.25)
     const items = choices()
-    const row = Math.min(66, (height - header) / items.length)
+    const nested = state.settings === 'language'
+    const footer = nested ? 0 : height < 520 ? 66 : 88
+    const row = Math.min(66, (height - header - footer) / items.length)
     // Pointer regions move with the drawer. A dismissal cannot accidentally
     // activate an animal underneath it.
     if (state.settings) {
@@ -121,7 +154,6 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     ui.hit('outside', title(), left, top, pane, height, () => {})
     ui.box(left, top, pane, height, paper)
     if (!slim || amount < 1) ui.rule(left + 0.5, top, left + 0.5, top + height, ink, 0.8)
-    const nested = state.settings === 'language'
     const centerY = top + header / 2
     if (nested) {
       const back = ui.hit('back', L('Back', '返回'), x - 10, centerY - 22, 44, 44, restore)
@@ -134,9 +166,10 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     items.forEach((item, i) => {
       const y = top + header + i * row
       const active = state.settings && ui.hit(item.key, item.name(), left, y, pane, row, () => choose(item.key))
-      const icon = nested ? (item.key === language() ? 'check' : null) : 'right'
+      const icon = nested ? (item.key === language() ? 'check' : null) : (item.icon?.() ?? 'right')
       ui.drawerRow(item.name(), x, r, y, row, active, icon)
     })
+    if (!nested) credit(x, top + height - footer / 2 - 10, r - x)
   }
   return {
     draw,
