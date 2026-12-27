@@ -55,6 +55,7 @@ export function guestCard(input, existing = []) {
   const author = { name, bio, links }
   const animal = parsed.data.animal
   const payload = JSON.stringify({ author, animal })
+  if (/zoo_(?:web|mcp|hook|feed)_/i.test(payload)) throw Error('Remove private keys from the drawing and credit.')
   const handle = 'zoo-' + createHash('sha256').update(payload).digest('hex').slice(0, 16)
   const card = validateCreator({ author: { handle, ...author }, animal }, handle)
   checkIdentity(card, existing)

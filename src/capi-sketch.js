@@ -1,11 +1,11 @@
 import { deviceLanguage } from '../public/i18n.js'
 import { gazeFor, portrait, species as speciesMap } from '../public/animals.js'
 import { isCreatorName } from '../public/author.js'
-import { starterAnimal, upgradeStarter } from '../public/starter.js'
+import { sameAppearance, starterAnimal, upgradeStarter } from '../public/starter.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaze, upgrade) {
+function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaze, upgrade, same) {
   const lang = detectLanguage(p.navigator)
   if (p.document?.documentElement) p.document.documentElement.lang = lang
   Object.freeze(animal)
@@ -29,6 +29,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaz
       : null
   const adopted = (p.zooDirectory || [])
     .filter(({ author }) => author.handle !== 'suhan1996' && hasAnimal(author.handle))
+    .filter((card) => !(mine && card.author.handle === 'zoo-milo' && same(mine, card.animal)))
     .map((card) => card.animal)
   const animals = [hasCapybara && animal, mine, ...adopted].filter(Boolean)
   const warning = invalid
@@ -159,7 +160,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaz
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capybara / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()}, ${gazeFor.toString()}, ${upgradeStarter.toString()})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()}, ${gazeFor.toString()}, ${upgradeStarter.toString()}, ${sameAppearance.toString()})
 `
 }
 

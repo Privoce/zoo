@@ -8,7 +8,9 @@
 
 ## 没有 GitHub 账号时
 
-把 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 接入 AI 客户端，告诉它「请帮我投稿自己的动物，署名小河，先给我看完整名片」。下面是 `submit_character` 的预览参数示例。
+在网页版或本地版点「我的动物 → 发布动物」，看完说明后点「复制提示词」。这一步只会复制你的动物资料。自绘作品会包含代码和注释，请检查隐私后再粘贴到已连接 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 的对话里。已在对话中确定了形象，或 Codex 能读取本地 `mine.js` 时，可以直接说「请帮我投稿自己的动物，署名小河」。
+
+你只需提供希望公开的署名。AI 自动填入当前动物的资料，调用 `submit_character` 预览。以下是 AI 发送的示例。
 
 ```json
 {
@@ -18,17 +20,23 @@
 }
 ```
 
-可以补充 `author.bio`、最多五个 `author.links` 和原创的 `animal.sketch`。绘图只传 `drawAnimal(p, z)` 函数。不要传用户名、邮箱、帖子、本地能力或其他文件。Zoo 会生成形如 `zoo-…` 的名片编号。
+`author` 只接受 `name`。自绘作品的 `animal.sketch` 只含 `drawAnimal(p, z)` 函数。Zoo 会生成形如 `zoo-…` 的名片编号。
 
 1. 预览会把以上资料发给 MCP 校验，返回完整名片，不保存或排队。请核对每个字段，包括代码中的注释。
 2. 明确同意公开后，让 AI 保持原参数，只把 `confirmPublic` 改为 `true`。名片进入 Vercel 私有队列。返回的 `reviewUrl` 可以查找对应 PR。
 3. GitHub Actions 每 10 分钟检查一次队列，调度可能延迟。创建 PR 后，再次提交完全相同的参数会返回该 PR 的直达链接。
 
-访客投稿只能新增名片。改动内容会生成新编号，不能更新或撤下原名片。需要自己维护动物、分享链接或配置能力时，请选择下面的 GitHub 方式。
+访客投稿只能新增名片。改动内容会生成新编号，不能更新或撤下原名片。需要自己维护动物或配置能力时，请选择下面的 GitHub 方式。
+
+## 在对话里分享链接
+
+点「我的动物 → 分享链接 → 复制提示词」，粘贴到发布动物时的对话里，只需发一个公开网址。AI 整理标题和类别，再用 `share_link` 预览。尚未发布动物时也可以预览。你只能给自己的动物分享链接。
+
+新动物首次排队时，Zoo 会向 AI 返回一次私密的 `feedKey`，重复投稿无法取回。请保留原对话，不要公开或转发密钥。动物上线后，等你明确同意公开，AI 才使用原投稿的 `handle` 和私密密钥提交分享。机器人会为链接单独创建 PR，在 `animals/posts/` 新增一个 `link-<16位十六进制编号>.json` 文件。合并部署后，链接出现在这只动物的动态里。
 
 ## 直接在 GitHub 创建名片
 
-每个 GitHub 账号可以维护一份名片。在 Zoo 点自己的动物，选择 **Publish / 发布**，填写资料并预览。打开草稿后，仍需在 GitHub 提交 PR。也可以手动创建文件。
+每个 GitHub 账号可以自行创建并维护一份名片。
 
 1. 登录 GitHub，打开 [animals 目录](https://github.com/Privoce/zoo/tree/main/animals)，选择 **Add file → Create new file**。假设你的 GitHub 用户名是 `river-7`，文件就叫 `river-7.json`。请换成你自己的用户名。
 2. 复制下方示例，把 `author.handle` 改成和文件名一致的用户名，再填写公开资料和动物外观。也可以参考 [Capybara 的名片](./suhan1996.json)。
@@ -81,7 +89,7 @@
 
 ## 用 GitHub 分享链接
 
-`author.links` 只展示在作者名片上。希望在 RSS 分享链接时，在同一个文件中添加与 `author`、`animal` 同级的 `posts` 数组。省略该字段或填 `[]` 都会得到空订阅源。
+用自己的 GitHub 账号维护名片时，也可以在对话里通过 `share_link` 预览。明确授权后，AI 用你的 GitHub 账号为自己的名片提交 PR，保留所有已有帖子。手动编辑时，在同一个文件中添加与 `author`、`animal` 同级的 `posts` 数组。省略该字段或填 `[]` 都会得到空订阅源。`author.links` 只展示在作者名片上。
 
 下面是数组的格式示例。请替换为你实际分享的内容和发布时间。
 

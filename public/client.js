@@ -59,7 +59,7 @@ export async function readAnimals(file) {
   return pets
 }
 
-import { adoptions, galleryHandle, galleryIds, starterAnimal, upgradeStarter } from './starter.js'
+import { adoptions, galleryHandle, galleryIds, sameAppearance, starterAnimal, upgradeStarter } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
@@ -68,11 +68,6 @@ const key = 'zoo:local:v1'
 const founder = 'creator_suhan1996'
 const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
-const sameAppearance = (a, b) =>
-  a.name === b.name &&
-  a.species === b.species &&
-  a.sketch === b.sketch &&
-  a.color.toLowerCase() === b.color.toLowerCase()
 
 // Older downloads kept opt-outs only in this browser. Carry one forward once,
 // before fetching RSS, only for the same animal and the default adoption.
@@ -201,11 +196,14 @@ export function client({ change, notify, storage = localStorage, widget }) {
       const id = 'creator_' + author.handle
       const adopted = state.subscriptions[id] === 'adopt'
       const cached = adopted ? feeds.get(id) : null
+      const design = cached?.animal || animal
+      const personalMilo = author.handle === galleryHandle('milo') && sameAppearance(pet, design)
       const item = {
-        ...(cached?.animal || animal),
+        ...design,
         id,
         author,
         adopted,
+        yours: personalMilo && !adopted,
         feedState: failed.has(id) ? 'stale' : cached ? 'ready' : 'pending',
         listed: true,
         galleryFile: galleryFiles.get(id),
@@ -216,6 +214,9 @@ export function client({ change, notify, storage = localStorage, widget }) {
         // Keep consent tied to the reviewed ability across UI language changes.
         item.revision = JSON.stringify([id, cached?.ability || template(item)])
         for (const post of cached?.posts || []) posts.push({ ...post, author: item })
+        // An explicit adoption remains removable even when the owner later
+        // restores their starter. Draw the cat only once until they differ.
+        if (personalMilo) return item
         animals.push({
           ...item,
           kind: id === founder ? 'creator' : 'adopted',

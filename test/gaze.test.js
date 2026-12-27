@@ -30,7 +30,7 @@ test('nearby gaze follows the pointer, fades continuously and stops at the idle 
 })
 
 test('animals of one species notice different distances, consistently across slots and installs', () => {
-  const cats = ['Milo', 'Yuzu', 'Sumi'].map((name) => ({ name, species: 'cat' }))
+  const cats = ['Milo', 'Yuzu', 'Echo'].map((name) => ({ name, species: 'cat' }))
   const attention = cats.map((cat) => gazeFor(cat, 120, 0, 120, 0).attention)
   assert.equal(new Set(attention).size, cats.length)
   assert.ok(Math.max(...attention) - Math.min(...attention) > 0.3)

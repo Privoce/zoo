@@ -1,9 +1,6 @@
 import { socialPages } from './social.js'
-import { gazeFor, species, portrait } from './animals.js'
-import { isCreatorName } from './author.js'
-import { readAnimals } from './client.js'
+import { gazeFor, portrait } from './animals.js'
 import { clamp } from './field.js'
-import { chatPrompt } from './design.js'
 
 export function panels({
   p,
@@ -17,18 +14,16 @@ export function panels({
   moveFocus,
   select,
   notify,
-  chooseFile,
   L,
   sound,
-  use,
 }) {
   const c = p.drawingContext
   const { box, width, label, glyph, rule } = ui
   const close = () => open()
-  const clipboard = async (value) => {
+  const clipboard = async (value, message = L('Copied', '已复制')) => {
     try {
       await navigator.clipboard.writeText(value)
-      notify(L('Copied', '已复制'))
+      notify(message)
     } catch {
       throw Error(L('Clipboard blocked. Allow clipboard access and try again.', '浏览器未允许写入剪贴板。'))
     }
@@ -47,10 +42,8 @@ export function panels({
     await net.refresh()
     return r
   }
-  const titleFor = (pet) =>
-    pet.sketch ? L('p5 sketch', 'p5 作品') : species[pet.species][s.language === 'en' ? 2 : 0]
   return function draw({ pane, slim, left }) {
-    const { theme, me, data: d, page, mx, my } = s
+    const { theme, data: d, page, mx, my } = s
     const { ink, paper, muted, spot, wash, line } = theme
     const w = p.width,
       h = p.height
@@ -117,8 +110,8 @@ export function panels({
       y += pad + 14
     }
     function button(title, fn, options = {}) {
-      const { key = title, primary = false, color = ink, icon = 'right', detail = '', compact = false } = options
-      const height = compact ? 42 : 50,
+      const { key = title, primary = false, color = ink, icon = 'right', detail = '' } = options
+      const height = 50,
         v = y + height / 2
       const hot = hit('btn' + key, title, x, y, l, height, fn)
       const fg = primary ? paper : hot ? spot : color
@@ -149,7 +142,7 @@ export function panels({
       })
       y += 57
     }
-    function input(key, title, value, change, { max = 68, type = 'text', placeholder = '', submit } = {}) {
+    function input(key, title, value, change, { max = 68, type = 'text', placeholder = '' } = {}) {
       const row = y,
         baseline = row + 42
       const edit = textEntry.read()
@@ -172,10 +165,7 @@ export function panels({
               s.error = ''
               change(val)
             },
-            onEnter: () => {
-              textEntry.end()
-              if (submit) use(submit)
-            },
+            onEnter: () => textEntry.end(),
             onEscape: () => textEntry.end(),
             onTab: (reverse) => moveFocus(key, reverse, true),
           })
@@ -258,7 +248,7 @@ export function panels({
       rule(x, barY, r, barY, ink)
       actions.forEach(({ title, icon, run }, index) => {
         const font = l < 310 ? 15 : 17
-        const length = width(title, font, 550) + 26
+        const length = actions.length === 1 ? l : width(title, font, 550) + 26
         const left = index ? r - length : x
         const hot = hit('action-' + index, title, left - 8, barY, length + 16, bar, run)
         const color = hot ? spot : ink
@@ -267,132 +257,36 @@ export function panels({
       })
     }
     let title = ''
-    if (page === 'appearance' && me.hasAnimal) {
-      title = L('Appearance', '形象')
-      const palette = d.source || d.original
-      const colorFor = (key) => (key === palette.species ? palette.color : species[key][1])
-      const draft = {
-        name: d.name.trim() || ' ',
-        species: d.species,
-        color: colorFor(d.species),
-        sketch: d.sketch,
-      }
-      const checkOriginal = () => {
-        if (['name', 'species', 'color', 'sketch'].some((key) => d.original[key] !== s.me.pet[key]))
-          throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
-      }
-      // Files chosen here are only a preview. A visitor drop never enters this draft.
-      const loadSketch = async (file) => {
-        if (s.data !== d || d.busy) return
-        d.busy = true
-        try {
-          const [source] = await readAnimals(file)
-          if (s.data !== d) return
-          checkOriginal()
-          if (isCreatorName(source.name))
-            throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
-          Object.assign(d, { source, name: source.name, species: source.species, sketch: source.sketch })
-          s.error = ''
-          s.scroll = 0
-        } finally {
-          d.busy = false
-        }
-      }
+    // A chat proposal is read-only here. Saving applies exactly the preview
+    // and never overwrites an intervening edit from another tab or local AI.
+    if (page === 'design') {
+      title = L('My character', '我的动物')
+      const { draft, original } = d
       const save = async () => {
-        if (d.busy) return
-        checkOriginal()
-        const name = d.name.trim()
-        if (!name) throw Error(L('Enter a name.', '请填写名字。'))
-        if (isCreatorName(name)) throw Error(L('This name belongs to the creator.', '这是创作者保留的名字。'))
-        if (!/^[\p{L}\p{M}\p{N} _·-]{1,12}$/u.test(name))
-          throw Error(L('Use letters, numbers, spaces or _ · -', '请用文字、数字、空格或 _ · -'))
+        if (d.busy || d !== s.data) return
+        if (['name', 'species', 'color', 'sketch'].some((key) => original[key] !== s.me.pet[key]))
+          throw Error(L('Animal changed. Reload before saving.', '形象已更新，请刷新后再试'))
         d.busy = true
         try {
-          // Renaming alone must preserve custom colors supplied by the owner's AI.
-          const patch = { name }
-          if (d.species !== me.pet.species || d.sketch !== me.pet.sketch || draft.color !== me.pet.color)
-            Object.assign(patch, { species: d.species, color: draft.color, sketch: d.sketch ?? null })
-          await set('pet', patch)
+          await set('pet', { ...draft, sketch: draft.sketch ?? null })
           if (s.data === d) close()
         } finally {
           d.busy = false
         }
       }
-      if (d.fromChat) {
-        title = L('My character', '我的动物')
-        const room = clamp(h - top - 180, 100, Math.min(410, l * 1.08))
-        preview([draft], room)
-        label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
-        gap(40)
-        button(L('Save', '保存'), save, { primary: true })
-        gap(8)
-        block(
-          s.error ||
-            (s.widget?.sessionOnly
-              ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
-              : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
-          { size: 13, color: s.error ? spot : muted },
-        )
-      } else {
-        const columns = h < 700 ? 6 : 4
-        const cell = l / columns
-        const row = cell * 0.83
-        const keys = Object.keys(species)
-        const grid = row * Math.ceil(keys.length / columns)
-        preview([draft], clamp(h - top - grid - 269, 124, 264))
-        label(s.error || titleFor(draft), r, y + 10, 12, {
-          align: 'right',
-          mono: !s.error,
-          color: s.error ? spot : muted,
-          max: l - 52,
-        })
-        input('name', L('Name', '名字'), d.name, (name) => (d.name = name), { max: 12, submit: save })
-        keys.forEach((key, i) => {
-          const px = x + (i % columns) * cell
-          const py = y + Math.floor(i / columns) * row
-          const animal = { name: draft.name, species: key, color: colorFor(key) }
-          const hot = hit('animal-' + key, titleFor(animal), px, py, cell, row, () => {
-            d.species = key
-            d.sketch = undefined
-            s.error = ''
-          })
-          const active = !draft.sketch && key === draft.species
-          if (active || hot) {
-            box(px, py, cell, row, wash)
-            rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
-          }
-          portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, {}, 0, 0, 0)
-        })
-        y += grid + 20
-        button(L('Save', '保存'), save, { primary: true })
-        if (s.widget) {
-          gap(10)
-          block(
-            L(
-              'Try asking ChatGPT “Make me a mint fox named Pip.”',
-              '试着告诉 ChatGPT「把我的动物变成薄荷绿的狐狸，叫小满。」',
-            ),
-          )
-        } else {
-          button(
-            L('Copy for ChatGPT', '复制给 ChatGPT'),
-            async () => {
-              await clipboard(net.localFiles ? chatPrompt(location.origin, location.origin) : chatPrompt())
-              notify(L('Paste into ChatGPT', '粘贴到 ChatGPT'))
-            },
-            { compact: true },
-          )
-          button(
-            L('Use .js', '使用 .js'),
-            () => {
-              if (d.busy) return
-              checkOriginal()
-              chooseFile(loadSketch)
-            },
-            { compact: true },
-          )
-        }
-      }
+      const room = clamp(h - top - 180, 100, Math.min(410, l * 1.08))
+      preview([draft], room)
+      label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
+      gap(40)
+      button(L('Save', '保存'), save, { primary: true })
+      gap(8)
+      block(
+        s.error ||
+          (s.widget?.sessionOnly
+            ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
+            : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
+        { size: 13, color: s.error ? spot : muted },
+      )
     }
     if (
       [
@@ -405,8 +299,7 @@ export function panels({
         'excerpt',
         'ability',
         'connect',
-        'submit',
-        'review',
+        'share',
       ].includes(page)
     ) {
       title = socialPages({
@@ -427,7 +320,6 @@ export function panels({
         group,
         block,
         caption,
-        preview,
         animalDetail,
         drawPreview,
         sound,
@@ -505,7 +397,7 @@ export function panels({
         glyph(icon || 'right', r - 23, y + row / 2, 16, hot ? spot : paper)
       })
     }
-    if (s.error && page !== 'appearance') {
+    if (s.error && page !== 'design') {
       box(x, h - 66, l, 46, ink)
       label(s.error, x + 13, h - 43, 14, { color: paper, max: l - 30 })
     }

@@ -232,27 +232,37 @@ test('the file preview uses the local language list without fetching or storing 
   assert.equal(p.document.documentElement.lang, 'zh')
 })
 
+test('the offline player shows one original Milo, and keeps a custom cat distinct', () => {
+  const directory = [{ author: { handle: 'zoo-milo' }, animal: starterAnimal }]
+  const selected = { 'creator_zoo-milo': 'adopt' }
+  const roster = (pet) => sketch('', undefined, pet, selected, directory).draw(500).ariaLabel
+  assert.equal(roster(starterAnimal), 'Milo')
+  assert.equal(roster({ ...starterAnimal, color: '#484bf4' }), 'Milo')
+  assert.equal(roster({ ...starterAnimal, name: 'Echo' }), 'Echo / Milo')
+  assert.equal(roster({ ...starterAnimal, color: '#ba1133' }), 'Milo / Milo')
+})
+
 test('file preview draws all adoptions, including legacy follows, once on the same canvas', () => {
-  const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
-  const directory = ['Sumi', 'Vela', 'Yuzu'].map((name) => ({
+  const mine = { name: 'Pip', species: 'rabbit', color: '#b6a0ef' }
+  const directory = ['Milo', 'Vela', 'Yuzu'].map((name) => ({
     author: { handle: 'zoo-' + name.toLowerCase() },
-    animal: { ...mine, name },
+    animal: { ...starterAnimal, name },
   }))
-  const selected = { 'creator_zoo-sumi': 'follow', 'creator_zoo-vela': 'adopt', 'creator_zoo-yuzu': 'adopt' }
+  const selected = { 'creator_zoo-milo': 'follow', 'creator_zoo-vela': 'adopt', 'creator_zoo-yuzu': 'adopt' }
   directory.push({ author: { handle: 'suhan1996' }, animal })
   const withoutCapybara = sketch('', undefined, mine, selected, directory)
-  assert.equal(withoutCapybara.draw(500).ariaLabel, 'Milo / Sumi / Vela / Yuzu')
+  assert.equal(withoutCapybara.draw(500).ariaLabel, 'Pip / Milo / Vela / Yuzu')
   for (const mode of ['adopt', 'follow']) {
     const choices = Object.freeze({ ...selected, creator_suhan1996: mode })
     const viewer = sketch('#greet', () => ({ tilt: 0.25 }), mine, choices, directory)
     const first = viewer.draw(700)
     assert.deepEqual(first.labels, [])
-    assert.equal(first.ariaLabel, 'Milo / Capybara / Sumi / Vela / Yuzu')
+    assert.equal(first.ariaLabel, 'Pip / Capybara / Milo / Vela / Yuzu')
     assert.equal(first.angles[0], 0.25)
     for (const [x, y, name] of [
       [150, 140, 'Capybara'],
-      [450, 140, 'Milo'],
-      [750, 140, 'Sumi'],
+      [450, 140, 'Pip'],
+      [750, 140, 'Milo'],
       [300, 440, 'Vela'],
       [600, 440, 'Yuzu'],
     ]) {
@@ -264,7 +274,7 @@ test('file preview draws all adoptions, including legacy follows, once on the sa
     viewer.p.windowResized()
     assert.deepEqual(viewer.draw(1000).labels, first.labels)
   }
-  assert.equal(sketch('', undefined, mine, {}, directory).draw(500).ariaLabel, 'Milo')
+  assert.equal(sketch('', undefined, mine, {}, directory).draw(500).ariaLabel, 'Pip')
 })
 
 test('Ordinary loads stay quiet and every explicit trigger starts its own three-second interval', () => {

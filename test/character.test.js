@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { compileCharacter, paintCharacter } from '../public/character.js'
 import { readAnimals } from '../public/client.js'
-import { galleryIds } from '../public/starter.js'
+import { galleryIds, starterAnimal } from '../public/starter.js'
 import { edition, playerMarker } from '../public/edition.js'
 
 const math = {
@@ -23,8 +23,12 @@ test('artist examples round trip, animate independently and exclude player code 
     const original = readFileSync('examples/characters/' + name + '.js', 'utf8')
     const [pet] = await readAnimals(new Blob([original + '\nthrow Error("must not run")']))
     assert.equal(pet.name.toLowerCase(), name)
-    assert.ok(!pet.sketch.includes(playerMarker))
     assert.equal(edition([pet]), original)
+    if (name === 'milo') {
+      assert.deepEqual(pet, { ...starterAnimal, level: 1 })
+      continue
+    }
+    assert.ok(!pet.sketch.includes(playerMarker))
     const draw = compileCharacter(pet.sketch)
     const one = draw(math, context)
     assert.ok(one.length > 20 && one.length <= 400)

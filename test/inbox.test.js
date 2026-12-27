@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPair, SignJWT } from 'jose'
+import { makeGuestPost, postID } from '../src/posts.js'
 import { guestCard } from '../src/guest.js'
 import { createInbox, privateStorage } from '../src/inbox.js'
 import { authenticateWorker, reviewEndpoint } from '../src/review.js'
@@ -33,7 +34,10 @@ test('concurrent guest requests, retries and acknowledgments never lose or dupli
     b.submit(second, address),
     b.submit(first, address),
   ])
-  assert.deepEqual(one, retry)
+  const { feedKey, ...publicReceipt } = one
+  assert.match(feedKey, /^zoo_feed_[\w-]{43}$/)
+  assert.deepEqual(publicReceipt, retry)
+  assert.ok(!JSON.stringify(await db.read()).includes(feedKey))
   assert.equal(one.state, 'queued')
   assert.ok(decodeURIComponent(one.reviewUrl).includes('head:zoo/submit-' + first.author.handle))
   assert.equal(two.state, 'queued')
@@ -190,4 +194,31 @@ test('a large sketch is acknowledged using the stored bytes’ strong ETag, even
   assert.equal(await inbox.ack(big.author.handle, 2), true)
   assert.equal(await inbox.next(), null)
   assert.equal((await inbox.submit(big, 'client')).reviewUrl, 'https://github.com/Privoce/zoo/pull/2')
+})
+
+test('only the initial submitter has a feed receipt and it stays out of the review queue', async () => {
+  const db = memory()
+  const inbox = createInbox(db)
+  const original = card()
+  const other = card('Other')
+  const { handle } = original.author
+  const { feedKey } = await inbox.submit(original, 'net')
+  const otherReceipt = await inbox.submit(other, 'net')
+  assert.equal((await inbox.submit(original, 'net')).feedKey, undefined)
+  assert.equal(await inbox.ack(handle, 6), true)
+  assert.equal(await inbox.ack(other.author.handle, 7), true)
+  const post = makeGuestPost(handle, { url: 'https://example.org/photo.jpg' })
+  for (const key of [undefined, otherReceipt.feedKey, '', 'fake'])
+    assert.equal((await inbox.share(post, 'net', key)).state, 'unauthorized')
+  assert.equal(await inbox.next(), null)
+  const first = await inbox.share(post, 'net', feedKey)
+  assert.equal(first.state, 'queued')
+  assert.equal(first.handle, postID(post))
+  assert.ok(!JSON.stringify(await db.read()).includes(feedKey))
+  assert.deepEqual(await inbox.next(), post)
+  assert.deepEqual(await inbox.share(post, 'net', feedKey), first)
+  assert.equal(await inbox.ack(first.handle, 8), true)
+  assert.equal(await inbox.next(), null)
+  assert.equal((await inbox.share(post, 'net', feedKey)).reviewUrl, 'https://github.com/Privoce/zoo/pull/8')
+  assert.equal((await inbox.share(post, 'net', otherReceipt.feedKey)).state, 'unauthorized')
 })

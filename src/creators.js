@@ -30,11 +30,14 @@ export function gallerySources(dir = galleryDirectory) {
     .sort()
 }
 
+// A retired ID can still exist in old local adoption files. Never transfer
+// those subscriptions to a new contributor.
+function reservedHandles(ids) {
+  return new Set(['zoo-sumi', ...ids.map(galleryHandle)])
+}
+
 export function isGalleryHandle(value) {
-  return (
-    value.toLowerCase().startsWith('zoo-') &&
-    gallerySources().some((id) => galleryHandle(id) === value.toLowerCase())
-  )
+  return value.toLowerCase().startsWith('zoo-') && reservedHandles(gallerySources()).has(value.toLowerCase())
 }
 const handle = z
   .string()
@@ -159,7 +162,7 @@ export function checkIdentity(card, existing) {
 
 // Read reviewed JSON as data only. Never load a contributor module or fetch links.
 export function loadCreators(dir = directory, sketches = gallerySources()) {
-  const reserved = new Set(sketches.map(galleryHandle))
+  const reserved = reservedHandles(sketches)
   const entries = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.name.endsWith('.json'))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))

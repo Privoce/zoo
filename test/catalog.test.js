@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { unzipSync } from 'fflate'
-import { galleryIds, galleryHandle, localSubscriptions } from '../public/starter.js'
+import { galleryIds, galleryHandle, localSubscriptions, starterAnimal } from '../public/starter.js'
 import { guestCard } from '../src/guest.js'
 import { gallerySources } from '../src/creators.js'
 import { loadCatalog } from '../src/catalog.js'
@@ -72,12 +72,31 @@ test('the reviewed gallery, direct cards and merged guest cards ship in one dire
   for (const id of galleryIds) {
     const handle = galleryHandle(id)
     const { animal, author } = directory.find((c) => c.author.handle === handle)
-    assert.doesNotMatch(animal.sketch, /ZOO:PLAYER|function setup/)
     const source = readFileSync(new URL('../examples/characters/' + id + '.js', import.meta.url), 'utf8')
-    assert.ok(source.includes(animal.sketch))
+    if (id === 'milo') {
+      assert.deepEqual(animal, starterAnimal)
+      assert.ok(source.startsWith('// ZOO/1 '))
+    } else {
+      assert.doesNotMatch(animal.sketch, /ZOO:PLAYER|function setup/)
+      assert.ok(source.includes(animal.sketch))
+    }
     assert.equal(files.get('feed/creator_' + handle + '.js'), source)
     assert.equal(Buffer.from(archive[id + '.js']).toString(), source)
   }
+})
+
+test('Milo has a separate public identity and no Sumi resources ship in the library or download', () => {
+  const snapshot = library('https://example.org')
+  const files = staticFiles(snapshot)
+  const archive = unzipSync(files.get('capi/capi.zip'))
+  assert.deepEqual(snapshot.feeds.get('creator_zoo-milo').author.name, 'Milo')
+  assert.equal(snapshot.feeds.has('creator_zoo-sumi'), false)
+  assert.doesNotMatch(files.get('feed/library.xml'), /handle="zoo-sumi"/)
+  assert.doesNotMatch(files.get('creators.json'), /"handle":"zoo-sumi"/)
+  assert.equal(archive['sumi.js'], undefined)
+  assert.equal(files.has('capi/sumi.js'), false)
+  assert.doesNotMatch(Buffer.from(archive['directory.js']).toString(), /"handle":"zoo-sumi"/)
+  assert.equal(Buffer.from(archive['milo.js']).toString(), files.get('feed/creator_zoo-milo.js'))
 })
 
 test('credited sketches keep their animal IDs and use the artist’s public name, bio and links only', (t) => {
@@ -86,7 +105,7 @@ test('credited sketches keep their animal IDs and use the artist’s public name
   const profile = join(dir, 'suhan1996.json')
   writeFileSync(profile, JSON.stringify(founder))
   const catalog = loadCatalog(dir)
-  for (const handle of ['zoo-sumi', 'zoo-vela', 'zoo-yuzu']) {
+  for (const handle of ['zoo-milo', 'zoo-vela', 'zoo-yuzu']) {
     const { author } = catalog.find((c) => c.author.handle === handle)
     assert.deepEqual(author, { handle, name: 'Han Su', bio: founder.author.bio, links: founder.author.links })
   }
@@ -100,11 +119,15 @@ test('credited sketches keep their animal IDs and use the artist’s public name
 
 test('reserved gallery handles cannot be shadowed by JSON profiles, including case variants', (t) => {
   const dir = fixture(t)
-  const handle = galleryHandle('yuzu').toUpperCase()
-  const author = { handle, name: 'River', bio: '', links: [] }
   const animal = { name: 'Cloud', species: 'fox', color: '#333333' }
-  writeFileSync(join(dir, handle + '.json'), JSON.stringify({ author, animal }))
-  assert.throws(() => loadCatalog(dir), /保留标识/)
+  for (const id of ['yuzu', 'milo', 'sumi']) {
+    const handle = galleryHandle(id).toUpperCase()
+    const author = { handle, name: 'River', bio: '', links: [] }
+    const path = join(dir, handle + '.json')
+    writeFileSync(path, JSON.stringify({ author, animal }))
+    assert.throws(() => loadCatalog(dir), /保留标识/)
+    rmSync(path)
+  }
 })
 
 test('a new standalone sketch enters the library without editing the example list or executing its player', (t) => {

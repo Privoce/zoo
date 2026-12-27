@@ -33,7 +33,7 @@ const operation = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('next') }),
   z.strictObject({
     action: z.literal('ack'),
-    handle: z.string().regex(/^zoo-[a-f0-9]{16}$/),
+    handle: z.string().regex(/^(?:zoo|link)-[a-f0-9]{16}$/),
     number: z.int().positive(),
   }),
 ])

@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runWorker } from '../scripts/submissions.mjs'
 import { guestCard } from '../src/guest.js'
+import { makeGuestPost, postID } from '../src/posts.js'
 
 const env = {
   ACTIONS_ID_TOKEN_REQUEST_URL: 'https://issuer.example.org/test?version=1',
@@ -21,8 +25,22 @@ const profile = (name = 'Kite') =>
     animal: { name, species: 'fox', color: '#123abc' },
   })
 
+function published(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'zoo-submission-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const card = profile()
+  const { handle } = card.author
+  writeFileSync(join(dir, handle + '.json'), JSON.stringify(card))
+  const link = makeGuestPost(handle, {
+    url: 'https://example.org/private-review',
+    title: 'Untrusted title @others',
+    category: 'news',
+  })
+  return { dir, link }
+}
+
 // No HTTP traffic. Keep the queue and GitHub state across retries.
-function scenario(cards = [profile()]) {
+function scenario(cards = [profile()], creatorsDir) {
   const writes = []
   const receipts = []
   const state = { cards, writes, receipts, reads: 0 }
@@ -39,14 +57,17 @@ function scenario(cards = [profile()]) {
       return result({ value: 'review-secret' })
     }
     const card = cards[0]
-    const handle = card?.author.handle
-    const filename = 'animals/' + handle + '.json'
-    const content = JSON.stringify(card, null, 2) + '\n'
-    const branch = 'zoo/submit-' + handle
     if (url === inbox) {
       assert.equal(headers.authorization, 'Bearer review-secret')
       assert.equal(method, 'POST')
       if (payload.action === 'next') return result({ card: card ?? null })
+    }
+    const link = !card.author
+    const handle = link ? postID(card) : card.author.handle
+    const filename = (link ? 'animals/posts/' : 'animals/') + handle + '.json'
+    const content = JSON.stringify(card, null, 2) + '\n'
+    const branch = 'zoo/submit-' + handle
+    if (url === inbox) {
       assert.deepEqual(payload, { action: 'ack', handle, number: 42 })
       if (state.ackLost) return result({}, 503)
       receipts.push(payload)
@@ -94,6 +115,7 @@ function scenario(cards = [profile()]) {
     if (path === '/git/commits') {
       assert.deepEqual(payload.parents, [env.GITHUB_SHA])
       assert.equal(payload.tree, tree)
+      if (link) assert.doesNotMatch(payload.message, /@others|example\.org|Untrusted title/)
       return result({ sha: head })
     }
     if (path === '/git/refs') {
@@ -105,11 +127,17 @@ function scenario(cards = [profile()]) {
     assert.equal(payload.base, 'main')
     assert.equal(payload.head, branch)
     assert.doesNotMatch(JSON.stringify(payload), /@others/)
+    if (link) {
+      assert.ok(payload.title.includes(card.handle))
+      assert.ok(payload.title.includes(handle))
+      assert.ok(payload.body.includes(filename))
+      assert.doesNotMatch(payload.title + payload.body, /example\.org|Untrusted title/)
+    }
     if (state.prFailed) return result({}, 503)
     state.pr = { state: 'open' }
     return result(review)
   }
-  return { state, run: (probe = false) => runWorker({ env, request, probe }) }
+  return { state, run: (probe = false) => runWorker({ env, request, probe, creatorsDir }) }
 }
 
 test('empty and pending probes use OIDC only, without reading GitHub or consuming a submission', async () => {
@@ -124,6 +152,88 @@ test('a guest becomes one new JSON file on a dedicated branch and a PR for human
   assert.deepEqual(await run(), [42])
   assert.deepEqual(state.writes, ['/git/trees', '/git/commits', '/git/refs', '/pulls'])
   assert.equal(state.receipts.length, 1)
+})
+
+test('a link becomes one JSON addition with a dedicated branch, safe metadata and a link receipt', async (t) => {
+  const { dir, link } = published(t)
+  const { state, run } = scenario([link], dir)
+  assert.deepEqual(await run(), [42])
+  assert.deepEqual(state.writes, ['/git/trees', '/git/commits', '/git/refs', '/pulls'])
+  assert.deepEqual(state.receipts, [{ action: 'ack', handle: postID(link), number: 42 }])
+})
+
+test('guest links cannot carry character changes, target a missing profile or overwrite a file', async (t) => {
+  const { dir, link } = published(t)
+  for (const card of [
+    { ...link, author: profile().author },
+    { ...link, animal: profile().animal },
+    { ...link, handle: 'suhan1996' },
+    { ...link, post: { ...link.post, url: 'file:///etc/passwd' } },
+  ]) {
+    const { run, state } = scenario([card], dir)
+    await assert.rejects(run())
+    assert.equal(state.reads + state.writes.length + state.receipts.length, 0)
+  }
+  const { title, category, url } = link.post
+  const unknown = scenario([makeGuestPost(profile('Other').author.handle, { title, category, url })], dir)
+  await assert.rejects(unknown.run())
+  assert.equal(unknown.state.writes.length + unknown.state.receipts.length, 0)
+  mkdirSync(join(dir, 'posts'))
+  writeFileSync(join(dir, 'posts', postID(link) + '.json'), JSON.stringify(link))
+  const existing = scenario([link], dir)
+  await assert.rejects(existing.run())
+  assert.equal(existing.state.writes.length + existing.state.receipts.length, 0)
+  // A successful merge may already have landed before a missed receipt is retried.
+  existing.state.pr = { state: 'closed', merged: true }
+  existing.state.tampered = 'foreign'
+  await assert.rejects(existing.run(), /contents/)
+  assert.equal(existing.state.receipts.length, 0)
+  existing.state.tampered = null
+  assert.deepEqual(await existing.run(), [42])
+  assert.equal(existing.state.writes.length, 0)
+})
+
+test('a resubmitted link reuses its original timestamp and never rewrites the branch', async (t) => {
+  const { dir, link } = published(t)
+  const { title, url, category } = link.post
+  const original = makeGuestPost(link.handle, { title, url, category }, '2025-01-01T00:00:00.000Z')
+  assert.equal(postID(original), postID(link))
+  for (const prior of [
+    { pr: { state: 'open' } },
+    { pr: { state: 'closed', merged: true } },
+    { pr: { state: 'closed', merged: false } },
+    { ref: true },
+  ]) {
+    const { state, run } = scenario([link], dir)
+    Object.assign(state, prior, { tampered: JSON.stringify(original, null, 2) + '\n' })
+    assert.deepEqual(await run(), [42])
+    assert.deepEqual(state.writes, prior.ref ? ['/pulls'] : [])
+    assert.deepEqual(state.receipts, [{ action: 'ack', handle: postID(link), number: 42 }])
+  }
+})
+
+test('a retry rejects invalid dates, changed links, extra fields and noncanonical bytes', async (t) => {
+  const { dir, link } = published(t)
+  const { title, url, category } = link.post
+  const first = makeGuestPost(link.handle, { title, url, category }, '2025-01-01T00:00:00.000Z')
+  const encode = (card) => JSON.stringify(card, null, 2) + '\n'
+  for (const tampered of [
+    encode({ ...first, post: { ...first.post, publishedAt: 'invalid' } }),
+    encode(makeGuestPost(link.handle, { title: 'Different story', url, category })),
+    encode({ ...first, extra: 'ignored' }),
+    encode(first).replace('"title":', '"title": "hidden", "title":'),
+    JSON.stringify(first),
+    encode(first) + '\n',
+  ]) {
+    const { state, run } = scenario([link], dir)
+    Object.assign(state, { pr: { state: 'closed' }, tampered })
+    await assert.rejects(run(), /contents/)
+    assert.equal(state.writes.length + state.receipts.length, 0)
+  }
+  const { state, run } = scenario()
+  Object.assign(state, { ref: true, tampered: encode({ ...profile(), publishedAt: first.post.publishedAt }) })
+  await assert.rejects(run(), /contents/)
+  assert.equal(state.writes.length + state.receipts.length, 0)
 })
 
 test('a timeout between branch creation and opening a PR reuses only the matching branch', async () => {

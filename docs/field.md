@@ -2,7 +2,7 @@
 
 ![Capybara 的视线和本地问候动作](screens/capybara.gif)
 
-Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领养的动物。Milo 属于打开画布的人。两者在同一张 p5 画布上运行。
+Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领养的动物。你的初始动物是英短蓝猫 Milo。换了自己的动物后，还可以从动物库领养 [Han Su 的原版 Milo](https://zoo-mcp-library.vercel.app/@zoo-milo)。所有动物在同一张 p5 画布上运行。
 
 ## 一个 Avo 的形状
 
@@ -22,8 +22,8 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 把 [sketch.js](../examples/sketch.js) 放进 [p5.js 编辑器](https://editor.p5js.org/) 即可运行。仓库开发者可以运行 `npm run examples` 从名片重新生成它。
 
-模板草图以 `// ZOO/1` 开头，导入时只读取首行数据。原创草图以 `// ZOO/2` 开头，Zoo 会解析作者的 `drawAnimal(p, z)`，忽略独立播放器。访客没有作者权限。可以从 [Sumi](../examples/characters/sumi.js)、[Vela](../examples/characters/vela.js) 或 [橘猫 Yuzu](../examples/characters/yuzu.js) 开始改画。支持的绘图方法、时间与鼠标参数见[创作指南](characters.md)。
+[Milo](https://zoo-mcp-library.vercel.app/capi/milo.js) 由模板生成，以 `// ZOO/1` 开头，导入时只读取首行数据。[Vela](../examples/characters/vela.js) 和 [橘猫 Yuzu](../examples/characters/yuzu.js) 是以 `// ZOO/2` 开头的原创草图。Zoo 会解析作者的 `drawAnimal(p, z)`，忽略独立播放器。访客没有作者权限。支持的绘图方法、时间与鼠标参数见[创作指南](characters.md)。
 
-想让别人领养自己的动物，可以通过 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) [投稿新动物](../animals/README.md)，无需 GitHub 账号。只分享 `drawAnimal(p, z)` 绘图函数。确认前请核对名片、源码和注释，它们会随 PR 公开。
+想让别人领养自己的动物，选「我的动物 → 发布动物 → 复制提示词」，检查自绘代码和注释后粘贴到已连接 [Zoo Library MCP](https://zoo-mcp-library.vercel.app/mcp) 的对话。只需提供公开署名。确认前请核对[完整名片](../animals/README.md)，源码和注释会随 PR 公开。
 
 早期交互研究还参考了 [ProjectDodo fork](https://github.com/suhan1996/ProjectDodo)，源自 [Nycolazs/ProjectDodo](https://github.com/Nycolazs/ProjectDodo)。

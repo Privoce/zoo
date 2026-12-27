@@ -1,8 +1,19 @@
 import { species } from './animals.js'
 
-export const galleryIds = Object.freeze(['sumi', 'vela', 'yuzu'])
+export const galleryIds = Object.freeze(['milo', 'vela', 'yuzu'])
 export const galleryHandle = (id) => 'zoo-' + id
 export const starterAnimal = Object.freeze({ name: 'Milo', species: 'cat', color: species.cat[1] })
+
+// The public Milo and the personal starter can share a drawing. Compare the
+// full design so a different cat, even one also named Milo, remains adoptable.
+export function sameAppearance(a, b) {
+  return (
+    a.name === b.name &&
+    a.species === b.species &&
+    a.sketch === b.sketch &&
+    a.color.toLowerCase() === b.color.toLowerCase()
+  )
+}
 
 // Also serialized into capi.js. Only the unedited personal starter gets a new coat.
 export function upgradeStarter(pet, starter) {

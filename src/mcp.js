@@ -3,7 +3,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod'
 import { edition } from '../public/edition.js'
 import { registerZooViewer } from './chatgpt.js'
-import { guestCard, guestSchema } from './guest.js'
+import { guestCard, guestSchema, isGuestHandle } from './guest.js'
+import { creatorSchema, isGalleryHandle } from './creators.js'
+import { linkFields, makeGuestPost, publicPost } from './posts.js'
 import { rss } from './library.js'
 
 function registerFiles(server, files) {
@@ -12,18 +14,28 @@ function registerFiles(server, files) {
   }
 }
 
+const result = (data) => ({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data })
+const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] })
+const submitOptions = {
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  _meta: { securitySchemes: [{ type: 'noauth' }] },
+}
+const consent = z
+  .boolean()
+  .describe('False previews without saving. Only use true after explicit consent to a public PR.')
+
 function registerSubmission(server, inbox, address, directory, base) {
-  const result = (data) => ({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data })
-  const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] })
   server.registerTool(
     'submit_character',
     {
+      ...submitOptions,
+      title: 'Submit my animal to the Zoo Library',
       description:
-        'Submit a new Zoo character for a public GitHub pull request without a GitHub account. First preview with confirmPublic=false. Show the complete card, including code and comments, and ask permission to make it public. Only then repeat with true. No credentials, email, chat, or local files. Optional sketch is only drawAnimal(p, z). Queued is not published.',
+        'Use only to publish a new animal the user created. Ask only for a public author name. Supply the exact personal animal from their pasted drawing, confirmed design or local mine.js. Never invent it or submit an adoption. Preview with confirmPublic=false. Show all public data including code and comments. Only after approval repeat with true. Keep the first private feedKey in this conversation for later share_link calls. Never put it in a public file. No GitHub account required.',
       inputSchema: guestSchema.extend({
-        confirmPublic: z.boolean().describe('False previews without saving. True queues a public PR for review.'),
+        author: guestSchema.shape.author.pick({ name: true }),
+        confirmPublic: consent,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
     async ({ confirmPublic, ...input }) => {
       let card
@@ -41,7 +53,7 @@ function registerSubmission(server, inbox, address, directory, base) {
           path,
           card,
           message:
-            'Nothing saved. The file, drawing source, comments and GitHub history will be public even if the PR is rejected. Ask the artist to confirm.',
+            'Nothing saved. Show the full draft and ask for approval. The file, drawing, comments and GitHub history will be public even if the PR is declined.',
         })
       if (directory.some(({ author }) => author.handle.toLowerCase() === handle))
         return result({ state: 'published', handle, profileUrl: base + '/@' + handle })
@@ -49,13 +61,89 @@ function registerSubmission(server, inbox, address, directory, base) {
         const receipt = await inbox.submit(card, address)
         if (receipt.state === 'limited')
           return fail('Zoo is at its submission limit. No new request was saved. Try later.')
-        const message =
+        let message =
           receipt.state === 'queued'
             ? 'Queued for a public PR. GitHub checks every 10 minutes and can be delayed. The link searches for the PR. Repeat the identical submission to get its direct URL once available.'
             : 'A pull request already exists. Check the link for its review status.'
+        if (receipt.feedKey)
+          message +=
+            ' This is the only copy of the private feedKey. Keep it private for share_link in this chat. Tell the user to return to this chat to post links after approval. Never display the key or include it in public content.'
         return result({ ...receipt, path, message })
       } catch {
         return fail('Zoo could not confirm receipt. Retry with exactly the same card to avoid duplicates.')
+      }
+    },
+  )
+}
+
+function registerSharing(server, { inbox, directory }, address) {
+  server.registerTool(
+    'share_link',
+    {
+      ...submitOptions,
+      title: 'Share a link on my Zoo feed',
+      description:
+        'Use when the user wants to share a public link on their own animal’s feed. Ask for the URL if missing. Infer a short title and category. Preview first with confirmPublic=false and no key. Never infer ownership from an adoption or name. For a published guest animal use the handle from its original submission. Only after explicit approval repeat with true and the private feedKey from that receipt. For GitHub-owned profiles follow the preview instructions. Never submit a new animal while sharing.',
+      inputSchema: linkFields.extend({
+        handle: creatorSchema.shape.author.shape.handle
+          .optional()
+          .describe('Only the author’s own published Zoo handle, when known.'),
+        feedKey: z
+          .string()
+          .regex(/^zoo_feed_[\w-]{43}$/)
+          .optional()
+          .describe('Private guest receipt. Only on confirmed guest posts. Never include in the post.'),
+        confirmPublic: consent,
+      }),
+    },
+    async ({ confirmPublic, handle, feedKey, ...fields }) => {
+      const owner = handle && directory.find(({ author }) => author.handle === handle)
+      const guest = isGuestHandle(handle)
+      let post
+      try {
+        post = guest ? makeGuestPost(handle, fields).post : publicPost(fields, 1)
+      } catch {
+        return fail('Check the public URL and title. Remove any credentials or private information.')
+      }
+      if (!confirmPublic) {
+        const preview = { title: post.title, category: post.category, url: post.url }
+        let message =
+          'Draft only. Nothing sent for publication. Return to the chat where you published your animal to post this link.'
+        if (owner && guest)
+          message =
+            'Nothing saved. Show the animal, link, title and type. Only after approval submit the same post for public GitHub review with the private feedKey from this animal’s first submission.'
+        else if (owner && !isGalleryHandle(handle))
+          message =
+            'Nothing saved. Only the matching GitHub owner can share. After approval, use their authorized GitHub connection to append this post to the latest animals/' +
+            handle +
+            '.json via a PR in Privoce/zoo. Use the next numeric ID and UTC time. Preserve the full existing profile and feed. Never push to main.'
+        return result({
+          state: 'preview',
+          ...(owner && { handle, animalName: owner.animal.name }),
+          post: preview,
+          message,
+        })
+      }
+      if (!guest || !owner || !feedKey)
+        return fail(
+          'Only a published guest animal with its original private receipt can submit a link here. Nothing queued.',
+        )
+      try {
+        const receipt = await inbox.share({ handle, post }, address, feedKey)
+        if (receipt.state === 'unauthorized')
+          return fail('This receipt does not match the animal. Nothing queued.')
+        if (receipt.state === 'limited') return fail('Submission limit reached. Try again later.')
+        return result({
+          state: receipt.state,
+          handle,
+          reviewUrl: receipt.reviewUrl,
+          message:
+            receipt.state === 'queued'
+              ? 'Queued for public review. The link appears in the animal’s feed only after merge and deployment.'
+              : 'A pull request already exists. Check the link for its review status.',
+        })
+      } catch {
+        return fail('Could not confirm receipt. Retry with exactly the same post.')
       }
     },
   )
@@ -90,7 +178,10 @@ function createCapiServer({ instructions, files, manifest }, name, { inbox, dire
     }),
   )
   if (name === 'zoo') {
-    if (inbox) registerSubmission(server, inbox, address, directory, base)
+    if (inbox) {
+      registerSubmission(server, inbox, address, directory, base)
+      registerSharing(server, { inbox, directory }, address)
+    }
     registerZooViewer(server, base)
   }
   return server

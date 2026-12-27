@@ -8,9 +8,11 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ## 在 ChatGPT 里打开
 
-设计自己的动物时，点官网的「复制给 ChatGPT」并粘贴到对话里。描述想要的动物，例如「把我的动物变成一只薄荷绿的小狐狸，叫小满」。想调整可以接着说「让耳朵短一点」。查看预览，满意后点「保存」。如果没有连接 Zoo，可以点对话里的预览链接，在同一个浏览器里保存。已连接的用户可以直接对 `@Zoo` 说这些话。
+改名和改形象都在 AI 对话里完成。在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，或在网页版和本地版点「我的动物 → ••• → 复制 AI 提示词」。粘贴到对话里，说「把我的动物变成一只薄荷绿的小狐狸，叫小满」。想调整可以接着说「让耳朵短一点」。已连接的用户可以直接对 `@Zoo` 说这些话。
 
-在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到桌面版 Work 或 Codex 对话中。也可以直接说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
+在聊天组件里预览，或打开 AI 给出的预览链接。点「保存」前，原来的动物保持不变。本地版请使用同一台机器上正在运行的 Zoo 地址。拖入 `.js` 文件只会添加访客。
+
+只想打开画布时，可以说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
 
 ## 把 Zoo 嵌入聊天消息
 
@@ -27,7 +29,7 @@ https://zoo-mcp-library.vercel.app/mcp
 1. AI 读取 [Zoo Prompt](../public/zoo-prompt.md)，把清单中的 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 下载到独立目录。已有副本时保留个人文件和状态。
 2. 检查文件后，在解压目录中运行 `node run.mjs`。使用 Node.js 24。无需安装 npm 依赖。
 3. 在 Codex 内置浏览器里打开命令输出的本机网址。默认使用 `127.0.0.1:4328`，端口被占用时会使用其他端口。关闭进程即可停止。没有 Node.js 时可以直接打开 `index.html` 离线预览。
-4. 文件权限允许时，AI 根据对话在本机修改 `mine.js`，刷新画布即可显示。画布可在同一来源保存个人形象 `mine.js` 和领养清单 `subscriptions.js`。两份文件都只写在本地。
+4. 文件权限允许时，可以在对话中请 Codex 直接修改本地 `mine.js` 并刷新画布。想先看效果时，可以请它生成本机预览链接，满意后再点「保存」。
 
 更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样可以保留此前在浏览器里移除 Capybara 的选择。若 AI 在编辑期间改过文件，请重新加载画布再保存。
 
@@ -56,15 +58,22 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。
-- Zoo Library 的 `/mcp` 还提供 `submit_character`，可以[投稿新动物](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
+- 正式版 Zoo Library 的 `/mcp` 提供 `submit_character` 和 `share_link`，可以[投稿新动物和分享链接](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
 - `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供公开数据，领养操作在本地完成。动物库里只显示已经合并并部署的名片。
 - 本地浏览器约每五分钟按需拉取目录和已领养动物的 RSS。领养清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
 
-## 访客投稿
+## 在对话里发布动物和分享链接
 
-在 AI 客户端说「把我的新动物投稿到 Zoo，署名小河，先让我看完整名片」。AI 以 `confirmPublic=false` 调用 `submit_character`，MCP 校验署名和动物资料后返回预览，不会保存。请检查名片、绘图代码和注释。即使 PR 被拒绝，文件和提交历史也会公开。
+网页版和本地版都从「我的动物」进入。选「发布动物」或「分享链接」，看完说明后点「复制提示词」，再粘贴到已连接 Zoo 的 AI 对话里。复制不会提交。聊天组件中可点「在对话中继续」，或照画布上的提示直接说。自绘动物的提示词带有绘图源码和注释，发送前请检查隐私。
 
-确认后，AI 将同一份资料以 `confirmPublic=true` 送入 Vercel 私有队列。GitHub Actions 每 10 分钟检查一次队列，自动创建公开 PR，调度可能延迟。`reviewUrl` 先指向对应的 PR 搜索结果，建好 PR 后用相同参数再提交会得到直达链接。只有维护者合并并部署后，动物才会进入目录。若想自行维护资料或分享链接，仍可用自己的 GitHub 账号提交 PR。
+- **发布动物**时，AI 只询问公开署名。它用 `author.name` 和当前动物的资料调用 `submit_character`。若对话里已确定形象，或 Codex 能读取本地 `mine.js`，可以直接说「把我的动物投稿到 Zoo，署名小河」。
+- **分享链接**时，在原对话里发一个公开网址。AI 整理标题和类别，用 `share_link` 预览。尚未发布动物也能预览。提交分享需要作者权限，不能借用领养的动物。
+
+两个工具都先用 `confirmPublic=false` 预览。核对内容并明确同意公开后，AI 才用同一份资料和 `confirmPublic=true` 提交。即使 PR 被拒绝，文件、源码、注释和提交历史也会公开。GitHub Actions 每 10 分钟检查一次队列，调度可能延迟。通过 `reviewUrl` 查看进度。合并部署后，动物进入目录，链接进入这只动物的动态。
+
+新动物首次成功排队时，正式版只返回一次私密的 `feedKey`。AI 应在原对话中私下保留，或使用本机网站目录外的安全凭据存储。重复投稿无法取回。AI 只在确认提交这只已上线动物的链接时，将它与原 `handle` 一起发给 Zoo。不要粘贴密钥或把它写进预览、文件、日志或 PR。
+
+如果你[用自己的 GitHub 账号维护名片](../animals/README.md#直接在-github-创建名片)，AI 仍用 `share_link` 预览。你明确授权后，它才通过你的 GitHub 账号向自己的名片追加分享并提交 PR，保留全部历史。
 
 [投稿队列运维说明](submissions.md)
 

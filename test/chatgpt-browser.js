@@ -7,6 +7,7 @@ import { chromium } from 'playwright'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { createZoo } from '../src/server.js'
+import { starterAnimal } from '../public/starter.js'
 
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
 const client = new Client({ name: 'zoo-widget-test', version: '1' })
@@ -15,13 +16,14 @@ let base = process.env.ZOO_WIDGET_BASE,
   zoo
 const errors = []
 
-function host({ result, view, url }) {
+function host({ result, view, url, message, decline }) {
   const frame = document.createElement('iframe')
   frame.sandbox = 'allow-scripts' // Opaque origin, no localStorage.
   frame.width = view === 'library' ? '375' : '620'
   frame.height = '460'
   frame.src = url
   window.methods = []
+  window.messages = []
   window.addEventListener('message', ({ source, data }) => {
     if (source !== frame.contentWindow || data?.jsonrpc !== '2.0') return
     window.methods.push(data.method)
@@ -32,7 +34,7 @@ function host({ result, view, url }) {
         result: {
           protocolVersion: data.params.protocolVersion,
           hostInfo: { name: 'test', version: '1' },
-          hostCapabilities: { openLinks: {} },
+          hostCapabilities: { openLinks: {}, ...(message && { message }) },
           hostContext: {
             displayMode: 'inline',
             locale: 'en-US',
@@ -50,6 +52,9 @@ function host({ result, view, url }) {
         send({ method: 'ui/notifications/tool-result', params: next })
       }
       window.deliver(result)
+    } else if (data.method === 'ui/message') {
+      window.messages.push(data.params)
+      send({ id: data.id, result: decline ? { isError: true } : {} })
     } else if (data.method === 'ui/notifications/size-changed' && data.params.height) {
       frame.height = String(Math.min(520, data.params.height))
     }
@@ -57,7 +62,7 @@ function host({ result, view, url }) {
   document.body.append(frame)
 }
 
-async function check(resource, view) {
+async function check(resource, view, message, decline = false) {
   const design = (draft) => client.callTool({ name: 'design_animal', arguments: draft })
   const result =
     view === 'design'
@@ -107,7 +112,7 @@ async function check(resource, view) {
     return route.abort()
   })
   await page.goto(origin)
-  await page.evaluate(host, { result, view, url })
+  await page.evaluate(host, { result, view, url, message, decline })
   const frame = page.frameLocator('iframe')
   const canvas = frame.locator('canvas[role=application]')
   const labelled = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
@@ -130,6 +135,64 @@ async function check(resource, view) {
       await frame.getByRole('application', { name: label, exact: true }).waitFor({ state: 'hidden' })
     }
     assert.fail('Missing canvas action ' + target)
+  }
+  if (view === 'zoo') {
+    const acceptsText = !!message?.text
+    assert.equal(await canvas.evaluate(() => 'chatPrompt' in window.zooWidget), acceptsText)
+    // There is only a p5 canvas. Observe its fallback guidance as it paints.
+    const widgetFrame = page.frame({ url })
+    const waitForPaint = (text) => widgetFrame.waitForFunction((text) => window.painted.has(text), text)
+    await canvas.evaluate((el) => {
+      const context = el.getContext('2d')
+      const paint = context.fillText
+      window.painted = new Set()
+      context.fillText = function (text, ...args) {
+        window.painted.add(text)
+        return paint.call(this, text, ...args)
+      }
+    })
+    let count = 0
+    for (const action of ['Publish animal', 'Share a link']) {
+      await focusAction('Milo')
+      await canvas.press('Enter')
+      await labelled('Milo · by you')
+      await focusAction(action)
+      await canvas.evaluate(() => window.painted.clear())
+      await canvas.press('Enter')
+      const guidance = 'Ask in this chat'
+      await waitForPaint(acceptsText ? 'Continue in chat' : guidance)
+      assert.equal(await page.evaluate(() => window.messages.length), count, 'Opening a page must not send')
+      if (acceptsText) {
+        await focusAction('Continue in chat')
+        await canvas.press('Enter')
+        count++
+        await page.waitForFunction((expected) => window.messages.length === expected, count)
+        const sent = await page.evaluate(() => window.messages.at(-1))
+        const text = sent.content[0].text
+        assert.deepEqual(sent, { role: 'user', content: [{ type: 'text', text }] })
+        assert.match(text, /confirmPublic=false/)
+        if (action === 'Publish animal') {
+          assert.match(text, /submit_character/)
+          assert.deepEqual(JSON.parse(text.split('\n').at(-1)), starterAnimal)
+        } else {
+          assert.match(text, /share_link/)
+          assert.doesNotMatch(text, /Milo|Capybara|drawAnimal|"species"/)
+        }
+      }
+      if (!acceptsText || decline) {
+        await waitForPaint(guidance)
+        await waitForPaint(
+          action === 'Publish animal' ? '“Publish my animal to Zoo.”' : '“Share this link on my animal’s feed.”',
+        )
+        await canvas.press('Tab')
+        await labelled('Back')
+        await canvas.press('Escape')
+        await labelled(action)
+        await canvas.press('Escape')
+      }
+      await labelled(titles.zoo)
+    }
+    assert.equal(await page.evaluate(() => window.messages.length), count)
   }
   if (view === 'design') {
     const deliver = async (next) => {
@@ -230,8 +293,10 @@ async function check(resource, view) {
   const methods = await page.evaluate(() => window.methods)
   assert.ok(methods.includes('ui/notifications/initialized'))
   assert.ok(
-    methods.every((m) =>
-      ['ui/initialize', 'ui/notifications/initialized', 'ui/notifications/size-changed'].includes(m),
+    methods.every(
+      (m) =>
+        ['ui/initialize', 'ui/notifications/initialized', 'ui/notifications/size-changed'].includes(m) ||
+        (message?.text && m === 'ui/message'),
     ),
     methods.join(),
   )
@@ -252,8 +317,11 @@ try {
   assert.ok(tool?._meta?.ui?.resourceUri)
   const [resource] = (await client.readResource({ uri: tool._meta.ui.resourceUri })).contents
   for (const view of ['zoo', 'library', 'gallery', 'design']) await check(resource, view)
+  await check(resource, 'zoo', { image: {} })
+  await check(resource, 'zoo', { text: {} })
+  await check(resource, 'zoo', { text: {} }, true)
   assert.deepEqual(errors, [])
-  console.log('Passed MCP Apps sandbox, storage-free adoption, p5 drag and character design previews.')
+  console.log('Passed MCP Apps sandbox, chat handoff, storage-free adoption, p5 drag and character previews.')
 } finally {
   if (errors.length) console.error(errors)
   await browser.close()

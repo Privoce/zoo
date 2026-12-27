@@ -87,6 +87,15 @@ show(window.openai?.toolOutput)
 async function start() {
   try {
     await app.connect(undefined, { timeout: 3000 })
+    // Only the user's Continue action invokes this bridge. Hosts may support
+    // other message types without accepting a plain text prompt.
+    if (app.getHostCapabilities()?.message?.text) {
+      widget.chatPrompt = async (text) => {
+        const result = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] })
+        if (result.isError) throw Error('Host declined the chat message.')
+        return true
+      }
+    }
     await fit()
   } catch {
     window.openai?.notifyIntrinsicHeight?.(480)

@@ -6,7 +6,7 @@
 https://zoo-mcp-library.vercel.app/mcp
 ```
 
-**在 ChatGPT 里设计你的动物**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到对话，告诉它「把我的动物变成一只薄荷绿的小狐狸，叫小满」。可以接着说「耳朵再短一点」。打开预览，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
+**在 AI 对话里设计你的动物**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，或在网页版和本地版点「我的动物 → ••• → 复制 AI 提示词」。粘贴到对话，告诉 AI「把我的动物变成一只薄荷绿的小狐狸，叫小满」。可以接着说「耳朵再短一点」。预览时原来的动物保持不变，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
 
 **ChatGPT 桌面版**　也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
 
@@ -26,7 +26,7 @@ https://zoo-mcp-library.vercel.app/mcp
 
 在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
 
-**Milo 是你的。** 这只英短蓝猫有一双琥珀色的眼睛，光标靠近时会专注地看着它。点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。网页保存在当前浏览器，本地包保存到 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
+**你的第一只动物是 Milo。** 这只英短蓝猫有一双琥珀色的眼睛。点它，选择「发布动物」或「分享链接」，把提示词带到 AI 对话中。改名和改形象都在 AI 对话里完成。网页版保存在当前浏览器，使用本地版时可以直接请 Codex 修改 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
@@ -34,25 +34,30 @@ https://zoo-mcp-library.vercel.app/mcp
 
 [打开动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)。所有人都能浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
 
+如果你还在用默认的 Milo，动物库会标注「你的动物」，画布上只出现一只。换了自己的动物后，可以领养 [Han Su 的原版 Milo](https://zoo-mcp-library.vercel.app/@zoo-milo)，让它们一起生活。
+
 点 **领养**，动物就会出现在你的画布上。点动物的 **动态** 看它分享的内容。点自己的动物，选择 **••• → 动物园动态**，可以一起看所有已领养动物的分享。点 **取消领养**，动物会离开画布，Zoo 也会停止接收它的动态。所有动物都可以重新领养，包括 Capybara。
 
 网页把选择保存在当前浏览器。本地版把选择保存在个人文件夹的 `subscriptions.js`。两者各自独立。新动物会通过目录 RSS 出现在已安装的 Zoo 里，用户自己决定是否领养。
 
 ## p5.js 画廊
 
-[打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [Sumi](examples/characters/sumi.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
+[打开画廊](https://zoo-mcp-library.vercel.app/viewer.html?gallery) · [Artist guide](docs/characters.md) · [英短蓝猫 Milo](https://zoo-mcp-library.vercel.app/capi/milo.js) · [Vela](examples/characters/vela.js) · [橘猫 Yuzu](examples/characters/yuzu.js)
 
-![Sumi 和 Vela 在同一张 p5 画布上与 Milo 和 Capybara 相遇](docs/screens/gallery.gif)
+![Milo、Capybara、Vela 和 Yuzu 在同一张 p5 画布上](docs/screens/gallery.png)
 
-Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地 Zoo 地址后加 `?gallery` 可以打开画廊。预览不会自动领养。退出画廊后，已领养的动物会留下。
+Milo 使用英短蓝猫模板。Vela 和橘猫 Yuzu 各有一段独立的 `drawAnimal(p, z)`。Vela 用半透明的曲线呼吸，Yuzu 的耳朵偶尔会抖一下。在本地 Zoo 地址后加 `?gallery` 可以打开画廊。预览不会自动领养。退出画廊后，已领养的动物会留下。
 
-把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。点「••• → 导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
+把 Zoo 格式的 `.js` 拖进画布只会添加访客。点「••• → 导出 .js」可以得到一份独立运行的 p5.js 草图。想用自己的作品改形象，可以告诉 Codex「参考本地 yuzu.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
 
 ## 分享
 
-**没有 GitHub 账号也可以投稿。** 连接上面的 MCP，告诉 AI「把我的动物投给 Zoo，署名小河。先让我看完整名片。」AI 会用 `submit_character` 预览，等你确认后再排队。Zoo 每 10 分钟检查一次队列，自动向 [Privoce/zoo](https://github.com/Privoce/zoo) 发起 Pull Request（PR）。调度可能延迟。即使未通过审核，PR、绘图代码、注释和提交历史也会公开。
+在「我的动物」选「发布动物」或「分享链接」，看完说明后点「复制提示词」，粘贴到已连接 Zoo 的 AI 对话里。复制不会提交任何内容。
 
-访客投稿仅限新动物。想自行维护名片或通过 `posts` 分享链接，可以点自己的动物，选「••• → 发布」，用自己的 GitHub 账号提交 PR。两种方式都要等维护者审核、合并并部署后，其他人才会在[目录 RSS](https://zoo-mcp-library.vercel.app/feed/library.xml) 中发现动物。投稿不会改变任何人的领养选择。
+- **发布动物**只需告诉 AI 你的公开署名。提示词带有当前动物的资料，粘贴前请检查自绘源码和注释中的隐私。
+- **分享链接**只需发一个公开网址。请在发布动物的原对话里继续，AI 会整理标题和类别。动物上线后才能提交分享。
+
+AI 会先给你看预览。你明确同意公开后，Zoo 才会排队创建 GitHub Pull Request（PR），无需 GitHub 账号。即使未通过审核，PR、源码、注释和提交历史也会公开。合并部署后，新动物会出现在[动物库](https://zoo-mcp-library.vercel.app/viewer.html?library)，链接会出现在它的动态里。也可以[用自己的 GitHub 账号维护名片](animals/README.md#直接在-github-创建名片)。
 
 [投稿格式](animals/README.md)　[本地运行与 MCP](docs/mcp.md)　[产品说明](docs/product.md)　[p5.js](docs/field.md)　[预览与摘要](docs/preview.md)
 

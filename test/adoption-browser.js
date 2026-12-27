@@ -1,4 +1,4 @@
-// Run two independent downloads with fresh browser stores. Only the synthetic
+// Run independent downloads with fresh browser stores. Only the synthetic
 // directory below can reach the extracted runner, even during RSS discovery.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -157,7 +157,59 @@ async function roster(url, expected) {
   await page.close()
 }
 
+async function chatEdits() {
+  const dir = kit()
+  const mine = join(dir, 'mine.js')
+  const subscriptions = join(dir, 'subscriptions.js')
+  const adopted = localSubscriptions({ creator_suhan1996: 'adopt', 'creator_zoo-yuzu': 'adopt' })
+  writeFileSync(subscriptions, adopted)
+  const base = await start(dir, feeds)
+  const page = await open(base)
+  const writes = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') writes.push([request.method(), request.url()])
+  })
+  const save = async (status) => {
+    const [result] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PUT' && r.url() === base + 'mine.js'),
+      choose(page, 'Save'),
+    ])
+    assert.equal(result.status(), status)
+    assert.equal(readFileSync(subscriptions, 'utf8'), adopted)
+  }
+  const viewer = base + 'viewer.html'
+  await page.goto(viewer + '#design=1&name=Pip&species=fox&color=91d9bd')
+  await page.waitForFunction(() => window.painted.has('Pip') && window.painted.has('Save'))
+  assert.equal(page.url(), viewer)
+  assert.deepEqual(writes, [])
+  assert.deepEqual(readFileSync(mine), Buffer.from(bundle['mine.js']))
+
+  // The AI wrote a newer design to disk while this preview was still open.
+  const newer = { name: 'Echo', species: 'deer', color: '#7595ad' }
+  writeFileSync(mine, localAnimal(newer))
+  await save(412)
+  await page.waitForFunction(() => window.painted.has('File changed. Reload before saving.'))
+  assert.equal(readFileSync(mine, 'utf8'), localAnimal(newer))
+  await page.reload()
+  await page.locator('canvas[aria-label="Echo (yours), Capybara, Yuzu"]').waitFor()
+
+  // Approving a fresh rename preserves the local artwork and all adoptions.
+  await page.goto(viewer + '#design=1&name=Rae')
+  await page.waitForFunction(() => window.painted.has('Rae') && window.painted.has('Save'))
+  assert.equal(readFileSync(mine, 'utf8'), localAnimal(newer))
+  await save(204)
+  await page.locator('canvas[aria-label="Rae (yours), Capybara, Yuzu"]').waitFor()
+  assert.equal(readFileSync(mine, 'utf8'), localAnimal({ ...newer, name: 'Rae' }))
+  assert.deepEqual(writes, [
+    ['PUT', base + 'mine.js'],
+    ['PUT', base + 'mine.js'],
+  ])
+  await page.close()
+  await roster(pathToFileURL(join(dir, 'index.html')).href, ['Rae', 'Capybara', 'Yuzu'])
+}
+
 try {
+  await chatEdits()
   const first = kit(),
     second = kit()
   const pet = localAnimal({ name: 'Pip', species: 'rabbit', color: '#aa33ff' })
@@ -167,6 +219,7 @@ try {
   writeFileSync(join(second, 'subscriptions.js'), 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n')
   const a = await start(first, feeds),
     b = await start(second)
+  await adopt(a, 'Milo')
   await adopt(a, 'Yuzu', true)
   await roster(b, ['Milo', 'Capybara'])
   await adopt(b, 'Vela')
@@ -176,6 +229,7 @@ try {
     readFileSync(join(first, 'subscriptions.js'), 'utf8'),
     localSubscriptions({
       creator_suhan1996: 'adopt',
+      'creator_zoo-milo': 'adopt',
       'creator_zoo-yuzu': 'adopt',
       'creator_fixture-tern': 'adopt',
     }),
@@ -189,14 +243,23 @@ try {
   )
   // Keep the old ports occupied so these fresh launches must use different origins.
   for (const [dir, names] of [
-    [first, ['Pip', 'Capybara', 'Yuzu', 'Tern']],
+    [first, ['Pip', 'Capybara', 'Milo', 'Yuzu', 'Tern']],
     [second, ['Milo', 'Capybara', 'Vela']],
   ]) {
     await roster(await start(dir), names)
     await roster(pathToFileURL(join(dir, 'index.html')).href, names)
   }
+  // A retired subscription must not grant permission to adopt its replacement.
+  const legacy = kit()
+  writeFileSync(join(legacy, 'mine.js'), pet)
+  writeFileSync(
+    join(legacy, 'subscriptions.js'),
+    'window.zooSubscriptions = {"creator_suhan1996":"adopt","creator_zoo-sumi":"adopt"}\n',
+  )
+  await roster(await start(legacy, feeds), ['Pip', 'Capybara'])
+  await roster(pathToFileURL(join(legacy, 'index.html')).href, ['Pip', 'Capybara'])
   assert.deepEqual(errors, [])
-  console.log('Passed independent kit adoptions, RSS discovery, offline restart and single-canvas file preview.')
+  console.log('Passed local chat edits, stale preview rejection, independent adoptions, RSS and offline restart.')
 } finally {
   await browser.close()
   for (const child of runners) {

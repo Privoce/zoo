@@ -1,148 +1,91 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { publicationPrompt } from '../public/design.js'
 import { socialPages } from '../public/social.js'
-import { validateCreator } from '../src/creators.js'
+import { guestCard } from '../src/guest.js'
+import { makeGuestPost, postID, verifyGuestPost } from '../src/posts.js'
 
-const ability = { trigger: 'arrival', prompt: 'Say hello on open', line: 'A local-only phrase' }
+const drawing = {
+  name: 'Nori',
+  species: 'cat',
+  color: '#484bf4',
+  sketch: 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }',
+}
+const pet = {
+  ...drawing,
+  id: 'mine',
+  ability: { trigger: 'arrival', prompt: 'Private prompt', line: 'Private phrase' },
+  author: { handle: 'Private', name: 'Private', bio: 'Private', email: 'Private@example.org' },
+  links: ['https://private.example.org/'],
+  feedKey: 'zoo_feed_private',
+}
+const en = (text) => text
+const zh = (_, text) => text
 
-// Exercise the actual canvas form callbacks without a browser or external navigation.
-function form(page) {
-  const me = { pet: { name: 'Nori', species: 'cat', color: '#484bf4' }, ability }
-  const s = { page, data: {}, me, library: { animals: [] } }
-  function paint() {
-    const actions = new Map()
+test('the website explains each action and only copies a prompt after a click', async () => {
+  for (const page of ['publish', 'share']) {
+    const copied = []
     const labels = []
-    const text = (value) => labels.push(value)
+    const actions = new Map()
     socialPages({
-      s,
+      s: { page, data: {}, me: { pet } },
       theme: {},
       ui: {},
-      L: (en) => en,
-      input: (key, title, value, change) => actions.set(title, change),
-      button: (title, press) => actions.set(title, press),
-      block: text,
-      caption: text,
-      preview() {},
+      L: en,
+      button: (name, callback) => actions.set(name, callback),
+      block: (text) => labels.push(text),
       gap() {},
-      open(page, data) {
-        Object.assign(s, { page, data })
-      },
+      clipboard: (text) => copied.push(text),
     })
-    return { actions, labels }
-  }
-  return {
-    s,
-    paint,
-    use(label, value) {
-      const fn = paint().actions.get(label)
-      assert.ok(fn, 'Expected control ' + label)
-      return fn(value)
-    },
-  }
-}
-
-test('a saved local ability stays private until explicitly included and previewed', async () => {
-  const { s, paint, use } = form('submit')
-  use('GitHub username', 'nori-art')
-  await use('Review')
-  assert.equal(s.page, 'review')
-  assert.equal(Object.hasOwn(s.data.record, 'ability'), false)
-  assert.doesNotMatch(s.data.json, /local-only/)
-  assert.ok(!paint().labels.includes(ability.line))
-  use('Edit')
-  use('Include local ability')
-  await use('Review')
-  assert.deepEqual(s.data.record.ability, ability)
-  assert.deepEqual(JSON.parse(new URL(s.data.path).searchParams.get('value')).ability, ability)
-  const { labels } = paint()
-  for (const value of ['Open Zoo', ability.prompt, ability.line]) assert.ok(labels.includes(value))
-  use('Edit')
-  use('GitHub username', 'second-artist')
-  await use('Review')
-  assert.equal(Object.hasOwn(s.data.record, 'ability'), false)
-})
-
-test('first share and public profile survive review and edits in a single draft', async () => {
-  const { s, paint, use } = form('publish')
-  use('GitHub username', 'nori-art')
-  use('URL', 'https://example.org/essay')
-  use('Title', 'Reading')
-  await use('Review')
-  assert.equal(s.data.record.author.name, 'nori-art')
-  use('Edit')
-  use('Add public profile')
-  use('Display name', 'Nori Studio')
-  use('Public email · optional', 'nori@example.org')
-  use('Link label 1', 'Portfolio')
-  use('URL 1', 'https://example.org/portfolio')
-  await use('Review')
-  const card = validateCreator(s.data.record, 'nori-art')
-  assert.equal(card.posts.length, 1)
-  assert.equal(card.posts[0].url, 'https://example.org/essay')
-  assert.equal(card.author.name, 'Nori Studio')
-  assert.equal(card.author.links[0].url, 'https://example.org/portfolio')
-  assert.equal(card.ability, undefined)
-  assert.ok(paint().labels.includes('nori@example.org'))
-  use('Edit')
-  use('Title', 'Another title')
-  await use('Review')
-  assert.deepEqual(s.data.record.author, card.author)
-  assert.equal(s.data.record.posts[0].title, 'Another title')
-  use('Edit')
-  use('GitHub username', 'second-artist')
-  await use('Review')
-  assert.equal(s.data.record.author.name, 'second-artist')
-  assert.equal(s.data.record.author.email, undefined)
-  assert.equal(s.data.record.author.links[0].url, 'https://github.com/second-artist')
-})
-
-test('a long draft uses a separate JSON copy action', async () => {
-  const { s, use, paint } = form('publish')
-  use('GitHub username', 'nori-art')
-  const url = 'https://example.org/' + 'a'.repeat(1700)
-  use('URL', url)
-  await use('Review')
-  assert.ok(paint().actions.has('Copy JSON'))
-  assert.equal(s.data.path, 'https://github.com/Privoce/zoo/new/main/animals?filename=nori-art.json')
-  assert.equal(JSON.parse(s.data.json).posts[0].url, url)
-})
-
-test('publishing an original drawing includes only its source and public appearance, with a disclosure', async () => {
-  const sketch = 'function drawAnimal(p, z) { p.fill(z.color); p.circle(0, 0, 60) }'
-  for (const page of ['submit', 'publish']) {
-    const { s, use, paint } = form(page)
-    const source = page === 'submit' ? sketch : sketch.padEnd(2800)
-    Object.assign(s.me.pet, { sketch: source, id: 'mine', privateNote: 'local only' })
-    use('GitHub username', 'nori-art')
-    if (page === 'publish') use('URL', 'https://example.org/study')
-    await use('Review')
-    const { animal } = validateCreator(JSON.parse(s.data.json), 'nori-art')
-    assert.deepEqual(animal, { name: 'Nori', species: 'cat', color: '#484bf4', sketch: source })
-    assert.ok(paint().labels.includes('The p5 sketch code will be public on GitHub.'))
-    assert.doesNotMatch(s.data.json, /local only|local-only/)
-    if (page === 'submit') {
-      assert.equal(JSON.parse(new URL(s.data.path).searchParams.get('value')).animal.sketch, source)
-    } else {
-      assert.ok(paint().actions.has('Copy JSON'))
-      assert.equal(new URL(s.data.path).searchParams.has('value'), false)
-    }
+    assert.deepEqual([...actions.keys()], ['Copy prompt'])
+    assert.deepEqual(copied, [])
+    assert.match(labels.join(' '), /chat/i)
+    await actions.get('Copy prompt')()
+    assert.deepEqual(copied, [publicationPrompt(page, pet, en)])
+    assert.doesNotMatch(copied[0], /"Private|private\.example|zoo_feed_|"id"|ability|@example/i)
   }
 })
 
-test('local addresses and credential-bearing links stay out of both kinds of public drafts', async () => {
+test('only a public credit is needed to use the complete original drawing in chat', () => {
+  for (const lang of [en, zh]) {
+    const text = publicationPrompt('publish', pet, lang)
+    assert.match(text, /submit_character/)
+    assert.match(text, /confirmPublic=false.*confirmPublic=true/)
+    const animal = JSON.parse(text.split('\n').at(-1))
+    assert.deepEqual(animal, drawing)
+    assert.deepEqual(guestCard({ animal, author: { name: 'River' } }).animal, drawing)
+    const share = publicationPrompt('share', pet, lang)
+    assert.match(share, /share_link/)
+    assert.doesNotMatch(share, /Nori|#484bf4|drawAnimal|submit_character|private@example/i)
+  }
+  const sketch = drawing.sketch + ' // zoo_feed_private'
+  assert.throws(() => publicationPrompt('publish', { ...pet, sketch }, en))
+  assert.throws(() => guestCard({ animal: { ...drawing, sketch }, author: { name: 'River' } }))
+})
+
+test('link cards are bound to a published guest and stable across retries', () => {
+  const owner = guestCard({ animal: drawing, author: { name: 'River' } })
+  const { handle } = owner.author
+  const fields = { url: 'https://example.org/photo.jpg' }
+  const original = makeGuestPost(handle, fields, '2026-01-04T05:06:07.000Z')
+  const retry = makeGuestPost(handle, fields)
+  assert.equal(original.post.category, 'image')
+  assert.equal(original.post.title, 'example.org')
+  assert.equal(postID(original), postID(retry))
+  assert.equal(original.post.id, retry.post.id)
+  assert.deepEqual(verifyGuestPost(original, [owner]), original)
+  assert.throws(() => verifyGuestPost(original, []))
+  assert.throws(() => makeGuestPost('suhan1996', fields))
+  assert.throws(() => verifyGuestPost({ ...original, feedKey: 'private' }))
+  assert.throws(() => verifyGuestPost({ ...original, post: { ...original.post, id: 1 } }))
+  assert.throws(() => verifyGuestPost({ ...original, post: { ...original.post, title: 'Changed' } }))
   for (const url of [
     'https://localhost/friends-only',
     'https://192.168.1.1/private',
     'https://example.org/photo?access_token=example',
     'https://example.org/photo#access_token=example',
     'https://example.org/?%61pi_key=example',
-  ]) {
-    for (const page of ['publish', 'submit']) {
-      const { s, use } = form(page)
-      use('GitHub username', 'nori-art')
-      use(page === 'publish' ? 'URL' : 'URL 1', url)
-      await assert.rejects(use('Review'), /public/)
-      assert.equal(s.page, page)
-    }
-  }
+    'https://example.org/zoo_feed_private',
+  ])
+    assert.throws(() => makeGuestPost(handle, { url }))
 })

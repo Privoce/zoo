@@ -1,12 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { publicationPrompt } from '../public/design.js'
+import { createInbox } from '../src/inbox.js'
+import { postID } from '../src/posts.js'
 import { createZoo } from '../src/server.js'
 import { loadCreators } from '../src/creators.js'
 import { loadCatalog } from '../src/catalog.js'
@@ -296,7 +299,7 @@ test('only the library can preview and queue a new public guest card, with expli
   for (const path of ['/mcp/capi', '/mcp/creator_suhan1996']) {
     const readOnly = await connect(path)
     assert.equal(
-      (await readOnly.listTools()).tools.some((tool) => tool.name === 'submit_character'),
+      (await readOnly.listTools()).tools.some((tool) => ['submit_character', 'share_link'].includes(tool.name)),
       false,
     )
   }
@@ -304,11 +307,15 @@ test('only the library can preview and queue a new public guest card, with expli
   const tools = (await client.listTools()).tools
   assert.deepEqual(
     tools.map((t) => t.name),
-    ['capi_subscription', 'submit_character', 'show_zoo', 'design_animal'],
+    ['capi_subscription', 'submit_character', 'share_link', 'show_zoo', 'design_animal'],
   )
   assert.equal(tools[1].annotations.readOnlyHint, false)
   assert.equal(tools[1].annotations.idempotentHint, true)
   assert.equal(tools[1].inputSchema.additionalProperties, false)
+  const byline = tools[1].inputSchema.properties.author
+  assert.deepEqual(Object.keys(byline.properties), ['name'])
+  assert.deepEqual(byline.required, ['name'])
+  assert.equal(byline.additionalProperties, false)
   const animal = {
     name: 'Sky',
     species: 'cat',
@@ -325,6 +332,9 @@ test('only the library can preview and queue a new public guest card, with expli
     card,
     { ...card, confirmPublic: 'true' },
     { ...card, confirmPublic: true, author: { name: 'River', handle: 'suhan1996' } },
+    { ...card, confirmPublic: true, author: { name: 'River', bio: 'private' } },
+    { ...card, confirmPublic: true, author: { name: 'River', links: [] } },
+    { ...card, confirmPublic: true, author: { name: ' ' } },
     { ...card, confirmPublic: true, animal: { ...animal, name: 'Capybara' } },
     { ...card, confirmPublic: true, animal: { ...animal, sketch: 'window.alert()' } },
     { ...card, confirmPublic: true, posts: [] },
@@ -344,4 +354,101 @@ test('only the library can preview and queue a new public guest card, with expli
   const err = await call({ ...card, confirmPublic: true })
   assert.equal(err.isError, true)
   assert.doesNotMatch(JSON.stringify(err), /private details/)
+})
+
+test('chat publication and sharing keep drafts private and expose only reviewed links in the owner feed', async (t) => {
+  let record = null
+  const inbox = createInbox({
+    async read() {
+      return structuredClone(record)
+    },
+    async save(state) {
+      record = { state: structuredClone(state) }
+      return true
+    },
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'zoo-chat-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const founder = loadCreators().find((c) => c.author.handle === 'suhan1996')
+  writeFileSync(join(dir, 'suhan1996.json'), JSON.stringify(founder))
+  const initial = await serve(t, false, dir, inbox)
+  const client = await initial.connect('/mcp')
+  const prompt = publicationPrompt('publish', {
+    name: 'Nova',
+    color: '#5588dd',
+    species: 'fox',
+    id: 'mine',
+    sketch: 'function drawAnimal(p,z) {p.circle(0, 0, 50)}',
+  })
+  const animal = JSON.parse(prompt.split('\n').at(-1))
+  const submit = (confirmPublic) =>
+    client.callTool({ name: 'submit_character', arguments: { animal, author: { name: 'River' }, confirmPublic } })
+  const card = (await submit(false)).structuredContent.card
+  assert.deepEqual(card.animal, animal)
+  assert.equal(record, null)
+  const { handle, feedKey } = (await submit(true)).structuredContent
+  assert.ok(feedKey)
+  assert.equal((await submit(true)).structuredContent.feedKey, undefined)
+  assert.deepEqual(await inbox.next(), card)
+  const fields = { url: 'https://example.org/film.mp4', title: 'A short film' }
+  const share = (agent, data) => agent.callTool({ name: 'share_link', arguments: data })
+  const draft = { ...fields, confirmPublic: false }
+  const send = { ...fields, handle, feedKey, confirmPublic: true }
+  const firstPreview = (await share(client, draft)).structuredContent
+  assert.deepEqual(firstPreview.post, { ...fields, category: 'video' })
+  assert.equal((await share(client, send)).isError, true, 'A pending animal has no public feed')
+  assert.equal(await inbox.ack(handle, 4), true)
+  // Simulate the human review and deployment, using only disposable files.
+  writeFileSync(join(dir, handle + '.json'), JSON.stringify(card))
+  const published = await serve(t, false, dir, inbox)
+  const agent = await published.connect('/mcp')
+  const before = JSON.stringify(record)
+  const targetPreview = (await share(agent, { ...draft, handle })).structuredContent
+  assert.equal(targetPreview.animalName, 'Nova')
+  assert.deepEqual(targetPreview.post, firstPreview.post)
+  assert.ok(!JSON.stringify(targetPreview).includes(feedKey))
+  const ownerPreview = (await share(agent, { ...draft, handle: 'suhan1996' })).structuredContent
+  assert.match(ownerPreview.message, /animals\/suhan1996.json/)
+  for (const patch of [
+    { handle: undefined },
+    { feedKey: undefined },
+    { handle: 'suhan1996' },
+    { handle: 'zoo-milo' },
+    { feedKey: 'zoo_feed_' + 'x'.repeat(43) },
+    { confirmPublic: undefined },
+    { animal },
+    { author: 'River' },
+    { url: 'https://example.org/?token=private' },
+    { url: 'http://127.0.0.1/' },
+    { title: feedKey },
+    { url: 'https://example.org/' + feedKey },
+  ]) {
+    const response = await share(agent, { ...send, ...patch })
+    assert.equal(response.isError, true)
+    assert.ok(!JSON.stringify(response).includes(feedKey))
+  }
+  assert.equal(JSON.stringify(record), before)
+  const queued = (await share(agent, send)).structuredContent
+  assert.equal(queued.state, 'queued')
+  assert.ok(!JSON.stringify(queued).includes(feedKey))
+  assert.deepEqual((await share(agent, send)).structuredContent, queued)
+  const pending = await inbox.next()
+  assert.equal(pending.handle, handle)
+  assert.equal(pending.post.category, 'video')
+  assert.ok(!JSON.stringify(record).includes(feedKey))
+  const path = '/feed/creator_' + handle + '.xml'
+  assert.ok(!(await (await published.request(path)).text()).includes(fields.url))
+  mkdirSync(join(dir, 'posts'))
+  writeFileSync(join(dir, 'posts', postID(pending) + '.json'), JSON.stringify(pending))
+  assert.equal(await inbox.ack(postID(pending), 5), true)
+  assert.equal(await inbox.next(), null)
+  const live = await serve(t, false, dir, inbox)
+  const rss = await (await live.request(path)).text()
+  assert.ok(rss.includes(fields.url))
+  assert.ok(rss.includes(animal.sketch))
+  assert.ok(!rss.includes(feedKey))
+  for (const file of ['/feed/creator_suhan1996.xml', '/creators.json', '/feed/library.xml']) {
+    const xml = await (await live.request(file)).text()
+    assert.ok(!xml.includes(fields.url))
+  }
 })

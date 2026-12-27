@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { verifyProfilePR } from '../scripts/verify-animals.mjs'
 import { guestCard } from '../src/guest.js'
+import { makeGuestPost, postID } from '../src/posts.js'
 
 const owner = 'river-7'
 const own = 'animals/river-7.json'
@@ -19,7 +20,7 @@ const record = {
 }
 
 // Exercise real Git diffs and file modes using disposable trees, without commits or network access.
-function fixture(t) {
+function fixture(t, trusted = []) {
   const cwd = mkdtempSync(join(tmpdir(), 'zoo-pr-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const git = (args, input) => execFileSync('git', args, { cwd, input, encoding: 'utf8' }).trim()
@@ -33,7 +34,11 @@ function fixture(t) {
     }
     return git(['write-tree'])
   }
-  const verify = (base, merge, login = owner, head = {}) => verifyProfilePR({ base, merge, login, ...head }, cwd)
+  const creatorsDir = join(cwd, 'animals')
+  mkdirSync(creatorsDir)
+  for (const card of trusted) writeFileSync(join(creatorsDir, card.author.handle + '.json'), JSON.stringify(card))
+  const verify = (base, merge, login = owner, head = {}) =>
+    verifyProfilePR({ base, merge, login, ...head }, cwd, creatorsDir)
   return { tree, verify, empty: tree(), card: tree({ [own]: record }) }
 }
 
@@ -164,4 +169,68 @@ test('automation cannot change any existing profile, bypass content IDs, or incl
     { [founder]: guest },
   ])
     assert.throws(() => bot(empty, tree(files)))
+})
+
+test('only the repository bot may propose a link for an existing guest on its content-bound branch', (t) => {
+  const guest = guestCard({ author: { name: 'River' }, animal: record.animal })
+  const { tree, verify } = fixture(t, [guest])
+  const { handle } = guest.author
+  const profiles = { ['animals/' + handle + '.json']: guest }
+  const base = tree(profiles)
+  const post = { url: 'https://example.org/news', title: 'A story', category: 'news' }
+  const card = makeGuestPost(handle, post)
+  const id = postID(card)
+  const file = 'animals/posts/' + id + '.json'
+  const proposed = tree({ ...profiles, [file]: card })
+  const bot = 'github-actions[bot]'
+  const head = { headRepo: 'Privoce/zoo', headRef: 'zoo/submit-' + id }
+  assert.equal(verify(base, proposed, bot, head), true)
+  for (const login of [owner, handle, id, 'other[bot]']) assert.throws(() => verify(base, proposed, login, head))
+  for (const patch of [
+    { headRepo: 'elsewhere/zoo' },
+    { headRef: 'zoo/submit-' + handle },
+    { headRef: 'zoo/submit-link-0000000000000000' },
+    { headRef: undefined },
+  ])
+    assert.throws(() => verify(base, proposed, bot, { ...head, ...patch }))
+
+  const different = makeGuestPost(handle, { ...post, url: 'https://example.org/another' })
+  const unknown = makeGuestPost(
+    guestCard({ author: { name: 'Other' }, animal: record.animal }).author.handle,
+    post,
+  )
+  const unexpected = 'animals/posts/' + postID(unknown) + '.json'
+  assert.throws(() =>
+    verify(base, tree({ ...profiles, [unexpected]: unknown }), bot, {
+      ...head,
+      headRef: 'zoo/submit-' + postID(unknown),
+    }),
+  )
+  for (const files of [
+    { [file]: different },
+    { [file]: { ...card, animal: record.animal } },
+    { [file]: { ...card, author: guest.author } },
+    { [file]: { ...card, handle: 'suhan1996' } },
+    { [file]: ['120000', '../other.json'] },
+    { [file]: ['100755', card] },
+    { [file]: card, [own]: record },
+    { [file]: card, 'src/posts.js': 'throw Error()' },
+    { ['animals/' + id + '.json']: card },
+  ])
+    assert.throws(() => verify(base, tree({ ...profiles, ...files }), bot, head))
+  const previous = tree({ ...profiles, [file]: 'previous content' })
+  for (const login of [bot, owner]) {
+    assert.throws(() => verify(previous, proposed, login, head))
+    assert.throws(() => verify(proposed, base, login, head))
+  }
+})
+
+test('the entire guest posts directory is reserved, even for files without a JSON extension', (t) => {
+  const { tree, verify, empty } = fixture(t)
+  for (const file of ['animals/posts', 'animals/posts/other.txt', 'animals/POSTS/sub/path']) {
+    const proposal = tree({ [file]: 'text' })
+    assert.throws(() => verify(empty, proposal))
+    assert.throws(() => verify(proposal, empty))
+    assert.throws(() => verify(proposal, tree({ [file]: 'changed' })))
+  }
 })

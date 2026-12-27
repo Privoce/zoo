@@ -84,11 +84,11 @@ new window.p5((p) => {
   }
   function previewDesign(patch) {
     const original = state.me.pet
-    const source = designPreview(original, patch)
+    const draft = designPreview(original, patch)
     // A new draft should never inherit a press on the previous Save button.
     pressing = state.drag = null
     open()
-    open('appearance', { ...source, original, source, fromChat: true })
+    open('design', { original, draft })
   }
   function deepLink() {
     if (!state.me) return
@@ -176,8 +176,8 @@ new window.p5((p) => {
       state.drawer = false
     } else if (state.page && !restore) {
       const previous = state.trail.at(-1)
-      // Editing a review and finishing an excerpt return to the same draft/post.
-      if (previous?.page === page && (state.page === 'review' || state.page === 'excerpt')) return back()
+      // Finishing an excerpt returns to its post.
+      if (previous?.page === page && state.page === 'excerpt') return back()
       if (state.page !== page) {
         const { page, data, scroll, limit, focus } = state
         state.trail.push({ page, data, scroll, limit, focus })
@@ -190,7 +190,7 @@ new window.p5((p) => {
         url.searchParams.delete('mine')
         url.searchParams.delete('chatgpt')
       }
-      if (state.page === 'other' && page !== 'other' && url.hash.startsWith('#creator=')) url.hash = ''
+      if (!page && url.hash.startsWith('#creator=')) url.hash = ''
       if (url.href !== location.href) history.replaceState(null, '', url)
     }
     textEntry.end()
@@ -216,21 +216,12 @@ new window.p5((p) => {
     }
   }
   function select(pet) {
-    if (pet.mine && state.me.hasAnimal && pet.id === state.me.pet.id) open('menu')
+    if (pet.yours || (pet.mine && state.me.hasAnimal && pet.id === state.me.pet.id)) open('menu')
     else open('other', { pet })
   }
   async function importFile(file) {
     await net.importFile(file)
     open()
-  }
-  function chooseFile(onFile = importFile) {
-    const f = document.createElement('input')
-    f.type = 'file'
-    f.accept = '.js'
-    f.onchange = () => {
-      if (f.files[0]) use(onFile, f.files[0])
-    }
-    f.click()
   }
   function sound() {
     state.sound = !state.sound
@@ -471,10 +462,8 @@ new window.p5((p) => {
       moveFocus,
       select,
       notify,
-      chooseFile,
       L,
       sound,
-      use,
     })
     document.documentElement.lang = state.language
     boot()
