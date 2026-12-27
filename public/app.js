@@ -6,6 +6,7 @@ import { client } from './client.js'
 import { press, paper } from './press.js'
 import { typing } from './typing.js'
 import { field, clamp } from './field.js'
+import { pettingGesture } from './animals.js'
 import { panels } from './panels.js'
 import { sameAppearance } from './starter.js'
 import { designPreview, readDesign, readReply, validateDesign } from './design.js'
@@ -399,11 +400,33 @@ new window.p5((p) => {
   }
   function boot() {
     const canvas = p.canvas
+    const stroke = pettingGesture()
+    window.addEventListener('storage', (e) => {
+      if (e.storageArea === storage) garden.sync(e.key)
+    })
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) garden.sync(null)
+    })
+    function pet(actor) {
+      voiceAt = performance.now() + 45000
+      call(actor.pet)
+    }
+    function hold(press) {
+      if (press !== pressing || press.moved || press.petted || !state.sound || document.hidden) return
+      if (state.page || state.settings || !state.drag) return
+      press.petted = true
+      pet(press.hit.actor)
+    }
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'application')
     canvas.setAttribute('aria-label', 'Zoo')
+    canvas.style.webkitTouchCallout = 'none'
+    canvas.addEventListener('contextmenu', (e) => {
+      if (pressing?.touch) e.preventDefault()
+    })
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || pressing) return
+      stroke(null)
       e.preventDefault()
       state.mx = e.clientX
       state.my = e.clientY
@@ -415,6 +438,13 @@ new window.p5((p) => {
       if (hit?.actor) {
         const actor = hit.actor
         state.drag = { actor, dx: actor.x - state.mx, dy: actor.y - state.my }
+        if (state.sound && (e.pointerType === 'touch' || e.pointerType === 'pen')) {
+          pressing.touch = true
+          // Some screens report full pressure even for a tap. Only a rise in
+          // pressure should shortcut the hold timer.
+          pressing.pressure = e.pressure
+          setTimeout(hold, 500, pressing)
+        }
       }
     })
     canvas.addEventListener('pointermove', (e) => {
@@ -425,11 +455,24 @@ new window.p5((p) => {
       if (pressing) {
         const dy = e.clientY - pressing.y
         if (Math.hypot(e.clientX - pressing.x, dy) > 6) pressing.moved = true
-        if (state.drag) state.drag.moved = pressing.moved
-        else if (pressing.moved && state.page) state.scroll = clamp(pressing.scroll - dy, 0, state.limit)
+        if (state.drag) {
+          state.drag.moved = pressing.moved
+          if (pressing.touch) {
+            pressing.pressure = Math.min(pressing.pressure, e.pressure)
+            if (e.pressure >= 0.75 && e.pressure - pressing.pressure >= 0.15) hold(pressing)
+          }
+        } else if (pressing.moved && state.page) state.scroll = clamp(pressing.scroll - dy, 0, state.limit)
       } else {
         const o = ui.find(e.clientX, e.clientY)?.actor
         if (o && Math.hypot(e.movementX, e.movementY) > 2) o.joy = Math.min(0.86, o.joy + 0.073)
+        if (
+          o &&
+          state.sound &&
+          !e.buttons &&
+          e.pointerType !== 'touch' &&
+          stroke(o.pet.id, e.clientX, e.clientY, o.size, performance.now())
+        )
+          pet(o)
       }
     })
     canvas.addEventListener('pointerup', (e) => {
@@ -439,7 +482,7 @@ new window.p5((p) => {
       pressing = null
       state.drag = null
       if (e.pointerType === 'touch') state.mx = state.my = null
-      if (!start) return
+      if (!start || (start.petted && !start.moved)) return
       const how = start.hit?.actor
       if (!start.moved && start.hit) {
         if (how) {
@@ -449,9 +492,14 @@ new window.p5((p) => {
         use(start.hit.fn, e.clientX, e.clientY)
         return
       }
-      if (!state.page && drag?.moved) garden.place(drag.actor, e.clientX + drag.dx, e.clientY + drag.dy)
+      if (!state.page && drag?.moved && !garden.place(drag.actor, e.clientX + drag.dx, e.clientY + drag.dy)) {
+        notify(
+          L('Couldn’t save this position. It will last until reload.', '无法保存位置，刷新前会保留本次移动。'),
+        )
+      }
     })
     function releasePointer() {
+      stroke(null)
       state.drag = pressing = null
       state.mx = state.my = null
       if (!state.page) state.focus = null
@@ -510,7 +558,7 @@ new window.p5((p) => {
     ui = press(p, state)
     menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined)
     drawHome = landing?.(p, ui, state, menu)
-    garden = field(p)
+    garden = field(p, storage)
     drawPanel = panels({
       startEditing,
       updateStarter,

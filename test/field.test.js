@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { field } from '../public/field.js'
 
-function scene(count) {
-  const zoo = field({
+function scene(count, storage) {
+  const canvas = {
     width: 985,
     height: 925,
     drawingContext: { beginPath() {}, rect() {}, clip() {} },
@@ -14,7 +14,8 @@ function scene(count) {
     noStroke() {},
     fill() {},
     circle() {},
-  })
+  }
+  const zoo = field(canvas, storage)
   const animals = ['Milo', 'Capybara', 'Vela', 'Yuzu'].slice(0, count).map((name, slot) => ({
     id: name,
     name,
@@ -34,8 +35,53 @@ function scene(count) {
       zoo.draw({ t, dt })
     }
   }
-  return { pets, place: zoo.place, advance }
+  return { pets, place: zoo.place, advance, canvas, zoo, animals }
 }
+
+test('drops survive resize, reordering and a fresh canvas without saving the automatic layout', () => {
+  const data = new Map()
+  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
+  const first = scene(4, storage)
+  first.advance(12)
+  assert.equal(data.size, 0)
+  first.place(first.pets[2], 640, 320)
+  assert.equal(data.size, 1)
+  const [key, text] = [...data][0]
+  assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ['order', 'x', 'y'])
+  const second = scene(4, storage)
+  const { animals, zoo, canvas, pets } = second
+  zoo.update({ animals: animals.map((a, i) => ({ ...a, slot: 3 - i, name: 'New ' + i })) })
+  canvas.width *= 1.5
+  canvas.height = 2 * (canvas.height - 152) + 152
+  second.advance()
+  assert.ok(Math.hypot(pets[2].x - 960, pets[2].y - (76 + (320 - 76) * 2)) < 1)
+  assert.equal(data.get(key), text)
+  second.place(pets[0], 960, pets[2].y)
+  first.zoo.sync([...data.keys()][1])
+  first.advance(180)
+  const reloaded = scene(4, storage)
+  assert.ok(Math.hypot(reloaded.pets[0].x - 640, reloaded.pets[0].y - 320) < 1)
+  for (const i of [0, 2]) {
+    const { x, y } = first.pets[i]
+    assert.ok(Math.hypot(x - reloaded.pets[i].x, y - reloaded.pets[i].y) < 1)
+  }
+})
+
+test('unusable saved positions and full storage still allow dragging in the current view', () => {
+  for (const bad of ['broken', '{"x":2,"y":0.2,"order":1}', '{"x":0.2,"y":0.6,"order":"no"}']) {
+    const storage = {
+      getItem: () => bad,
+      setItem() {
+        throw Error('full')
+      },
+    }
+    const { pets, place, advance } = scene(2, storage)
+    assert.equal(pets[0].position, undefined)
+    assert.equal(place(pets[0], 560, 425), false)
+    advance()
+    assert.ok(Math.hypot(pets[0].x - 560, pets[0].y - 425) < 1)
+  }
+})
 
 test('resting cats look around without walking or drifting across the canvas', () => {
   const { pets, advance } = scene(4)

@@ -17,6 +17,42 @@ export const species = {
   axolotl: ['六角恐龙', '#ef7bb3', 'Axolotl'],
 }
 
+// Measure an outbound stroke and a return along roughly the same line.
+// Keeping the tip through tiny movements makes slow strokes work too.
+export function pettingGesture() {
+  let start,
+    tip,
+    last,
+    ready = 0
+  return (id, x, y, size, now) => {
+    const point = { id, x, y }
+    const reset = id == null || id !== start?.id || now - last > 900
+    last = now
+    if (reset) {
+      start = tip = point
+      return false
+    }
+    const min = Math.max(7, Math.min(26, size * 0.16))
+    const dx = tip.x - start.x,
+      dy = tip.y - start.y
+    const rx = x - tip.x,
+      ry = y - tip.y
+    const length = Math.hypot(dx, dy)
+    const dot = dx * rx + dy * ry
+    if (length < min || dot >= 0) {
+      tip = point
+      return false
+    }
+    const back = Math.hypot(rx, ry)
+    if (back < min) return false
+    start = tip
+    tip = point
+    if (dot > -0.65 * length * back || now < ready) return false
+    ready = now + 1000
+    return true
+  }
+}
+
 // Serialized into standalone sketches as well as used by the shared canvas.
 // Name and species travel with a drawing, unlike its slot or local ID.
 export function gazeFor(pet, dx, dy, size, t) {

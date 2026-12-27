@@ -9,7 +9,7 @@ import { creatorFeed, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
 import { designURL, setupPrompt } from '../public/design.js'
-import { starterAnimal } from '../public/starter.js'
+import { starterAnimal, starterChoices } from '../public/starter.js'
 import { site, startURL } from '../public/origins.js'
 
 mkdirSync('test-results', { recursive: true })
@@ -1400,6 +1400,119 @@ async function dragNearCorner() {
   assert.ok(inCorner((await focusPet(page, 'Capybara')).center))
 }
 
+async function pettingSounds() {
+  for (const mobile of [false, true]) {
+    const page = mobile ? await canvas(390, 844) : await canvas(1200, 800)
+    await page.addInitScript(() => {
+      window.notes = 0
+      const start = OscillatorNode.prototype.start
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes++
+        return start.apply(this, args)
+      }
+    })
+    const notes = () => page.evaluate(() => window.notes)
+    await page.goto(base + '/viewer.html')
+    await home(page)
+    const { center } = await focusPet(page, 'Milo')
+    const stroke = async (...offsets) => {
+      for (const dx of offsets) await page.mouse.move(center.x + dx, center.y)
+    }
+    if (!mobile) {
+      await stroke(-35, 35, -35)
+      assert.equal(await notes(), 0, 'Petting respects mute')
+    }
+    await openSettings(page)
+    await click(page, 'Turn sound on')
+    await page.keyboard.press('Escape')
+    await home(page)
+    const call = await notes() // The sound toggle plays the resident’s call once.
+    assert.ok(call > 0)
+    if (!mobile) {
+      await stroke(-35, -32, -35, 35)
+      assert.equal(await notes(), call, 'Jitter and a single pass are silent')
+      await stroke(0, -35)
+      assert.equal(await notes(), 2 * call, 'A return stroke plays one call')
+      continue
+    }
+
+    // Playwright taps do not expose touch duration or pressure.
+    const session = await page.context().newCDPSession(page)
+    const touch = (type, x = center.x, force = 0.5) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: center.y, force }],
+      })
+    await touch('touchStart')
+    await touch('touchMove', center.x + 80)
+    await page.waitForTimeout(650) // Keep dragging past the long-press threshold.
+    await touch('touchEnd')
+    await home(page)
+    assert.equal(await notes(), call, 'Dragging cancels the hold')
+    const { center: moved } = await focusPet(page, 'Milo')
+    assert.ok(moved.x > center.x + 65)
+    await touch('touchStart', moved.x)
+    await page.waitForFunction((count) => window.notes > count, call, { timeout: 2500 })
+    await touch('touchEnd')
+    await home(page)
+    assert.equal(await notes(), 2 * call, 'A long press plays once before release and leaves Zoo open')
+    await touch('touchStart', moved.x)
+    await touch('touchMove', moved.x + 2, 0.9)
+    await nextPaint(page)
+    assert.equal(await notes(), 3 * call, 'Rising pressure triggers the call before release')
+    await touch('touchEnd')
+    await home(page)
+    assert.equal(await notes(), 3 * call, 'Releasing a firm press stays silent')
+    await tap(page, moved)
+    await label(page, 'Edit')
+    assert.equal(await notes(), 4 * call, 'A short tap still opens the animal and plays its call')
+    await session.detach()
+  }
+}
+
+async function layoutAcrossProfiles() {
+  const original = await canvas(1366, 832)
+  // Trigger the eight-animal grid without relying on a particular guest submission.
+  const imports = starterChoices(starterAnimal)
+    .slice(1, 7)
+    .map((pet, i) => ({ ...pet, id: 'local_' + i }))
+  const names = ['Milo', 'Capybara', ...imports.map((pet) => pet.name)]
+  await original.addInitScript(
+    (saved) => {
+      if (!localStorage.getItem('zoo:local:v1')) localStorage.setItem('zoo:local:v1', JSON.stringify(saved))
+    },
+    { pet: starterAnimal, subscriptions: { creator_suhan1996: 'adopt' }, imports },
+  )
+  await original.goto(base + '/viewer.html')
+  await home(original, names)
+  await dragPet(original, 'Milo', 1020, 420)
+  await openPet(original, 'Capybara')
+  await click(original, 'Han Su')
+
+  const profile = await original.context().newPage()
+  await profile.goto(await original.evaluate(() => window.draft))
+  const meet = await label(profile, 'Meet Capybara in Zoo')
+  await profile.mouse.click(meet.x, meet.y)
+  await label(profile, 'Remove from my Zoo')
+  for (const page of [profile, original]) {
+    await page.bringToFront()
+    await page.keyboard.press('Escape')
+    await home(page, names)
+    const { center } = await focusPet(page, 'Milo')
+    assert.ok(Math.hypot(center.x - 1020, center.y - 420) < 5, 'Meeting an animal preserves the layout')
+  }
+  await original.reload()
+  await home(original, names)
+  const { center } = await focusPet(original, 'Milo')
+  assert.ok(Math.hypot(center.x - 1020, center.y - 420) < 5, 'Reload restores the dragged position')
+
+  // The other viewer is already open. A later drop should reach it without another reload.
+  await dragPet(original, 'Capybara', 344, 420)
+  await profile.bringToFront()
+  await focusPet(profile, 'Capybara')
+  await profile.waitForFunction(() => Math.hypot(window.focusCenter.x - 344, window.focusCenter.y - 420) < 5)
+}
+
 async function exchangeSketch() {
   const author = await canvas(390, 844)
   await author.goto(designURL(base, { name: '青柠' }))
@@ -1767,6 +1880,8 @@ try {
   await narrowKeyboard()
   await stalePreview()
   await dragNearCorner()
+  await pettingSounds()
+  await layoutAcrossProfiles()
   await exchangeSketch()
   await artists()
   assert.deepEqual(errors, [])

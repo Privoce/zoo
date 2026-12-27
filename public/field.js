@@ -31,16 +31,45 @@ const tallQuartet = [
   [0.7, 0.348, 1.48],
   [0.292, 0.61, 1.51],
 ]
-export function field(p) {
+// A drop updates one anchor only. A second viewer cannot write an older copy
+// of the rest of the layout over the active tab's changes.
+const anchorKey = 'zoo:position:v1:'
+const fraction = (value) => Number.isFinite(value) && value >= 0 && value <= 1
+
+export function field(p, storage) {
   const c = p.drawingContext
   const actors = new Map()
   let placementOrder = 0
+  function restore(actor) {
+    try {
+      const saved = JSON.parse(storage.getItem(anchorKey + actor.pet.id))
+      if (!saved) {
+        actor.position = undefined
+        return
+      }
+      const { x, y, order } = saved
+      if (!fraction(x) || !fraction(y) || !Number.isSafeInteger(order) || order <= 0) return
+      actor.position = { x, y, order }
+      placementOrder = max(placementOrder, order)
+    } catch {
+      // A broken entry or blocked storage must never prevent playing.
+    }
+  }
+  function sync(key) {
+    if (key === null) {
+      for (const actor of actors.values()) restore(actor)
+    } else if (key.startsWith(anchorKey)) {
+      const actor = actors.get(key.slice(anchorKey.length))
+      if (actor) restore(actor)
+    }
+  }
   function update(park) {
     const next = park.animals.map((a) => a.id)
     for (const id of actors.keys()) if (!next.includes(id)) actors.delete(id)
     for (const a of park.animals) {
       const node = actors.get(a.id) || { x: null, y: null, gaze: { x: 0, y: 0, attention: 0 }, joy: 0, walk: 0 }
       node.pet = a
+      if (storage && !actors.has(a.id)) restore(node)
       actors.set(a.id, node)
     }
   }
@@ -53,9 +82,17 @@ export function field(p) {
   }
   function place(actor, x, y) {
     const box = bounds(p.width, p.height)
-    // These anchors belong only to this canvas, never to the animal's data.
-    actor.position = { x: clamp(x / box.w, 0, 1), y: clamp((y - box.y) / box.h, 0, 1), order: ++placementOrder }
+    // Store the requested position relative to the playable area. Collisions,
+    // panel scaling and idle motion never change the saved coordinates.
+    placementOrder = max(Date.now(), placementOrder + 1)
+    actor.position = { x: clamp(x / box.w, 0, 1), y: clamp((y - box.y) / box.h, 0, 1), order: placementOrder }
     actor.x = null
+    try {
+      storage?.setItem(anchorKey + actor.pet.id, JSON.stringify(actor.position))
+      return true
+    } catch {
+      return false
+    }
   }
   function spacing(a, b, vertical) {
     const lower = vertical < 0 ? a : b
@@ -195,5 +232,5 @@ export function field(p) {
     }
     return arr
   }
-  return { update, draw, place, actors }
+  return { update, draw, place, sync, actors }
 }

@@ -45,6 +45,10 @@ The folder edition keeps saves in your Zoo folder. Web and single-file saves sta
 
 ## Animals · 领养
 
+Drag an animal to place it. Zoo remembers its position in this browser when you reload or open a profile’s **Meet** link at the same Zoo address. With **Settings → Turn sound on**, move the pointer back and forth over an animal to hear it. On a phone, hold for half a second or press firmly on a pressure-sensitive screen. A quick tap opens its details.
+
+拖动动物就能调整位置。在同一浏览器、同一 Zoo 地址中，刷新页面或从作者主页返回 Zoo 都会保留位置。在「设置 → 开启叫声」后，来回轻抚动物就能听到叫声。手机上长按半秒，支持压力感应的屏幕也可以用力按。轻点则打开详情。
+
 **Settings → Adopt an animal** adds a published animal to your canvas. Han Su’s Capybara is the only default adoption. Select an animal to see its author and feed. Remove it locally at any time and adopt it again later.
 
 在「设置 → 领养动物」中挑选喜欢的动物。首次只默认领养 Han Su 的 Capybara。点动物查看作者和动态，随时可以从自己的动物园移除或再次领养。只有自己的动物可以编辑和投稿。
