@@ -95,7 +95,7 @@ new window.p5((p) => {
     if (location.hash.startsWith('#design=')) {
       const hash = location.hash
       history.replaceState(null, '', location.pathname + location.search)
-      return use(() => previewDesign(readDesign(hash)))
+      return use(() => previewDesign(readDesign(hash, net.petRevision)))
     }
     pendingCreator = new URLSearchParams(location.hash.slice(1)).get('creator')
     if (pendingCreator) showCreator()

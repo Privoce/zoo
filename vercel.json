@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{animals/*.json,animals/posts/*.json,src/capi-session.mjs,examples/characters/*.js,public/zoo-prompt.md,node_modules/acorn/LICENSE,node_modules/acorn/dist/acorn.js,node_modules/acorn/dist/acorn.mjs}",
+      "includeFiles": "{animals/*.json,animals/posts/*.json,src/capi-session.mjs,src/local-ai.md,examples/characters/*.js,public/edit.mjs,public/zoo-prompt.md,node_modules/acorn/LICENSE,node_modules/acorn/dist/acorn.js,node_modules/acorn/dist/acorn.mjs}",
       "maxDuration": 30
     }
   },

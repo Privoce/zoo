@@ -15,7 +15,7 @@ test('Edit carries only the personal drawing into chat, including across a fresh
     subscriptions: ['creator_suhan1996'],
     author: { email: 'private@example.com' },
   }
-  for (const options of [{ inChat: true }, {}, { viewer: 'http://127.0.0.1:4328' }]) {
+  for (const options of [{ inChat: true }, {}]) {
     const prompt = editPrompt(pet, options)
     assert.doesNotMatch(prompt, /personal notes|private|creator_|submit_character|share_link|subscriptions/)
     const current = JSON.parse(prompt.split('\n').at(-1))
@@ -29,6 +29,22 @@ test('Edit carries only the personal drawing into chat, including across a fresh
   assert.throws(() =>
     editPrompt({ ...pet, sketch: 'function drawAnimal(p,z){let zoo_feed_private=1;p.circle(0,0,50)}' }),
   )
+})
+
+test('folder edit prompts point to the local files and keep the drawing off the clipboard', () => {
+  const pet = { ...starterAnimal, sketch: 'function drawAnimal(p,z){p.circle(0,0,44)}' }
+  const text = editPrompt(pet, { viewer: 'http://127.0.0.1:4999' })
+  assert.match(text, /node edit\.mjs show/)
+  assert.ok(text.includes('node edit.mjs preview http://127.0.0.1:4999/'))
+  assert.doesNotMatch(text, /Milo|drawAnimal|#8297b1|https:|design_animal/)
+})
+
+test('a local draft cannot be opened against a different saved revision or a hosted viewer', () => {
+  const hash = '#design=1&name=Rumi&revision=first'
+  assert.deepEqual(readDesign(hash, '"first"'), { name: 'Rumi' })
+  assert.throws(() => readDesign(hash, '"second"'), /Animal changed/)
+  assert.throws(() => readDesign(hash), /Animal changed/)
+  assert.throws(() => readDesign(hash + '&revision=first', '"first"'))
 })
 
 test('successive ChatGPT links apply the edited fields against the same original animal', () => {

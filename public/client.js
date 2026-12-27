@@ -159,6 +159,7 @@ export function readFeed(xml, id) {
 export function client({ change, notify, storage = localStorage, widget }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = !widget && location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
+  let offline = localFiles && new URLSearchParams(location.search).get('offline') === '1'
   // Only the widget loads public data cross-origin. A local kit still reads
   // the copies served by its launcher, including offline directory updates.
   const source = widget?.origin ?? ''
@@ -204,7 +205,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
         author,
         adopted,
         yours: personalMilo && !adopted,
-        feedState: failed.has(id) ? 'stale' : cached ? 'ready' : 'pending',
+        feedState: failed.has(id) ? 'stale' : cached ? 'ready' : offline ? 'stale' : 'pending',
         listed: true,
         galleryFile: galleryFiles.get(id),
         feed: origin + '/feed/' + id + '.xml',
@@ -326,7 +327,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
   // honour the pending change instead of missing the next five-minute window.
   function schedule() {
     clearTimeout(timer)
-    if (document.hidden || polling) return
+    if (offline || !directory.length || document.hidden || polling) return
     const delay = nextPull - Date.now()
     if (delay > 0) {
       timer = setTimeout(schedule, delay)
@@ -342,6 +343,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
   }
   async function refresh(discover = false) {
     render()
+    if (offline) return
     if (discover && !polling && nextPull > Date.now()) await updateDirectory().catch(() => {})
     schedule()
   }
@@ -384,6 +386,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
         signal: AbortSignal.timeout(6000),
       })
       if (!response.ok) throw Error()
+      if (localFiles && response.headers.get('X-Zoo-Offline') === '1') offline = true
       directory = await response.json()
       try {
         if (localFiles && response.headers.get('X-Zoo-Directory') !== 'current') {
@@ -406,6 +409,14 @@ export function client({ change, notify, storage = localStorage, widget }) {
       try {
         const data = JSON.parse(storage.getItem('zoo:rss:' + id))
         if (data?.posts) feeds.set(id, data)
+      } catch {}
+    }
+    if (offline && state.subscriptions[founder] && !feeds.has(founder)) {
+      // The packaged snapshot is a local file. The normal /feed/ routes
+      // would ask an online launcher to contact the public library.
+      try {
+        const snapshot = await fetch('/feed.xml', { credentials: 'omit', redirect: 'error' })
+        if (snapshot.ok) feeds.set(founder, readFeed(await snapshot.text(), founder))
       } catch {}
     }
     save()
@@ -504,5 +515,16 @@ export function client({ change, notify, storage = localStorage, widget }) {
     nextPull = 0
     schedule()
   })
-  return { start, refresh, api, download, importFile, gallery, localFiles }
+  return {
+    start,
+    refresh,
+    api,
+    download,
+    importFile,
+    gallery,
+    localFiles,
+    get petRevision() {
+      return localFiles ? localScript('mine.js')?.dataset.revision : undefined
+    },
+  }
 }

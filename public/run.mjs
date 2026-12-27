@@ -12,13 +12,14 @@ import { galleryIds, localAnimal, localDirectory, localSubscriptions } from './s
 if (process.argv.includes('--help')) {
   console.log(
     L(
-      'node run.mjs  ·  Run Zoo locally on port 4328. Set PORT=0 for a free port. Press Ctrl+C to stop.',
-      'node run.mjs  ·  在本机打开 Zoo。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。',
+      'node run.mjs [--offline]  ·  Run Zoo locally on port 4328. Use --offline to skip network updates. Set PORT=0 for a free port. Press Ctrl+C to stop.',
+      'node run.mjs [--offline]  ·  在本机打开 Zoo。加 --offline 可关闭网络更新。默认端口 4328，PORT=0 可使用随机端口。按 Ctrl+C 停止。',
     ),
   )
   process.exit(0)
 }
 
+const offline = process.argv.includes('--offline')
 const assets = new Set([
   'acorn.js',
   'artist.js',
@@ -51,6 +52,7 @@ const assets = new Set([
   'manifest.json',
   'templates.json',
   'creators.json',
+  'feed.xml',
   'index.html',
   'profile.html',
   'viewer.html',
@@ -256,7 +258,8 @@ function petFile(pet, founder = false) {
 const server = createServer(async (req, res) => {
   const host = '127.0.0.1:' + server.address().port
   const origin = 'http://' + host
-  const path = req.url.split('?')[0]
+  const [path, query] = req.url.split('?')
+  const localOnly = offline || new URLSearchParams(query).get('offline') === '1'
   const send = (code, body, type = 'text/plain') => {
     res.writeHead(code, {
       'Content-Type': type + '; charset=utf-8',
@@ -264,8 +267,7 @@ const server = createServer(async (req, res) => {
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy':
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'Content-Security-Policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self'${localOnly ? '' : ' https:'}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
     })
     res.end(body)
   }
@@ -279,6 +281,12 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET') return send(405)
     const feed = feeds.get(path)
     if (feed) {
+      // Offline requests must never enter the refresh path, even on a cold start.
+      if (localOnly) {
+        res.setHeader('X-Zoo-Feed', 'stale')
+        const xml = feed.xml ?? (feed.id === 'creator_suhan1996' ? await read('feed.xml') : null)
+        return xml ? send(200, xml, types.xml) : send(503)
+      }
       if (!(feed.next > Date.now())) await (feed.pending ??= pull(path, feed))
       if (feed.stale) res.setHeader('X-Zoo-Feed', 'stale')
       return feed.xml ? send(200, feed.xml, types.xml) : send(503)
@@ -287,6 +295,7 @@ const server = createServer(async (req, res) => {
       path === '/' ? 'viewer.html' : /^\/@[a-z0-9-]{1,39}\/?$/i.test(path) ? 'profile.html' : path.slice(1)
     if (!path.startsWith('/') || !assets.has(name)) return send(404)
     if (name === 'creators.json') {
+      if (offline) res.setHeader('X-Zoo-Offline', '1')
       res.setHeader('X-Zoo-Directory', 'current')
       return send(200, JSON.stringify(directory), types.json)
     }

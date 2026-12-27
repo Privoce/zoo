@@ -18,7 +18,9 @@ https://zoo-mcp-library.vercel.app/mcp
 
 [Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo-mcp-library.vercel.app/capi/capi.zip)
 
-无需注册或登录 Zoo。在支持本地文件和命令的 AI 软件里，可以说「在本地运行这个 Zoo」。首次使用时，AI 从 Zoo Library 取回文件，再在本机启动 p5.js 画布。连接 MCP 本身不会静默安装程序。
+**在本机编辑**　可以请支持本地文件和命令的 AI「在本地运行这个 Zoo」，也可以解压本地版，用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。包里的 `AGENTS.md` 和 `CLAUDE.md` 会引导 AI 读取当前动物并打开本机预览。满意后自己点「保存」。
+
+下载后只需 Node.js 24，无需安装依赖或登录 Zoo。`node run.mjs --offline` 可以离线预览和保存，`node run.mjs` 还会通过 RSS 获取更新。若 AI 使用云端模型，对话仍可能联网。[本地操作说明](docs/mcp.md#在-codex-里打开)
 
 点右上角的「设置」，在右侧滑出的面板内浏览「动物库」「我的动物」「语言」和「分享 Zoo」。左箭头返回上一级，× 关闭面板。Zoo 默认跟随本机浏览器的语言，切换中英文只影响本地界面，切回本机语言就恢复自动选择。
 
@@ -28,7 +30,7 @@ https://zoo-mcp-library.vercel.app/mcp
 
 在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
 
-**你的第一只动物是 Milo。** 这只英短蓝猫有一双琥珀色的眼睛。只有自己的动物会显示「编辑」按钮。打开「我的动物」还可以选择「想发布你的动物吗？」或「有什么想分享的吗？」，把提示词带到 AI 对话中。网页版保存在当前浏览器，使用本地版时可以直接请 Codex 修改 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
+**你的第一只动物是 Milo。** 这只英短蓝猫有一双琥珀色的眼睛。只有自己的动物会显示「编辑」按钮。打开「我的动物」还可以选择「想发布你的动物吗？」或「有什么想分享的吗？」，把提示词带到 AI 对话中。网页版保存在当前浏览器，本地版保存在文件夹里的 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 

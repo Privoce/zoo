@@ -51,6 +51,12 @@ function editDrawing({ id, name, species, color, sketch }) {
 }
 
 export function editPrompt(pet, { inChat = false, viewer = site } = {}) {
+  if (!inChat && viewer !== site) {
+    return L(
+      `Help me edit my animal in my local Zoo folder. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and give me its local preview link. I'll press Save. Stay offline and leave other animals alone.`,
+      `请在我本机的 Zoo 文件夹里编辑我自己的动物。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，给我本机预览链接，我自己点保存。全程离线，不改其他动物。`,
+    )
+  }
   const drawing = editDrawing(pet)
   // A plain ChatGPT conversation may have no Zoo tools or browser storage.
   // Give it one job: construct a link to the browser that owns this animal.
@@ -120,11 +126,16 @@ export function designURL(origin, design) {
   return new URL('/viewer.html#' + params, origin).href
 }
 
-export function readDesign(hash) {
+export function readDesign(hash, petRevision) {
   if (hash.length > 26000) throw invalid()
   const params = new URLSearchParams(hash.slice(1))
   if (params.get('design') !== '1' || new Set(params.keys()).size !== params.size) throw invalid()
   params.delete('design')
+  if (params.has('revision')) {
+    if (petRevision !== '"' + params.get('revision') + '"')
+      throw Error(L('Animal changed. Ask for a new local preview.', '动物已更改，请重新生成本机预览。'))
+    params.delete('revision')
+  }
   return validateDesign(Object.fromEntries(params))
 }
 

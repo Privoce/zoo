@@ -13,6 +13,8 @@ import {
 } from '../public/starter.js'
 
 const zooPrompt = readFileSync(new URL('../public/zoo-prompt.md', import.meta.url), 'utf8')
+const localGuide = readFileSync(new URL('./local-ai.md', import.meta.url), 'utf8')
+const editor = readFileSync(new URL('../public/edit.mjs', import.meta.url), 'utf8')
 const session = readFileSync(new URL('./capi-session.mjs', import.meta.url), 'utf8')
 const starter = `// Local p5 behaviour. This is the only file the subscriber's AI needs to adapt.
 // seconds runs from 0 to 3. Lift is a fraction of body height. Tilt uses radians.
@@ -31,6 +33,12 @@ export function capiPack(base, creators = loadCatalog()) {
   const profile = { id, animal, author, rss: feed.author.feed }
   const personal = {
     starter: starterAnimal,
+    local: {
+      guide: 'AGENTS.md',
+      start: 'node run.mjs --offline',
+      inspect: 'node edit.mjs show',
+      preview: 'node edit.mjs preview http://127.0.0.1:PORT/',
+    },
     templates,
     zoo: base + '/',
     viewer: base + '/viewer.html',
@@ -54,6 +62,9 @@ export function capiPack(base, creators = loadCatalog()) {
     files.push({ name, mimeType, text, uri: base + '/capi/' + name })
   }
   add('zoo-prompt.md', 'text/markdown', zooPrompt)
+  add('AGENTS.md', 'text/markdown', localGuide)
+  add('CLAUDE.md', 'text/markdown', '@AGENTS.md\n')
+  add('edit.mjs', 'text/javascript', editor)
   add('creators.json', 'application/json', json(creators.map(({ author, animal }) => ({ author, animal }))))
   add('animal.json', 'application/json', json(profile))
   add('templates.json', 'application/json', json(templates))

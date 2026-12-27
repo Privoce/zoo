@@ -23,8 +23,17 @@ function drawAnimal(p, z) {
 ```
 
 - **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo-mcp-library.vercel.app/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
-- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. In the ChatGPT widget, choose **Continue in chat** or ask directly in the same conversation. Refine the preview and press **Save** when you’re ready. With a local folder, you can also ask Codex to update `mine.js` directly.
+- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. In the ChatGPT widget, choose **Continue in chat** or ask directly in the same conversation. Refine the preview and press **Save** when you’re ready.
 - **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor. For a `ZOO/2` sketch, edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
+
+## Edit in a local folder
+
+Open the extracted Zoo folder in Codex or Claude Code. Its `AGENTS.md` and `CLAUDE.md` guide the assistant. Ask for a change in plain language. With Node.js 24, Zoo can preview and save offline without installing packages. Your AI client may still use a cloud model.
+
+1. Run `node edit.mjs show` to read and validate `mine.js` as data. Never execute it to inspect the drawing.
+2. Run `node run.mjs --offline` and keep it running. Use the address it prints, or reuse the viewer already running from this folder. The regular `node run.mjs` also fetches RSS updates.
+3. Pass a JSON object with all unsaved changes on standard input to `node edit.mjs preview http://127.0.0.1:PORT/`. Replace `PORT` with the actual port. For example, after a rename and a recolor, send `{"name":"Iris","color":"#9025ce"}`. Leave out unchanged fields so a custom sketch survives.
+4. Open the returned local URL, including `?offline=1`. Only the owner presses **Save**. Run `node edit.mjs show` again to verify the saved animal.
 
 ## Submit your drawing
 

@@ -510,14 +510,20 @@ export function socialPages({
       ),
       { size: 17, color: ink },
     )
-    if (me.pet.sketch) block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
+    if (me.pet.sketch && !net.localFiles)
+      block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
     chatGuide(
       L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
       () => editPrompt(me.pet, { inChat: Boolean(widget), viewer: net.localFiles ? location.origin : undefined }),
-      L(
-        'Paste the prompt into your AI chat, then open the preview link in this browser.',
-        '把提示词粘贴到 AI 对话里，再用这个浏览器打开预览链接。',
-      ),
+      net.localFiles
+        ? L(
+            'Open this Zoo folder in your AI app. Paste the prompt in chat and open the local preview.',
+            '在 AI 软件中打开这个 Zoo 文件夹，把提示词粘贴到对话里，再打开本机预览。',
+          )
+        : L(
+            'Paste the prompt into your AI chat, then open the preview link in this browser.',
+            '把提示词粘贴到 AI 对话里，再用这个浏览器打开预览链接。',
+          ),
     )
     return L('Edit character', '编辑动物')
   }

@@ -15,7 +15,7 @@ import { directoryRss } from '../src/library.js'
 
 const bundle = unzipSync(capiAssets(capiPack('https://example.test'))['capi.zip'])
 
-async function start(t, port = 0, savedDirectory) {
+async function start(t, port = 0, savedDirectory, args = []) {
   const dir = mkdtempSync(join(tmpdir(), 'Zoo runner-'))
   const file = (name) => join(dir, name)
   const read = (name) => readFileSync(file(name), 'utf8')
@@ -29,14 +29,14 @@ async function start(t, port = 0, savedDirectory) {
     file('stub.mjs'),
     `
     import { appendFileSync,readFileSync } from 'node:fs'
-    globalThis.fetch=async(url,{redirect,credentials})=>{
+    globalThis.fetch=async(url,{redirect,credentials}={})=>{
       appendFileSync('requests',JSON.stringify({url,redirect,credentials})+'\\n')
       if(url.endsWith('/creator_sample.xml'))return new Response('<rss><zoo:animal id="creator_sample" /></rss>')
       if(url.endsWith('/library.xml'))return new Response(readFileSync('library.xml'))
       throw Error('offline')
     }`,
   )
-  const run = spawn(process.execPath, ['--import', './stub.mjs', 'run.mjs'], {
+  const run = spawn(process.execPath, ['--import', './stub.mjs', 'run.mjs', ...args], {
     cwd: dir,
     env: { PORT: String(port) },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -68,6 +68,7 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
   })
   assert.equal(help.status, 0)
   assert.match(help.stdout, /node run\.mjs/)
+  assert.match(help.stdout, /--offline/)
   assert.equal(await (await request('/')).text(), read('viewer.html'))
   assert.equal(await (await request('/@suhan1996')).text(), read('profile.html'))
   const modules = new Set(['app.js', 'profile.js', 'mine.js', 'greeting.js', 'capi.js', 'p5.min.js'])
@@ -103,6 +104,86 @@ test('extracted Zoo runs without dependencies, serves local modules, rejects unr
     }).on('error', reject)
   })
   assert.equal(wrongHost, 403)
+})
+
+test('--offline serves the folder, saved catalog and bundled posts with no outbound requests', async (t) => {
+  const online = await start(t)
+  const initial = JSON.parse(Buffer.from(bundle['creators.json']))
+  const added = {
+    author: { handle: 'test-owl', name: 'Test', bio: '', links: [] },
+    animal: { name: 'Moon', species: 'fox', color: '#ffeedd' },
+  }
+  const catalog = [...initial, added]
+  writeFileSync(join(online.dir, 'library.xml'), directoryRss(catalog))
+  assert.equal((await online.request('/feed/library.xml')).status, 200)
+  assert.match(online.read('requests'), /library\.xml/)
+
+  const { base, read, request } = await start(t, 0, online.read('directory.js'), ['--offline'])
+  for (const page of ['/', '/viewer.html?offline=0', '/@test-owl']) {
+    const response = await request(page)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-security-policy'), /connect-src 'self';/)
+  }
+  const directory = await request('/creators.json')
+  assert.equal(directory.headers.get('x-zoo-offline'), '1')
+  assert.deepEqual(await directory.json(), catalog)
+  const feed = await request('/feed/creator_suhan1996.xml')
+  assert.equal(feed.headers.get('x-zoo-feed'), 'stale')
+  assert.equal(await feed.text(), read('feed.xml'))
+  assert.equal(await (await request('/feed.xml')).text(), read('feed.xml'))
+  for (const path of ['/feed/library.xml', '/feed/creator_test-owl.xml', '/feed/creator_test-owl.xml?offline=0'])
+    assert.equal((await request(path)).status, 503)
+  const pet = { name: 'Ink', species: 'cat', color: '#345678' }
+  const tag = (await request('/mine.js')).headers.get('etag')
+  const updated = await request('/mine.js', {
+    method: 'PUT',
+    headers: { Origin: base, 'X-Zoo-Local': '1', 'Content-Type': 'application/json', 'If-Match': tag },
+    body: JSON.stringify(pet),
+  })
+  assert.equal(updated.status, 204)
+  assert.equal(read('mine.js'), localAnimal(pet))
+  assert.throws(() => read('requests'), { code: 'ENOENT' })
+})
+
+test('a local preview restricts connections without changing the normal launcher', async (t) => {
+  const { request, read } = await start(t)
+  const preview = await request('/?mine&offline=1')
+  assert.match(preview.headers.get('content-security-policy'), /connect-src 'self';/)
+  assert.equal(await (await request('/feed/creator_suhan1996.xml?offline=1')).text(), read('feed.xml'))
+  assert.throws(() => read('requests'), { code: 'ENOENT' })
+  assert.match((await request('/')).headers.get('content-security-policy'), /connect-src 'self' https:;/)
+  assert.equal((await request('/creators.json')).headers.has('x-zoo-offline'), false)
+  assert.equal((await request('/feed/creator_sample.xml')).status, 200)
+  assert.match(read('requests'), /creator_sample\.xml/)
+})
+
+test('the local edit helper rejects foreign URLs, mismatched files and executable mine.js content', async (t) => {
+  const { dir, read } = await start(t)
+  const edit = (args) =>
+    spawnSync(process.execPath, ['--import', './stub.mjs', 'edit.mjs', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+      input: '{"name":"Ash"}',
+      timeout: 4000,
+    })
+  for (const address of ['https://example.org', 'http://127.0.0.1:4328@other.test', 'http://127.0.0.1:4328/x']) {
+    assert.equal(edit(['preview', address]).status, 1)
+  }
+  assert.throws(() => read('requests'), { code: 'ENOENT' })
+  const other = await start(t)
+  const saved = localAnimal({ name: 'Rain', species: 'frog', color: '#2fa381' })
+  writeFileSync(join(dir, 'mine.js'), saved)
+  const mismatch = spawnSync(process.execPath, ['edit.mjs', 'preview', other.base], {
+    cwd: dir,
+    encoding: 'utf8',
+    input: '{"color":"#fdddee"}',
+    timeout: 4000,
+  })
+  assert.equal(mismatch.status, 1)
+  assert.match(mismatch.stderr, /different mine\.js/)
+  assert.equal(read('mine.js'), saved)
+  writeFileSync(join(dir, 'mine.js'), saved + 'process.exit(0)')
+  assert.equal(edit(['show']).status, 1)
 })
 
 test('approved RSS profiles survive a restart without executing XML text or restoring removed entries', async (t) => {

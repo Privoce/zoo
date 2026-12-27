@@ -30,12 +30,19 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ## 在 Codex 里打开
 
-1. AI 读取 [Zoo Prompt](../public/zoo-prompt.md)，把清单中的 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 下载到独立目录。已有副本时保留个人文件和状态。
-2. 检查文件后，在解压目录中运行 `node run.mjs`。使用 Node.js 24。无需安装 npm 依赖。
-3. 在 Codex 内置浏览器里打开命令输出的本机网址。默认使用 `127.0.0.1:4328`，端口被占用时会使用其他端口。关闭进程即可停止。没有 Node.js 时可以直接打开 `index.html` 离线预览。
-4. 文件权限允许时，可以在对话中请 Codex 直接修改本地 `mine.js` 并刷新画布。想先看效果时，可以请它生成本机预览链接，满意后再点「保存」。
+首次使用时把 [ZIP](https://zoo-mcp-library.vercel.app/capi/capi.zip) 解压到独立目录。用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。AI 可按包内的 `AGENTS.md` 或 `CLAUDE.md` 操作。需要 Node.js 24，无需安装依赖、连接 MCP 或上传设计到 Zoo。AI 客户端使用云端模型时，对话仍可能联网。
 
-更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样可以保留此前在浏览器里移除 Capybara 的选择。若 AI 在编辑期间改过文件，请重新加载画布再保存。
+1. `node edit.mjs show` 只把当前 `mine.js` 当作数据读取并校验，不执行文件。
+2. 在同一目录运行 `node run.mjs --offline`，保持进程运行，或复用该目录已启动的本机服务。需要 RSS 更新时可用 `node run.mjs`。
+3. 把所有尚未保存的改动合成一个 JSON 对象，从标准输入传给 `node edit.mjs preview`。例如先改颜色再改名，第二轮保留两项改动。以下示例中的端口请换成实际输出的端口。
+
+```sh
+printf '%s\n' '{"color":"#b7a4df","name":"小满"}' | node edit.mjs preview http://127.0.0.1:4328/
+```
+
+打开命令返回的完整预览链接，保留原地址、端口和 `?offline=1`。只有你点「保存」才会更新本地动物。保存后，AI 再用 `node edit.mjs show` 核对结果。没有 Node.js 时可以打开 `index.html` 离线查看。
+
+更新本地包时保留已有的 `mine.js`、`subscriptions.js`、`greeting.js`、`hooks.json` 和 `last-session.json`。若旧版还没有 `subscriptions.js`，第一次更新后请在原浏览器和原端口打开同一只动物。这样可以保留此前在浏览器里移除 Capybara 的选择。若预览期间文件发生变化，请重新读取当前动物并生成预览。
 
 也可按 [Codex MCP 文档](https://developers.openai.com/codex/mcp/)添加长期连接。
 
@@ -64,7 +71,7 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。
 - 正式版 Zoo Library 的 `/mcp` 提供 `submit_character` 和 `share_link`，可以[投稿新动物和分享链接](../animals/README.md)，无需 GitHub 账号。客户端需要支持调用 MCP 工具。
 - `/mcp/capi` 和 `/mcp/creator_<handle>` 只提供公开数据，领养操作在本地完成。动物库里只显示已经合并并部署的名片。
-- 本地浏览器约每五分钟按需拉取目录和已领养动物的 RSS。领养清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
+- 联网模式下，本地浏览器约每五分钟按需拉取目录和已领养动物的 RSS。领养清单跟随本地文件夹，换端口或浏览器重开依然有效。已缓存的帖子和个人能力保存在浏览器里，可能随端口变化。链接预览由用户在本地发起。
 
 ## 在对话里发布动物和分享链接
 
