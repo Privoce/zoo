@@ -200,7 +200,15 @@ async function openSettings(page) {
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
-  await label(page, text === 'Settings' ? 'It runs locally on your device.' : '它在你的设备上本地运行。')
+  const privacy =
+    text === 'Settings'
+      ? ['Zoo runs on your device. We don’t collect', 'your saved data or send it to a central server.']
+      : ['Zoo 在本机运行。我们不会收集你的存档，', '也不会将其上传到中央服务器。']
+  for (const line of privacy) await label(page, line)
+  assert.equal(
+    await page.locator('canvas').getAttribute('aria-description'),
+    privacy.join(text === 'Settings' ? ' ' : ''),
+  )
   assert.ok(
     await page.evaluate(() =>
       window.paintedText.every((item) => !/^(ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
@@ -1167,6 +1175,7 @@ async function drawerPages() {
         await label(page, inside)
       }
       assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'VoceSpace')))
+      assert.equal(await page.locator('canvas').getAttribute('aria-description'), null)
       if (row === 'Language') await photo(page, 'language-' + width)
       await tap(page, { x, y })
       await label(page, 'Settings')

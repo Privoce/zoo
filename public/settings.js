@@ -27,6 +27,17 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'zh', name: () => '中文' },
   ]
   const choices = () => (state.settings === 'language' ? languages : root)
+  const privacy = () =>
+    L(
+      ['Zoo runs on your device. We don’t collect', 'your saved data or send it to a central server.'],
+      ['Zoo 在本机运行。我们不会收集你的存档，', '也不会将其上传到中央服务器。'],
+    )
+  function setPage(page) {
+    state.settings = page
+    state.focus = null
+    if (page === 'root') p.canvas.setAttribute('aria-description', privacy().join(L(' ', '')))
+    else p.canvas.removeAttribute('aria-description')
+  }
   let began = 0
   let start = 0
   function progress() {
@@ -38,8 +49,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   function slide(show) {
     start = progress()
     began = performance.now()
-    state.settings = show ? 'root' : ''
-    state.focus = null
+    setPage(show ? 'root' : '')
   }
   function close() {
     if (state.settings) slide(false)
@@ -48,26 +58,22 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   function restore() {
     // Returning from another drawer page does not replay the entrance.
     start = 1
-    state.settings = 'root'
-    state.focus = null
+    setPage('root')
   }
   function choose(key) {
     if (key === 'sound') return toggleSound()
     if (key === 'vocespace') return visitVoceSpace()
-    state.focus = null
     if (key === 'close') return close()
     if (key === 'back') return restore()
-    if (key === 'language') {
-      state.settings = key
-      return
-    }
+    if (key === 'language') return setPage(key)
     if (state.settings === 'language') {
+      state.focus = null
       setLanguage(key)
       state.language = language()
       return
     }
     start = 0
-    state.settings = ''
+    setPage('')
     visit(key)
   }
   function keydown(e) {
@@ -103,12 +109,14 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     if (state.widget) return state.widget.open(url)
     window.open(url, '_blank', 'noopener,noreferrer')
   }
-  function credit(x, y, width) {
+  function credit(x, y, width, leading) {
     const { muted, spot } = state.theme
     const before = L('Zoo is an open-source app by ', 'Zoo 是由 ')
     const brand = 'VoceSpace'
     const after = L('.', ' 开发的开源应用。')
-    const size = Math.min(14, Math.floor((width * 14) / ui.width(before + brand + after, 14, 400)))
+    const lines = privacy()
+    const widest = Math.max(...[before + brand + after, ...lines].map((line) => ui.width(line, 14, 400)))
+    const size = Math.min(14, Math.floor((width * 14) / widest))
     const linkX = x + ui.width(before, size, 400)
     const linkWidth = ui.width(brand, size, 400)
     const hot =
@@ -119,7 +127,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     ui.label(brand, linkX, y, size, { color, weight: 400 })
     ui.rule(linkX, y + 9, linkX + linkWidth, y + 9, color, 0.8)
     ui.label(after, linkX + linkWidth, y, size, style)
-    ui.label(L('It runs locally on your device.', '它在你的设备上本地运行。'), x, y + 20, size, style)
+    lines.forEach((line, i) => ui.label(line, x, y + (i + 1) * leading, size, style))
   }
   function draw(right, cy) {
     const { ink, paper, spot } = state.theme
@@ -143,7 +151,8 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     const header = Math.min(slim ? 78 : 92, height * 0.25)
     const items = choices()
     const nested = state.settings === 'language'
-    const footer = nested ? 0 : height < 520 ? 66 : 88
+    const leading = height < 520 ? 18 : 20
+    const footer = nested ? 0 : 2 * leading + 48
     const row = Math.min(66, (height - header - footer) / items.length)
     // Pointer regions move with the drawer. A dismissal cannot accidentally
     // activate an animal underneath it.
@@ -169,7 +178,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       const icon = nested ? (item.key === language() ? 'check' : null) : (item.icon?.() ?? 'right')
       ui.drawerRow(item.name(), x, r, y, row, active, icon)
     })
-    if (!nested) credit(x, top + height - footer / 2 - 10, r - x)
+    if (!nested) credit(x, top + height - footer + 24, r - x, leading)
   }
   return {
     draw,
