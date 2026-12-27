@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { submissionDraft, submitCharacter, setupPrompt } from '../public/design.js'
 import { socialPages } from '../public/social.js'
 import { guestCard } from '../src/guest.js'
@@ -22,15 +23,19 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('the starter prompt is shareable without installing software or revealing a private Zoo', () => {
+test('both invitations request an immediate launch with a link-only fallback and match the README', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
-    assert.match(text, /https:\/\/zoo\.voce\.chat\/start$/)
+    const [request, ...links] = text.split('\n')
+    assert.match(request, translate(/Open this link in my browser now/, /直接在我的浏览器里打开/))
+    assert.match(
+      request,
+      translate(/just a clickable “Open my Zoo” link/, /只回复一个可以点击的「打开我的 Zoo」链接/),
+    )
+    assert.deepEqual(links, ['https://zoo.voce.chat/start'])
+    assert.ok(readme.includes('\n' + text + '\n'))
     assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private/i)
-    assert.deepEqual(text.split('\n'), [
-      translate('Help me set up my Zoo', '帮我设置自己的 Zoo'),
-      'https://zoo.voce.chat/start',
-    ])
   }
 })
 

@@ -408,11 +408,10 @@ export function client({ change, notify, storage = localStorage }) {
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
-    // Visiting the landing page or previewing a starter is not a choice.
-    // Only persist once the visitor has a Zoo or explicitly uses an animal.
+    // On the landing and start pages, leave a new Zoo in memory until the
+    // visitor makes a change. Returning visitors keep their existing Zoo.
     if (!deferSave || returning) save()
     render()
-    return { returning: Boolean(returning) }
   }
   async function persist(name, value) {
     if (!localFiles) return

@@ -7,7 +7,7 @@ import { press, paper } from './press.js'
 import { typing } from './typing.js'
 import { field, clamp } from './field.js'
 import { panels } from './panels.js'
-import { sameAppearance, starterChoices } from './starter.js'
+import { sameAppearance } from './starter.js'
 import { designPreview, readDesign, readReply, validateDesign } from './design.js'
 
 const startPage = Boolean(document.getElementById('start-guide'))
@@ -144,22 +144,15 @@ new window.p5((p) => {
   async function start() {
     try {
       state.loading = true
-      const visit = await net.start({ deferSave: startPage || Boolean(drawHome) })
+      // Show the saved Zoo or the default animals immediately. Choosing a
+      // different starter is available later from My character.
+      await net.start({ deferSave: startPage || Boolean(drawHome) })
       if (sessionOnly)
         notify(L('Storage off. Changes last until you close Zoo.', '存储已关闭，更改只保留到关闭 Zoo。'))
       if (drawHome) return
       const query = new URLSearchParams(location.search)
       const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
-      else if (
-        startPage &&
-        !visit?.returning &&
-        !location.hash.startsWith('#design=') &&
-        !location.hash.startsWith('#creator=')
-      ) {
-        const original = state.me.pet
-        open('starters', { original, choices: starterChoices(original) })
-      }
       deepLink()
     } catch (e) {
       notify(e.message)

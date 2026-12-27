@@ -4,9 +4,11 @@ Match the user's current language unless they specify a preference. Use the devi
 
 ## Start Zoo
 
-For “Help me set up my Zoo”, use the local folder steps below when you can run the viewer on the user’s computer. In a regular chat, give them the start link and ask which animal they want. If they have described one, offer a direct preview like [Pip](https://zoo.voce.chat/start#design=1&species=fox&color=91d9bd&name=Pip) with their choices. They can continue in this chat. A rename alone uses only `#design=1&name=Bunny`. Keep their new name across further edits.
+For a launch request, including “Help me set up my Zoo”, open [Open my Zoo](https://zoo.voce.chat/start) immediately in a browser the user can see. If you can only read the page or use a remote browser, reply with just that clickable link. Skip setup questions and feature summaries. No account or installation is required. Use the local steps below only for a requested local copy or an existing Zoo folder.
 
-Open [Zoo](https://zoo.voce.chat/start) or offer that link. On a first visit, help the user pick a starter. Returning users should reopen Zoo in the same browser to see their saves. No account, registration, plugin or key is needed. For an invitation, use **Settings → Share Zoo → Copy link** to copy the public link or **Copy prompt** for a short setup message. Exclude drafts, private files and local addresses.
+The same browser shows their saved Zoo. A first visit shows Milo the cat and Capybara right away. To change animals later, use **Settings → My character → Choose a starter**. For a requested design, send a clickable preview like [Pip](https://zoo.voce.chat/start#design=1&species=fox&color=91d9bd&name=Pip) using their choices. A rename alone uses only `#design=1&name=Bunny`. Keep their new name across further edits.
+
+Use **Settings → Share Zoo → Copy link** to copy the public link or **Copy prompt** for a short invitation. Exclude drafts, private files and local addresses.
 
 On desktop, [Zoo.html](https://zoo.voce.chat/Zoo.html) works offline from a single file. Keep it in place and reopen it in the same browser. The website, single file and local folder save separately. Never ask the user to upload their files.
 

@@ -11,7 +11,11 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 // Invitations work from a local kit or a browser.
 // Never forward the sender's current URL, drawing or private feed receipt.
 export function setupPrompt(translate = L) {
-  return translate('Help me set up my Zoo', '帮我设置自己的 Zoo') + '\n' + startURL
+  const request = translate(
+    'Open this link in my browser now. If you can’t, reply with just a clickable “Open my Zoo” link.',
+    '请直接在我的浏览器里打开下面的链接。如果无法打开，只回复一个可以点击的「打开我的 Zoo」链接。',
+  )
+  return request + '\n' + startURL
 }
 
 const templates = Object.keys(species).join(', ')
@@ -19,8 +23,8 @@ const templates = Object.keys(species).join(', ')
 export function chatPrompt() {
   const example = designURL(site, { species: 'fox', color: '91d9bd', name: 'Pip' })
   return L(
-    `Help me design my Zoo animal in this chat. Ask what animal, name and color I want, then wait if I haven't told you. No installation or browsing is needed. Give me a clickable Markdown link like [Preview Pip](${example}) using my choices. Use a species from ${templates}, a six-digit hex color without # and a URL-encoded name of 1–12 letters or digits. If there’s no exact match, ask before substituting. Keep my choices on later edits. Tell me to open it in the same browser and press Save. Never publish.`,
-    `陪我在对话里设计自己的 Zoo 动物。不用安装或访问网页。先问我想要什么动物、名字和颜色，等我回答。按我的选择生成可点击的 Markdown 链接，例如 [预览 Pip](${example})。species 从 ${templates} 里选，颜色用六位十六进制，不加井号，名字用 1 到 12 个汉字、字母或数字并做 URL 编码。如果没有对应造型，换别的之前先问我。之后修改时保留之前的选择。提醒我在同一个浏览器打开预览并点保存。不要发布。`,
+    `Help me design my Zoo animal in this chat. If I haven’t described a change yet, reply only with [Open my Zoo](${startURL}). When I describe an animal, choose a name and color if needed. No installation or browsing is needed. Give me a clickable Markdown link like [Preview Pip](${example}) using my choices. Use a species from ${templates}, a six-digit hex color without # and a URL-encoded name of 1–12 letters or digits. If there’s no exact match, ask before substituting. Keep my choices on later edits. Tell me to open it in the same browser and press Save. Never publish.`,
+    `陪我在对话里设计自己的 Zoo 动物。不用安装或访问网页。如果我还没说想改什么，只回复[打开我的 Zoo](${startURL})。我描述动物后，未指定的名字和颜色由你搭配。按我的选择生成可点击的 Markdown 链接，例如 [预览 Pip](${example})。species 从 ${templates} 里选，颜色用六位十六进制，不加井号，名字用 1 到 12 个汉字、字母或数字并做 URL 编码。如果没有对应造型，换别的之前先问我。之后修改时保留之前的选择。提醒我在同一个浏览器打开预览并点保存。不要发布。`,
   )
 }
 

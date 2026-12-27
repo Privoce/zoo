@@ -6,7 +6,7 @@ import { startURL } from './origins.js'
 import { setupPrompt } from './design.js'
 
 document.documentElement.lang = language()
-document.title = L('Zoo · Choose your animal', 'Zoo · 选择你的动物')
+document.title = L('Zoo · Open your Zoo', 'Zoo · 打开你的动物园')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const handle = new URLSearchParams(location.hash.slice(1)).get('creator') || 'suhan1996'
 // The landing scene and the viewer share their canvas and settings drawer.

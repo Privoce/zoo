@@ -1,6 +1,6 @@
 # Zoo
 
-[打开 Zoo](https://zoo.voce.chat/start)。第一次选择自己喜欢的动物，再次用同一浏览器打开自己的动物园。Han Su 的 Capybara 是唯一默认领养的动物。每只动物都是同一张 p5.js 画布上的角色。
+[打开 Zoo](https://zoo.voce.chat/start)。首次打开就能看到小猫 Milo 和水豚 Capybara。想换一只，在「设置 → 我的动物」里点「选择初始动物」。用同一个浏览器回来就能看到自己的存档。Han Su 的 Capybara 是唯一默认领养的动物。每只动物都是同一张 p5.js 画布上的角色。
 
 ## 在本机玩
 

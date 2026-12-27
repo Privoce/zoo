@@ -2,9 +2,9 @@
 
 **[Open Zoo · 打开动物园](https://zoo.voce.chat/start)**
 
-Pick a starter on your first visit. Come back in the same browser to see your Zoo. No Zoo account, plugin or AI subscription required.
+Your Zoo opens right away. On your first visit, you’ll see Milo the cat and Capybara. Return in the same browser to see your saved Zoo. No Zoo account, plugin or AI subscription required.
 
-第一次打开选一只自己的动物。下次用同一浏览器打开，就能回到自己的动物园。无需注册、安装插件或订阅 AI 服务。
+第一次打开就能看到小猫 Milo 和水豚 Capybara。用同一个浏览器回来，就能看到自己保存的动物园。无需注册、安装插件或订阅 AI 服务。
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
@@ -13,22 +13,22 @@ Pick a starter on your first visit. Come back in the same browser to see your Zo
 If you prefer to start in your AI chat, paste one of these messages. 也可以直接复制下面任意一段到当前 AI 对话。
 
 ```text
-Help me set up my Zoo
+Open this link in my browser now. If you can’t, reply with just a clickable “Open my Zoo” link.
 https://zoo.voce.chat/start
 ```
 
 ```text
-帮我设置自己的 Zoo
+请直接在我的浏览器里打开下面的链接。如果无法打开，只回复一个可以点击的「打开我的 Zoo」链接。
 https://zoo.voce.chat/start
 ```
 
 ## Make it yours · 设计你的动物
 
-1. Choose **Copy to edit this look** on a starter, or **Settings → My character → Edit → Copy prompt** for your saved animal.
+1. Open **Settings → My character**. Use **Edit → Copy prompt** to edit your animal, or **Choose a starter** to try another one. On a starter, choose **Use as is** or **Copy to edit this look**.
 2. Paste the prompt into your current AI chat and describe a change. Try “Give Bean a lavender coat.”
 3. Paste the reply back into Zoo for a starter or the single-file edition. For an existing web character, open the preview link in the same browser. Keep refining the design in chat. Choose **Save** when you like it.
 
-选好初始动物后，点「复制提示词，修改造型」。已有动物可从「设置 → 我的动物 → 编辑」复制提示词。粘贴到当前 AI 对话，说「把我的动物变成淡紫色」。新建动物或使用单文件版时，把回复粘回 Zoo 预览。修改已有网页动物时，在同一浏览器打开预览链接，满意再保存。手机和电脑浏览器都可以这样做。
+在「设置 → 我的动物」里，点「编辑」复制提示词。想换一只就点「选择初始动物」，然后点「直接使用」或「复制提示词，修改造型」。粘贴到当前 AI 对话，说「把我的动物变成淡紫色」。新建动物或使用单文件版时，把回复粘回 Zoo 预览。修改已有网页动物时，在同一浏览器打开预览链接，满意再保存。手机和电脑浏览器都可以这样做。
 
 **Settings → Share Zoo → Copy link** copies [the start link](https://zoo.voce.chat/start). **Copy prompt** gives friends a short setup message. Neither includes your character or saved data.
 

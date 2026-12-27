@@ -16,12 +16,12 @@
         { "type": "header", "key": "accept", "value": "text/markdown(.*)" },
         { "type": "header", "key": "accept-language", "value": "zh(.*)" }
       ],
-      "destination": "/zoo-prompt.md"
+      "destination": "/start.zh.md"
     },
     {
       "source": "/start",
       "has": [{ "type": "header", "key": "accept", "value": "text/markdown(.*)" }],
-      "destination": "/zoo-prompt.en.md"
+      "destination": "/start.en.md"
     },
     { "source": "/start", "destination": "/start.html" },
     { "source": "/health", "destination": "/health.json" },

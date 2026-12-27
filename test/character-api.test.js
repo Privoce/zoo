@@ -222,7 +222,7 @@ test('old browser links point to start and there are no other data endpoints or 
   assert.match(start.headers.get('content-security-policy'), /connect-src 'self';/)
 })
 
-test('one start link supports text readers and the browser picker', async (t) => {
+test('one start link gives chat readers a short launch guide and browsers the playable Zoo', async (t) => {
   const { get } = await serve(t, undefined, false)
   for (const lang of ['zh-CN', 'en-US']) {
     const reply = await get('/start', {
@@ -232,11 +232,19 @@ test('one start link supports text readers and the browser picker', async (t) =>
     assert.match(reply.headers.get('vary'), /Accept-Language/)
     const guide = await reply.text()
     assert.ok(guide.includes(lang === 'zh-CN' ? '打开 Zoo' : 'Start Zoo'))
-    assert.ok(guide.includes('node run.mjs --offline'))
+    const zh = lang === 'zh-CN'
+    const link = zh ? '[打开我的 Zoo](https://zoo.voce.chat/start)' : '[Open my Zoo](https://zoo.voce.chat/start)'
+    assert.equal(guide.split('\n')[2], link)
+    assert.ok(guide.includes(zh ? '只回复上面这条可点击的链接' : 'reply with just the clickable link above'))
+    assert.doesNotMatch(guide, /greeting|session\.mjs|hook|publish|submit|问好|投稿|发布/i)
     assert.ok(guide.includes('https://zoo.voce.chat/start#design=1&species=fox'))
   }
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
-  assert.match(await page.text(), /id="start-guide"/)
+  const html = await page.text()
+  assert.match(html, /id="start-guide"/)
+  assert.match(html, /src="\/app.js"/)
+  assert.match(html, /reply with just the clickable link above/)
+  assert.match(html, /只回复上面可点击的「打开我的 Zoo」链接/)
   assert.match(await (await get('/robots.txt')).text(), /Allow: \//)
 })
 

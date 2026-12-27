@@ -8,7 +8,7 @@ import { createZoo } from '../src/server.js'
 import { creatorFeed, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
-import { designURL } from '../public/design.js'
+import { designURL, setupPrompt } from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
 import { site, startURL } from '../public/origins.js'
 
@@ -597,6 +597,17 @@ async function mockShare(page, mode) {
   }, mode)
 }
 
+function promptLaunch(message, zh = false) {
+  assert.equal(
+    message,
+    setupPrompt((english, chinese) => (zh ? chinese : english)),
+  )
+  const link = message.split('\n').at(-1)
+  assert.equal(link, startURL)
+  // Follow the copied link on this test's isolated server.
+  return base + new URL(link).pathname
+}
+
 async function invite(page, native, zh = false) {
   const action = zh ? '分享…' : 'Share…'
   const copy = zh ? '复制提示词' : 'Copy prompt'
@@ -619,7 +630,7 @@ async function invite(page, native, zh = false) {
   await click(page, copy)
   await label(page, zh ? '提示词已复制' : 'Prompt copied')
   const prompt = await page.evaluate(() => window.copied)
-  assert.equal(prompt, (zh ? '帮我设置自己的 Zoo' : 'Help me set up my Zoo') + '\n' + startURL)
+  promptLaunch(prompt, zh)
   assert.doesNotMatch(
     prompt,
     /localhost|127\.0\.0\.1|#design|drawAnimal|creator_|zoo_(web|mcp|hook|feed)_|兔子|Yuzu/i,
@@ -643,22 +654,32 @@ async function landing(width, height, name) {
   assert.equal(await page.evaluate(() => window.copied), startURL)
   await click(page, 'Copy AI prompt')
   await label(page, 'Paste into your AI chat')
-  const message = await page.evaluate(() => window.copied)
-  assert.equal(message, 'Help me set up my Zoo\n' + startURL)
+  const launch = promptLaunch(await page.evaluate(() => window.copied))
   if (width >= 600) {
     const download = page.waitForEvent('download')
     await click(page, 'Download Zoo.html')
     assert.equal((await download).suggestedFilename(), 'Zoo.html')
   }
+  // The AI's link and the landing button both show a playable Zoo before any choices.
+  await page.goto(launch)
+  await home(page)
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+  await page.goto(base)
   const guide = await label(page, 'Get started')
   if (width < 600) await page.touchscreen.tap(guide.x, guide.y)
   else await page.mouse.click(guide.x, guide.y)
   await page.waitForURL(base + '/start')
-  await label(page, 'Choose a starter')
+  await home(page)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+  await openSettings(page)
+  await click(page, 'My character')
+  await click(page, 'Choose a starter')
   await click(page, 'Rabbit')
   await label(page, 'Copy to edit this look')
   await click(page, 'Use as is')
+  await label(page, 'Edit')
+  await label(page, 'Lumi')
+  await page.goto(launch)
   await home(page, ['Capybara', 'Lumi'])
   await page.reload()
   await home(page, ['Capybara', 'Lumi'])
@@ -673,7 +694,7 @@ async function landing(width, height, name) {
   assert.ok(prompt.includes(site + '/viewer.html#design=1') && prompt.includes('No installation'))
   assert.equal(await page.evaluate(() => window.draft), undefined)
   // Preview a reply from an ordinary chat without installing anything.
-  const example = new URL(prompt.match(/\]\((https:\/\/[^)]+)\)/)[1])
+  const example = new URL(prompt.match(/\]\((https:\/\/[^)]+#design=1[^)]*)\)/)[1])
   assert.equal(example.origin, 'https://zoo.voce.chat')
   await page.goto(base + example.pathname + example.hash)
   await label(page, 'Pip')
@@ -737,8 +758,13 @@ async function languages() {
   await check('zh', '开始体验', null)
   await click(page, '复制 AI 提示词')
   await label(page, '粘贴到 AI 对话中')
-  assert.equal(await page.evaluate(() => window.copied), '帮我设置自己的 Zoo\n' + startURL)
+  const launch = promptLaunch(await page.evaluate(() => window.copied), true)
   await photo(page, 'locale-home-zh')
+  await page.goto(launch)
+  await home(page)
+  await check('zh', '设置', null)
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+  await page.goto(base)
   await switchTo('English')
   await check('en', 'Get started', 'en')
   await page.goto(base + '/@zoo-yuzu')

@@ -29,18 +29,17 @@ test('the public start link, static manifest and offline download agree on the b
   assert.match(start.headers.get('content-type'), /text\/html/)
   const guide = await start.text()
   for (const hint of [
-    'Use as is',
-    '直接使用',
-    'Copy to edit this look',
-    '修改造型',
-    'node run.mjs --offline',
-    'https://zoo.voce.chat/start',
+    'Milo the cat and Capybara',
+    '小猫 Milo 和水豚 Capybara',
+    'Settings → My character → Choose a starter',
+    '设置 → 我的动物 → 选择初始动物',
+    'href="https://zoo.voce.chat/start">Open my Zoo',
     'zoo-prompt.en.md',
     'zoo-prompt.md',
   ])
     assert.ok(guide.includes(hint), hint)
   assert.doesNotMatch(guide, /\bMCP\b/i)
-  assert.ok(guide.includes('https://zoo.voce.chat/capi/capi.zip'))
+  assert.ok(manifest.instructions.includes('https://zoo.voce.chat/capi/capi.zip'))
   assert.match(guide, /start#design=1&amp;species=fox&amp;color=91d9bd&amp;name=Pip/)
   assert.equal(manifest.personal.library, base + '/viewer.html?library')
   assert.equal(manifest.personal.viewer, base + '/viewer.html')

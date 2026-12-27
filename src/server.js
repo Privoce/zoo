@@ -93,12 +93,12 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
       next()
     })
     // Prefer a readable guide for chat clients explicitly requesting Markdown.
-    // All other readers get the same bilingual HTML as the interactive picker.
+    // The short launch guide keeps the full manual out of a first chat reply.
     app.get('/start', (req, res) => {
       res.vary('Accept').vary('Accept-Language')
       if (req.get('accept')?.startsWith('text/markdown')) {
         const zh = req.get('accept-language')?.startsWith('zh')
-        return res.sendFile(file(zh ? '../public/zoo-prompt.md' : '../public/zoo-prompt.en.md'))
+        return res.sendFile(file(zh ? '../public/start.zh.md' : '../public/start.en.md'))
       }
       return res.sendFile(file('../public/start.html'))
     })
