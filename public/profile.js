@@ -253,7 +253,7 @@ new window.p5((p) => {
       label(caption, cx - capWidth / 2 + 4, captionY, 12, {
         mono: true,
         max: width - 42,
-        color: hot ? spot : ink,
+        color: hot ? muted : ink,
       })
       label('@' + author.handle, x, start + 7, 13, { mono: true, color: muted, max: width })
       let y = start + 33

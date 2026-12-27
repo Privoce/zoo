@@ -140,7 +140,7 @@ export function socialPages({
         const textX = x + (slim ? 60 : 70)
         const max = r - textX - 98
         portrait(p, a, x + size * 0.54, cy, size, s.t, {}, hot ? 0.5 : 0)
-        label(a.name, textX, cy - 10, 17, { max, color: hot ? spot : ink, weight: 550 })
+        label(a.name, textX, cy - 10, 17, { max, color: hot ? muted : ink, weight: 550 })
         label(a.author.name, textX, cy + 12, 13, { max, color: muted })
         if (present) {
           const status = a.yours ? L('Yours', '你的动物') : L('Adopted', '已领养')

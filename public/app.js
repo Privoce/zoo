@@ -260,7 +260,7 @@ new window.p5((p) => {
       const tw = Math.min(width(name, fs, 500, true), maxW)
       const y1 = y + size * (pet.species === 'frog' ? 0.64 : 0.58) + 15
       const ax = clamp(x - tw / 2, 8, p.width - tw - 8)
-      label(name, ax, y1, fs, { mono: true, color: theme.spot, max: maxW })
+      label(name, ax, y1, fs, { mono: true, color: theme.muted, max: maxW })
       const a = Math.min(x - r, ax - 3),
         b = Math.max(x + r, ax + tw + 3)
       hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, choose, { actor: o })

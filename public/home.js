@@ -97,7 +97,7 @@ export function landing(p, ui, state, menu) {
         ui.label(who.name, a.x, a.y + a.d * 0.62 + 14, mobile ? 12 : 13, {
           mono: true,
           align: 'center',
-          color: paper.spot,
+          color: paper.muted,
         })
     }
     for (const a of [guest, pet]) {
