@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { designPreview, designURL, editPrompt, readDesign, validateDesign } from '../public/design.js'
+import {
+  designPreview,
+  designURL,
+  editPrompt,
+  offlinePrompt,
+  readDesign,
+  readReply,
+  validateDesign,
+} from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
 
 test('Edit carries only the personal drawing into chat, including across a fresh widget', () => {
@@ -108,4 +116,34 @@ test('links cannot change the owner, run scripts, or silently select conflicting
     assert.throws(() => readDesign('#design=1&' + fields))
   for (const data of [null, [], { color: false }, { name: 'Pip', publish: true }])
     assert.throws(() => validateDesign(data))
+})
+
+test('an offline edit carries only the personal drawing and accepts data without visiting links', () => {
+  const pet = { ...starterAnimal, id: 'mine', author: 'private', ability: { line: 'private' } }
+  const text = offlinePrompt(pet)
+  assert.deepEqual(JSON.parse(text.split('\n').at(-1)), starterAnimal)
+  assert.doesNotMatch(text, /https?:|private|zoo_(web|mcp|hook|feed)_|node edit/)
+  assert.throws(() => offlinePrompt({ ...pet, id: 'creator_suhan1996' }))
+  const draft = { name: '小满', species: 'fox', color: '#91d9bd' }
+  for (const reply of [
+    JSON.stringify(draft),
+    '```json\n' + JSON.stringify(draft) + '\n```',
+    designURL('https://zoo.voce.chat', draft),
+  ])
+    assert.deepEqual(readReply(reply), draft)
+  for (const bad of [
+    null,
+    'null',
+    'undefined',
+    '{"__proto__":{},"color":"fdbadc"}',
+    '{"name":"Han Su"}',
+    '{"species":"fox","adopt":true}',
+    '{"sketch":"alert(1)"}',
+    '{"name":"Pip"}' + ' '.repeat(26000),
+    'https://zoo.voce.chat.evil.example/viewer.html#design=1&color=444444',
+    'https://zoo.voce.chat/mcp#design=1&name=OK',
+    'javascript:alert(1)',
+    'https://zoo.voce.chat/viewer.html#design=1&name=Pip&name=Other',
+  ])
+    assert.throws(() => readReply(bad))
 })

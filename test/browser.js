@@ -152,7 +152,7 @@ async function canvas(width, height, locale = 'en-US') {
     const request = route.request()
     const url = new URL(request.url())
     const asset =
-      /^\/(?:|mcp|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:milo|vela|yuzu)\.js|creators\.json|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:milo|vela|yuzu)|library)\.xml)$/
+      /^\/(?:|mcp|@[a-zA-Z0-9-]+|[a-zA-Z0-9_.-]+\.js|capi\/(?:milo|vela|yuzu)\.js|creators\.json|Zoo\.html|viewer\.html|feed\/(?:creator_suhan1996|creator_zoo-(?:milo|vela|yuzu)|library)\.xml)$/
     if (
       url.origin !== base ||
       request.method() !== 'GET' ||
@@ -200,15 +200,13 @@ async function openSettings(page) {
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
-  const privacy =
-    text === 'Settings'
-      ? ['Zoo runs on your device. We don’t collect', 'your saved data or send it to a central server.']
-      : ['Zoo 在本机运行。我们不会收集你的存档，', '也不会将其上传到中央服务器。']
-  for (const line of privacy) await label(page, line)
-  assert.equal(
-    await page.locator('canvas').getAttribute('aria-description'),
-    privacy.join(text === 'Settings' ? ' ' : ''),
-  )
+  const privacy = text === 'Settings' ? 'Your saves stay on this device.' : '存档只保存在本机。'
+  const last = await label(page, privacy)
+  const credit = await label(page, 'VoceSpace')
+  assert.ok(last.y > credit.y && last.y - credit.y <= 21)
+  const source = await label(page, text === 'Settings' ? ' · Open source' : ' 开源')
+  assert.ok(Math.abs(source.y - credit.y) < 3, 'credit and source share one line')
+  assert.equal(await page.locator('canvas').getAttribute('aria-description'), privacy)
   assert.ok(
     await page.evaluate(() =>
       window.paintedText.every((item) => !/^(Library|动物库|ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
@@ -610,7 +608,37 @@ async function landing(width, height, name) {
   await click(page, 'Copy for ChatGPT')
   await label(page, 'Paste into ChatGPT')
   const message = await page.evaluate(() => window.copied)
-  assert.ok(message.includes(url) && message.includes('built-in browser'))
+  assert.ok(message.includes(url) && message.includes('No installation'))
+  if (width >= 600) {
+    const download = page.waitForEvent('download')
+    await click(page, 'Download Zoo.html')
+    assert.equal((await download).suggestedFilename(), 'Zoo.html')
+  }
+  const guide = await label(page, 'ChatGPT Free guide')
+  if (width < 600) await page.touchscreen.tap(guide.x, guide.y)
+  else await page.mouse.click(guide.x, guide.y)
+  await page.waitForURL(base + '/viewer.html?chatgpt')
+  await label(page, 'Copy prompt')
+  assert.equal(page.url(), base + '/viewer.html?chatgpt')
+  const copy = await label(page, 'Copy prompt')
+  assert.ok(copy.y < height)
+  await click(page, 'Copy prompt')
+  await label(page, 'Paste into ChatGPT')
+  const prompt = await page.evaluate(() => window.copied)
+  assert.equal(prompt, message)
+  assert.equal(await page.evaluate(() => window.draft), undefined)
+  // Use a normal text reply from an unconnected chat. No MCP or login.
+  const example = new URL(prompt.match(/\]\((https:\/\/[^)]+)\)/)[1])
+  assert.equal(example.origin, 'https://zoo.voce.chat')
+  await page.goto(base + example.pathname + example.hash)
+  await label(page, 'Pip')
+  await label(page, 'Save')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Milo')
+  await click(page, 'Save')
+  await home(page, ['Capybara', 'Pip'])
+  await page.reload()
+  await home(page, ['Capybara', 'Pip'])
+  await page.evaluate(() => localStorage.removeItem('zoo:local:v1'))
   await page.goto(base + '/mcp')
   assert.equal(page.url(), base + '/viewer.html')
   await home(page)
@@ -624,10 +652,11 @@ async function landing(width, height, name) {
   await invite(page, width < 600)
   // Existing links to the ChatGPT setup page still work independently.
   await page.goto(base + '/viewer.html?chatgpt')
-  await label(page, 'Copy link & open Plugins')
+  await label(page, 'Download Zoo.html')
   const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(' '))
-  assert.match(setup, /mobile app can['’]t add it.*phone’s browser/i)
+  assert.match(setup, /ChatGPT Free.*No plugin needed.*phone.*browser/i)
   await photo(page, 'chatgpt-setup-' + width)
+  await click(page, 'Connect with MCP')
   await click(page, 'Copy link & open Plugins')
   await label(page, 'Copied')
   assert.equal(await page.evaluate(() => window.copied), url)
@@ -757,7 +786,11 @@ async function languages() {
   await page.goto(base + '/viewer.html?chatgpt')
   await label(page, '在浏览器里玩')
   const setup = await page.evaluate(() => window.paintedText.map((t) => t.text).join(''))
-  assert.match(setup, /手机.*不支持添加.*手机浏览器/)
+  assert.match(setup, /ChatGPT 免费版.*无需安装插件.*手机.*网页版/)
+  await click(page, '复制提示词')
+  await label(page, '粘贴到 ChatGPT')
+  const prompt = await page.evaluate(() => window.copied)
+  assert.match(prompt, /不用安装.*预览 Pip.*#design=1/)
 }
 
 async function creatorPage() {

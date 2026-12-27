@@ -1,3 +1,4 @@
+import { localChoices } from './origins.js'
 import { App } from './mcp-app.js'
 
 // This module runs in the host's sandbox, at a different origin from Zoo.
@@ -8,26 +9,6 @@ const app = new App(
   { autoResize: false },
 )
 const origin = new URL(import.meta.url).origin
-
-function localChoices() {
-  try {
-    const store = window.localStorage
-    store.setItem('zoo:probe', '1')
-    store.removeItem('zoo:probe')
-    return { storage: store, sessionOnly: false }
-  } catch {
-    // Some hosts provide an opaque origin. Keep the canvas usable for this view.
-    const values = new Map()
-    return {
-      sessionOnly: true,
-      storage: {
-        getItem: (key) => values.get(key) ?? null,
-        setItem: (key, value) => values.set(key, value),
-        removeItem: (key) => values.delete(key),
-      },
-    }
-  }
-}
 
 const widget = {
   origin,

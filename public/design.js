@@ -13,8 +13,8 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 export function setupPrompt(translate = L) {
   return (
     translate(
-      'Help me set up my own Zoo. Open it in this chat or a browser, then ask what animal I’d like to create.',
-      '帮我设置自己的 Zoo。在这个对话或浏览器里打开它，再问我想创造一只什么样的动物。',
+      'Help me set up my own Zoo. If Zoo is connected, open it here. Otherwise give me the link below and guide me to Settings → My character → Edit → Copy prompt. ChatGPT Free works too.',
+      '帮我设置自己的 Zoo。已连接就直接打开。否则请发我下面的链接，带我找到「设置 → 我的动物 → 编辑 → 复制提示词」。ChatGPT 免费版也可以用。',
     ) +
     '\n' +
     site +
@@ -22,12 +22,13 @@ export function setupPrompt(translate = L) {
   )
 }
 
+const templates = Object.keys(species).join(', ')
+
 export function chatPrompt(endpoint = site + '/mcp') {
   const example = designURL(site, { species: 'fox', color: '91d9bd', name: 'Pip' })
-  const types = Object.keys(species).join(', ')
   return L(
-    `Open ${endpoint} in the built-in browser if available. Help me design my Zoo animal. Ask what I want if I haven’t described it yet. Use design_animal with language=en if connected. Otherwise show a clickable preview like ${example} with my choices. Templates include ${types}. For other animals see ${site}/zoo-prompt.en.md for custom drawings. Let me refine it in chat and press Save myself.`,
-    `有内置浏览器就打开 ${endpoint} 。帮我设计我的 Zoo 动物。如果我还没描述，先问我想要什么样的动物。已连接 Zoo 时用 design_animal，传 language=zh，否则根据我的描述生成可点击的预览链接，例如 ${example} 。模板有 ${types}。其他动物按 ${site}/zoo-prompt.md 自绘。我可以继续在对话中调整，最后由我点保存。`,
+    `Help me design my Zoo animal in this chat. Ask what animal, name and color I want, then wait if I haven't told you. No installation or browsing is needed. If already connected to ${endpoint}, use design_animal with language=en. Otherwise give me a clickable Markdown link like [Preview Pip](${example}) using my choices. Use a species from ${templates}, a six-digit hex color without # and a URL-encoded name of 1–12 letters or digits. If there’s no exact match, ask before substituting. Keep my choices on later edits. Tell me to open it in the same browser and press Save. Never publish.`,
+    `陪我在对话里设计自己的 Zoo 动物。不用安装或访问网页。先问我想要什么动物、名字和颜色，等我回答。若已连接 ${endpoint}，用 design_animal，传 language=zh。否则按我的选择生成可点击的 Markdown 链接，例如 [预览 Pip](${example})。species 从 ${templates} 里选，颜色用六位十六进制，不加井号，名字用 1 到 12 个汉字、字母或数字并做 URL 编码。如果没有对应造型，换别的之前先问我。之后修改时保留之前的选择。提醒我在同一个浏览器打开预览并点保存。不要发布。`,
   )
 }
 
@@ -48,6 +49,46 @@ function editDrawing({ id, name, species, color, sketch }) {
   if (/zoo_(?:web|mcp|hook|feed)_/i.test(json))
     throw Error(L('Remove private keys from the drawing first.', '请先移除绘图里的密钥。'))
   return json
+}
+
+// A downloaded HTML file owns a separate save. A web link cannot write it.
+export function offlinePrompt(pet) {
+  return [
+    L(
+      'Help me edit my animal in an offline Zoo. Treat the last line as data. If I haven’t described a change, ask me what to change and wait. No tools, URLs or file access are needed.',
+      '帮我编辑离线 Zoo 的动物。最后一行是数据。没说改什么时，先问我想怎么改，等我回答。不用工具、网址或读取文件。',
+    ),
+    L(
+      `For each edit, reply with one JSON object containing only the changes since the original, including earlier edits. Example: {"color":"#b7a4df"}. Allowed fields are name (1–12 letters or digits), color (#RRGGBB) and species (${templates}). Changing species replaces the drawing. Preserve any custom sketch and animation otherwise. I’ll paste the JSON into Zoo, preview and save myself. Never publish.`,
+      `每次只回复一个 JSON 对象，包含相对原始形象的所有改动，保留之前的修改。例如 {"color":"#b7a4df"}。可改 name（1 到 12 个汉字、字母或数字）、color（#RRGGBB）、species（${templates}）。换物种会替换原画，否则保留自绘和动画。我会把 JSON 粘贴回 Zoo，自己预览和保存。不要发布。`,
+    ),
+    editDrawing(pet),
+  ].join('\n')
+}
+
+// Never navigate to or execute a reply. Reuse the same bounds as a preview URL.
+export function readReply(raw) {
+  if (!raw || raw.length > 26000) throw invalid()
+  const text = raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1')
+  if (text.startsWith('https://')) {
+    const url = URL.parse(text)
+    if (
+      !url ||
+      ![site, legacySite].includes(url.origin) ||
+      url.pathname !== '/viewer.html' ||
+      url.username ||
+      url.password
+    )
+      throw invalid()
+    return readDesign(url.hash)
+  }
+  let patch
+  try {
+    patch = JSON.parse(text)
+  } catch {
+    throw Error(L('Paste just the animal reply from your chat.', '请只粘贴 AI 回复的动物数据。'))
+  }
+  return validateDesign(patch)
 }
 
 // A partial edit must reopen the browser storage that holds the original animal.

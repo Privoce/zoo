@@ -18,6 +18,10 @@ Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “�
 
 ## 在 ChatGPT 里打开
 
+[ChatGPT 免费版指南](https://zoo.voce.chat/viewer.html?chatgpt)提供普通对话提示词。把提示词粘贴到 ChatGPT，说出想要的动物、名字和颜色，用原浏览器打开生成的链接，预览后自己点保存。
+
+电脑上也可直接[下载 Zoo.html](https://zoo.voce.chat/Zoo.html)（`manifest.personal.standalone`）。这个单文件自带 p5.js、动物库和动态快照，离线运行，不轮询 RSS。点「设置 → 我的动物 → 编辑」，复制提示词到 ChatGPT，按提示把回复粘贴回 Zoo。Zoo 只解析允许的形象字段，点「预览」不会保存。存档由浏览器管理，在同一浏览器、原文件位置重新打开。浏览器清理数据或阻止本地存储时可能无法保留。聊天需要联网，粘贴的内容会发给聊天服务。投稿和分享动态仍需连接 Zoo。
+
 点「我的动物 → 编辑 → 复制提示词」，粘贴到 AI 对话里。在 ChatGPT 组件里可以直接点「在对话中继续」。提示词最后一行只包含你自己的动物资料，包括名字、物种和颜色。自绘动物还会带上去掉注释的绘图代码。你只需说想改哪里。
 
 比如先说「把毛色改成雾蓝色」，再说「叫它小满」。第二次预览会保留刚改的毛色。网页版和本地版请用原浏览器打开 AI 给出的预览链接。本地版的地址和端口应与原来一致。满意后点「保存」。预览不会自动保存或发布。拖入 `.js` 文件只会添加访客。
@@ -30,7 +34,7 @@ Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “�
 
 ## 把 Zoo 嵌入聊天消息
 
-需要在 ChatGPT 网页版安装一次插件。[手机 App 暂不支持添加自定义 MCP](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。可以从[ChatGPT 连接指南复制链接并打开插件页](https://zoo.voce.chat/viewer.html?chatgpt)。
+要在消息里嵌入画布，需要在有[自定义 MCP 权限的工作区](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)使用 ChatGPT 网页版。从[连接指南](https://zoo.voce.chat/viewer.html?chatgpt)点「通过 MCP 连接」。
 
 1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
 2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。

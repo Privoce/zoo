@@ -2,13 +2,21 @@ import { legacySite, site } from './origins.js'
 import { portrait } from './animals.js'
 import { starterChoices } from './starter.js'
 import { edition } from './edition.js'
-import { editPrompt, publicationPrompt, setupPrompt } from './design.js'
+import {
+  chatPrompt,
+  designPreview,
+  editPrompt,
+  offlinePrompt,
+  publicationPrompt,
+  readReply,
+  setupPrompt,
+} from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
 let inFlight = 0
 
-const origin = () => (window.zooPet ? site : location.origin)
+const origin = () => (window.zooPet || window.zooSnapshot ? site : location.origin)
 
 function card(post, language, remote = false) {
   const key = JSON.stringify([post.id, post.url, post.title, post.category, language])
@@ -305,7 +313,7 @@ export function socialPages({
     const data = story(post, true)
     block(post.url, { mono: true, size: 12 })
     button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
-    if (widget) return feedTitle(post?.author)
+    if (widget || net.standalone) return feedTitle(post?.author)
     if (!data.loaded && !data.loading) {
       gap()
       block(L('Loading a preview shares your IP with the site.', '加载预览会向原站透露你的 IP 地址。'))
@@ -433,14 +441,51 @@ export function socialPages({
     }
     return title
   }
+  function copyChat(prompt) {
+    const title = L('Copy prompt', '复制提示词')
+    button(
+      title,
+      async () => {
+        const text = prompt()
+        try {
+          await clipboard(text, L('Paste into ChatGPT', '粘贴到 ChatGPT'))
+        } catch {
+          window.prompt(title, text)
+        }
+      },
+      { primary: true, icon: 'copy' },
+    )
+  }
   if (page === 'connect') {
+    block(L('Design an animal with ChatGPT Free', '用 ChatGPT 免费版设计动物'), { size: 18, color: ink })
+    block(
+      L(
+        'Paste the prompt into a chat and describe your animal. Open the preview link in this browser, then tap Save. No plugin needed.',
+        '将提示词粘贴到对话里，描述你想要的动物。用当前浏览器打开预览链接，点「保存」即可，无需安装插件。',
+      ),
+    )
+    copyChat(() => chatPrompt())
+    button(L('Play in this browser', '在浏览器里玩'), close)
+    gap(26)
+    block(L('On a computer', '在电脑上'), { size: 17, color: ink })
+    block(
+      L(
+        'Open Zoo.html offline. In My character → Edit, copy the prompt, then paste the reply back into Zoo. Saves stay in this browser for this file. On a phone, use the browser version above.',
+        '下载后双击 Zoo.html 即可离线玩。在「我的动物 → 编辑」复制提示词，把回复粘贴回来。存档只保存在打开此文件的浏览器里。手机请用上面的网页版。',
+      ),
+    )
+    button(L('Download Zoo.html', '下载 Zoo.html'), () => location.assign('/Zoo.html'), { icon: 'save' })
+    button(L('Connect with MCP', '通过 MCP 连接'), () => open('plugins'))
+    return 'ChatGPT'
+  }
+  if (page === 'plugins') {
     const endpoint = site + '/mcp'
     const fit = (l * 15) / ui.width(endpoint, 15, 450, true)
     const display = fit < 12 ? site + '\n/mcp' : endpoint
     block(
       L(
-        'Add Zoo on ChatGPT web. The mobile app can’t add it, but you can play in your phone’s browser.',
-        '请在 ChatGPT 网页版添加 Zoo。手机 App 暂不支持添加，你可以直接在手机浏览器里玩。',
+        'Custom MCP setup needs an eligible ChatGPT workspace on the web. On Free or mobile, use the browser version.',
+        '添加自定义 MCP 需要有权限的 ChatGPT 工作区和网页版。免费版或手机用户可以直接用浏览器玩。',
       ),
       { color: ink },
     )
@@ -526,6 +571,30 @@ export function socialPages({
       )
     }
   }
+  if (page === 'edit' && net.standalone) {
+    const pet = me.pet
+    block(
+      L(
+        `Copy the prompt into ChatGPT Free and describe how you’d like to change ${pet.name}.`,
+        `把提示词粘贴到 ChatGPT 免费版，告诉它你想怎么改${pet.name}。`,
+      ),
+      { size: 17, color: ink },
+    )
+    if (pet.sketch) block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
+    copyChat(() => offlinePrompt(pet))
+    gap(16)
+    block(L('Paste the reply below to preview your changes.', '把回复粘贴到下方，预览修改效果。'))
+    input('reply', L('Paste reply', '粘贴回复'), d.reply || '', (v) => (d.reply = v), { max: 26001 })
+    button(
+      L('Preview', '预览'),
+      () => {
+        const draft = designPreview(pet, readReply(d.reply))
+        open('design', { original: pet, draft })
+      },
+      { primary: Boolean(d.reply?.trim()) },
+    )
+    return L('Edit character', '编辑动物')
+  }
   if (page === 'edit') {
     block(
       net.localFiles
@@ -554,8 +623,8 @@ export function socialPages({
             '手机上的 ChatGPT 无法直接打开这个文件夹。用手机浏览器打开 zoo.voce.chat，点「我的动物 → 编辑」。手机和电脑的存档相互独立。',
           )
         : L(
-            'Paste the prompt into your AI chat. Open the preview in this browser. On a phone, you may need to copy the link from the app.',
-            '把提示词粘贴到 AI 对话里，再用当前浏览器打开预览。如果手机自动在 App 内打开链接，请复制链接到这个浏览器。',
+            'Paste the prompt into ChatGPT Free or your AI chat. Open the preview in this browser. On a phone, you may need to copy the link from the app.',
+            '把提示词粘贴到 ChatGPT 免费版或其他 AI 对话里，再用当前浏览器打开预览。如果手机自动在 App 内打开链接，请复制链接到这个浏览器。',
           ),
     )
     return L('Edit character', '编辑动物')

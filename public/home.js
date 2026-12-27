@@ -56,7 +56,7 @@ export function landing(p, ui, state, menu) {
     const focus = state.focus
     const copyName = L('Copy Zoo MCP link', '复制 Zoo MCP 链接') + ' ' + endpoint
     const targetW = Math.min(w - 2 * margin, 580)
-    const bottom = h - Math.min(75, Math.max(23, h * 0.078))
+    const bottom = h - Math.min(75, Math.max(52, h * 0.078))
     const left = (w - targetW) / 2
     const fontW = ui.width(endpoint, 18, 450, true)
     const font = Math.min(18, (18 * (targetW - 34)) / fontW)
@@ -161,6 +161,31 @@ export function landing(p, ui, state, menu) {
     }
     c.restore()
 
+    if (!state.settings) {
+      ui.word(
+        L('ChatGPT Free guide', 'ChatGPT 免费版指南'),
+        left + targetW,
+        bottom + 27,
+        () => location.assign('/viewer.html?chatgpt'),
+        { size: 14, align: 'right', color: paper.muted, arrow: true },
+      )
+      if (!mobile && targetW > 330) {
+        const title = L('Download Zoo.html', '下载 Zoo.html')
+        const width = ui.word(title, left, bottom + 27, () => location.assign('/Zoo.html'), {
+          key: 'download',
+          size: 14,
+          color: paper.muted,
+          pad: 20,
+        })
+        ui.glyph(
+          'save',
+          left + width + 13,
+          bottom + 26,
+          14,
+          [state.hover, state.focus].includes('download') ? paper.spot : paper.muted,
+        )
+      }
+    }
     menu.draw(w - margin, margin + logo / 2)
     return copyName
   }

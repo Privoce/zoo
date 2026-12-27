@@ -6,7 +6,13 @@
 https://zoo.voce.chat/mcp
 ```
 
-**手机编辑**　用手机浏览器打开[我的动物](https://zoo.voce.chat/viewer.html?mine)，点「编辑 → 复制提示词」，粘贴到 ChatGPT。用同一浏览器打开预览链接并保存。手机上的 ChatGPT [无法直接打开电脑文件夹](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt)，两边的存档相互独立。
+**ChatGPT Free**　[在浏览器开始 · Start in your browser](https://zoo.voce.chat/viewer.html?chatgpt)　[下载桌面单文件版 · Download Zoo.html](https://zoo.voce.chat/Zoo.html)
+
+- **手机或网页**　点「复制提示词」，在 ChatGPT 里描述动物，用同一浏览器打开预览链接并保存。无需安装插件。
+- **电脑离线版**　双击 `Zoo.html`，点「设置 → 我的动物 → 编辑」。把提示词粘贴到 ChatGPT，再把回复粘贴回 Zoo，点「预览 → 保存」。无需 Node.js 或 Zoo 账号。请用同一浏览器在原位置打开文件。动物库和动态是下载时的快照。
+- **Desktop**　Open `Zoo.html` in a browser. Go to **Settings → My character → Edit**. Paste the prompt into ChatGPT Free, describe the changes, then paste the reply into Zoo. Choose **Preview → Save**. Reopen the same file in the same browser. The download works offline. ChatGPT needs an internet connection and sees what you paste.
+
+网页版、单文件版和 Codex 文件夹各自保存。清除浏览器数据可能会删除浏览器里的存档。
 
 **发给电脑上的 Codex · Send to Codex on your computer**
 
@@ -22,7 +28,7 @@ https://zoo.voce.chat/mcp
 请用内置浏览器打开 https://zoo.voce.chat/mcp
 ```
 
-**想把画布嵌在聊天消息里？**　在[连接页](https://zoo.voce.chat/viewer.html?chatgpt)点「复制链接并打开插件页」，按提示安装一次。新对话选 `@Zoo`，说「打开我的动物园」。[OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)
+**想把画布嵌在聊天消息里？**　拥有[自定义 MCP 权限](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)的用户可以在[连接页](https://zoo.voce.chat/viewer.html?chatgpt)点「通过 MCP 连接」，按提示安装。新对话选 `@Zoo`，说「打开我的动物园」。
 
 [中文说明](public/zoo-prompt.md)　[English guide](public/zoo-prompt.en.md)　[下载本地版](https://zoo.voce.chat/capi/capi.zip)
 

@@ -160,12 +160,13 @@ export function readFeed(xml, id) {
 export function client({ change, notify, storage = localStorage, widget }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = !widget && location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
-  let offline = localFiles && new URLSearchParams(location.search).get('offline') === '1'
+  const snapshot = window.zooSnapshot
+  let offline = Boolean(snapshot) || (localFiles && new URLSearchParams(location.search).get('offline') === '1')
   // Only the widget loads public data cross-origin. A local kit still reads
   // the copies served by its launcher, including offline directory updates.
   const source = widget?.origin ?? ''
   const viewer = source || location.origin
-  const origin = localFiles || viewer === legacySite ? site : viewer
+  const origin = snapshot || localFiles || viewer === legacySite ? site : viewer
   let state = fresh(),
     directory = [],
     showingGallery = widget ? widget.view === 'gallery' : new URLSearchParams(location.search).has('gallery'),
@@ -386,6 +387,11 @@ export function client({ change, notify, storage = localStorage, widget }) {
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
+    if (snapshot) {
+      directory = snapshot.directory
+      for (const [id, xml] of Object.entries(snapshot.feeds)) feeds.set(id, readFeed(xml, id))
+      return refresh()
+    }
     try {
       const response = await fetch(source + '/creators.json', {
         credentials: 'omit',
@@ -477,7 +483,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
       state.subscriptions = next
       if (!adopted) {
         if (showingGallery) hiddenPreviews.add(target)
-        feeds.delete(target)
+        if (!snapshot) feeds.delete(target)
         failed.delete(target)
         storage.removeItem('zoo:rss:' + target)
       } else {
@@ -531,6 +537,7 @@ export function client({ change, notify, storage = localStorage, widget }) {
     download,
     importFile,
     gallery,
+    standalone: Boolean(snapshot),
     localFiles,
     get petRevision() {
       return localFiles ? localScript('mine.js')?.dataset.revision : undefined

@@ -339,7 +339,7 @@ export function panels({ p, state: s, local, ui, net, textEntry, open, back, mov
       gap(8)
       block(
         s.error ||
-          (s.widget?.sessionOnly
+          (s.sessionOnly
             ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
             : d.starter
               ? L('Save to start editing in chat.', '保存后就可以在对话里继续编辑。')
@@ -360,6 +360,7 @@ export function panels({ p, state: s, local, ui, net, textEntry, open, back, mov
         'ability',
         'link',
         'connect',
+        'plugins',
         'share',
         'invite',
       ].includes(page)

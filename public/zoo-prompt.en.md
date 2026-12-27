@@ -10,7 +10,9 @@ If the conversation language is unclear, use the device’s language preference.
 
 In a ChatGPT conversation that supports MCP Apps, call `show_zoo` when the user says “Show me my Zoo” or “打开 Zoo”. Use `view="library"` to browse the Library or `view="gallery"` to preview the gallery. Let the user adopt animals on the canvas. Opening Zoo requires no local download and should never submit anything. If the client cannot display the canvas, offer the browser link returned by the tool.
 
-To start playing directly, open `personal.viewer` in the built-in browser if available. If you can only read the manifest, give the user that clickable link. Offer `personal.chatgptSetup` only if the user wants the canvas embedded in a chat message and has yet to connect the plugin. Pasting a link alone won’t install it.
+To play in a browser, open `personal.viewer` or offer it as a link. ChatGPT Free users can use [the setup guide](https://zoo.voce.chat/viewer.html?chatgpt) without installing anything. Only offer custom MCP setup to eligible web users who want an embedded canvas. Pasting a link alone won’t install it.
+
+On a computer, offer [Zoo.html](https://zoo.voce.chat/Zoo.html) for offline play with a snapshot of the public library. Keep this file in place and reopen it with the same browser. Its saves are separate from the site and the Codex folder. For the single-file edition, use **Settings → My character → Edit → Copy prompt**. Follow the prompt and return only the requested JSON changes. The user pastes the reply back into Zoo to preview and save. Never ask the user to upload Zoo.html or claim to have changed it.
 
 ## Invite a friend
 

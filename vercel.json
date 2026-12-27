@@ -17,6 +17,10 @@
   ],
   "headers": [
     {
+      "source": "/Zoo.html",
+      "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"Zoo.html\"" }]
+    },
+    {
       "source": "/:file.js",
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     },

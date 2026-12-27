@@ -95,7 +95,12 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
       next()
     })
     app.get('/@:handle', (_, res) => res.sendFile(file('../public/profile.html')))
-    for (const [path, bytes] of staticFiles(content)) {
+    const files = staticFiles(content)
+    app.get('/Zoo.html', async (_, res) => {
+      const { standalone } = await import('../scripts/standalone.mjs')
+      res.attachment('Zoo.html').send(standalone(files))
+    })
+    for (const [path, bytes] of files) {
       const mime = path.endsWith('.xml') ? 'application/rss+xml' : path.split('.').pop()
       const route = path === 'health.json' ? ['/health', '/health.json'] : '/' + path
       app.get(route, (_, res) => res.type(mime).send(bytes))

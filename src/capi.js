@@ -46,6 +46,7 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
     zoo: base + '/',
     viewer: base + '/viewer.html',
     chatgptSetup: base + '/viewer.html?chatgpt',
+    standalone: base + '/Zoo.html',
     invite: base + '/viewer.html?invite',
     library: base + '/viewer.html?library',
     gallery: base + '/viewer.html?gallery',

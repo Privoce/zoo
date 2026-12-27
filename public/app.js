@@ -1,4 +1,5 @@
 import { L, language } from './i18n.js'
+import { localChoices } from './origins.js'
 import { settings, layout } from './settings.js'
 import { companions, callAnimal } from './companion.js'
 import { client } from './client.js'
@@ -13,9 +14,10 @@ const landing = document.querySelector('main[data-landing]') && (await import('.
 new window.p5((p) => {
   const textEntry = typing()
   const widget = window.zooWidget
-  const storage = widget?.storage ?? localStorage
+  const { storage, sessionOnly } = widget ?? localChoices()
   const state = {
     widget,
+    sessionOnly,
     page: '',
     trail: [],
     drag: null,
@@ -140,6 +142,8 @@ new window.p5((p) => {
     try {
       state.loading = true
       await net.start()
+      if (sessionOnly && !widget)
+        notify(L('Storage off. Changes last until you close Zoo.', '存储已关闭，更改只保留到关闭 Zoo。'))
       if (widget) return showWidgetView()
       if (drawHome) return
       const query = new URLSearchParams(location.search)

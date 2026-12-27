@@ -10,7 +10,9 @@ Honor explicit language choices. Otherwise use the user’s current language and
 
 在支持 MCP Apps 的 ChatGPT 对话里，用户说「打开 Zoo」或 “Show me my Zoo” 时，调用 `show_zoo` 显示画布。浏览动物库用 `view="library"`，预览画廊用 `view="gallery"`。用户可以在画布内亲自领养。打开画布无需下载本地包，也不要代为投稿。客户端无法显示时，提供工具返回的网页版链接。
 
-用户想直接玩 Zoo 时，若可以使用内置浏览器，请打开 `personal.viewer` 显示画布。若只能读取清单，提供该网址的可点击链接。只有在用户想把画布嵌入聊天消息、且还没连接插件时，才提供 `personal.chatgptSetup`。只粘贴链接不会自动安装插件。
+用户想直接玩 Zoo 时，打开 `personal.viewer` 或给出可点击链接。ChatGPT 免费版可以按[使用指南](https://zoo.voce.chat/viewer.html?chatgpt)直接用普通对话设计动物，不用装插件。只有想在消息中嵌入画布且有权限的网页版用户才需要添加自定义 MCP。只粘贴链接不会自动安装。
+
+电脑用户还可[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 离线玩。单文件版自带动物库和动态快照，用原浏览器从原位置重新打开，与网页和 Codex 文件夹分开保存。点「设置 → 我的动物 → 编辑 → 复制提示词」，粘贴到对话里。按提示只回复 JSON 改动，由用户粘贴回 Zoo，预览并保存。不要索要 Zoo.html 或声称已修改本机文件。
 
 ## 邀请朋友
 
