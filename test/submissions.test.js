@@ -43,7 +43,7 @@ function published(t) {
 function scenario(cards = [profile()], creatorsDir) {
   const writes = []
   const receipts = []
-  const state = { cards, writes, receipts, reads: 0 }
+  const state = { cards, writes, receipts, reads: 0, grants: 0, pauses: [], main: env.GITHUB_SHA }
   async function request(url, init) {
     const { method, headers, body, redirect } = init
     const payload = body && JSON.parse(body)
@@ -54,11 +54,11 @@ function scenario(cards = [profile()], creatorsDir) {
       assert.equal(headers.authorization, 'Bearer runner-secret')
       assert.equal(url.searchParams.get('audience'), inbox)
       assert.equal(url.searchParams.get('version'), '1')
-      return result({ value: 'review-secret' })
+      return result({ value: 'review-secret-' + ++state.grants })
     }
     const card = cards[0]
     if (url === inbox) {
-      assert.equal(headers.authorization, 'Bearer review-secret')
+      assert.equal(headers.authorization, 'Bearer review-secret-' + state.grants)
       assert.equal(method, 'POST')
       if (payload.action === 'next') return result({ card: card ?? null })
     }
@@ -72,6 +72,8 @@ function scenario(cards = [profile()], creatorsDir) {
       if (state.ackLost) return result({}, 503)
       receipts.push(payload)
       cards.shift()
+      state.pr = undefined
+      state.ref = false
       return result({ ok: true })
     }
     const base = 'https://api.github.com/repos/Privoce/zoo'
@@ -95,10 +97,10 @@ function scenario(cards = [profile()], creatorsDir) {
         return result(state.pr ? [review] : [])
       }
       if (path === '/pulls/42/files') return result(files)
-      if (path === '/commits/main') return result({ sha: env.GITHUB_SHA, commit: { tree: { sha: baseTree } } })
+      if (path === '/commits/main') return result({ sha: state.main, commit: { tree: { sha: baseTree } } })
       if (path === '/git/ref/heads/' + branch)
         return state.ref ? result({ object: { sha: head } }) : result({}, 404)
-      if (path === '/compare/' + env.GITHUB_SHA + '...' + head)
+      if (path === '/compare/' + state.main + '...' + head)
         return result({ ahead_by: 1, commits: [{ parents: [{}] }], files: state.changes || files })
       if (path === '/git/blobs/' + blob)
         return result({ encoding: 'base64', content: Buffer.from(state.tampered || content).toString('base64') })
@@ -113,7 +115,7 @@ function scenario(cards = [profile()], creatorsDir) {
       return result({ sha: tree })
     }
     if (path === '/git/commits') {
-      assert.deepEqual(payload.parents, [env.GITHUB_SHA])
+      assert.deepEqual(payload.parents, [state.main])
       assert.equal(payload.tree, tree)
       if (link) assert.doesNotMatch(payload.message, /@others|example\.org|Untrusted title/)
       return result({ sha: head })
@@ -137,7 +139,16 @@ function scenario(cards = [profile()], creatorsDir) {
     state.pr = { state: 'open' }
     return result(review)
   }
-  return { state, run: (probe = false) => runWorker({ env, request, probe, creatorsDir }) }
+  const pause = (ms) => state.pauses.push(ms)
+  const run = (probe = false, checkout, event = 'schedule') =>
+    runWorker({
+      env: { ...env, REVIEW_SHA: checkout, GITHUB_EVENT_NAME: event },
+      request,
+      pause,
+      probe,
+      creatorsDir,
+    })
+  return { state, run }
 }
 
 test('empty and pending probes use OIDC only, without reading GitHub or consuming a submission', async () => {
@@ -282,9 +293,39 @@ test('reject tampering, foreign PRs and unexpected branch contents before acknow
   }
 })
 
-test('one scheduled run processes at most five submissions', async () => {
+test('manual dispatch still processes only one batch', async () => {
   const { state, run } = scenario(Array.from({ length: 6 }, (_, i) => profile('Kite' + i)))
-  state.pr = { state: 'open' }
-  assert.equal((await run()).length, 5)
+  assert.equal((await run(false, undefined, 'workflow_dispatch')).length, 5)
+  assert.equal(state.grants, 1)
   assert.equal(state.cards.length, 1)
+})
+
+test('one scheduled run drains a full inbox in FIFO order with fresh grants and bounded writes', async () => {
+  const cards = Array.from({ length: 41 }, (_, i) => profile('Kite' + i))
+  const handles = cards.map((card) => card.author.handle)
+  const { state, run } = scenario(cards)
+  assert.equal((await run()).length, 40)
+  assert.deepEqual(
+    state.receipts.map((receipt) => receipt.handle),
+    handles.slice(0, 40),
+  )
+  assert.equal(state.grants, 8)
+  assert.equal(state.writes.length, 40 * 4)
+  assert.deepEqual(state.pauses, Array(39 * 4).fill(1000))
+  assert.equal(state.cards.length, 1)
+})
+
+test('a moving main stops new writes and resumes from the fresh checkout despite a stale event SHA', async () => {
+  const { state, run } = scenario([profile(), profile('Tide')])
+  // Recover a lost acknowledgment for the first submission even after a merge.
+  state.pr = { state: 'closed', merged: true }
+  state.main = 'f'.repeat(40)
+  await assert.rejects(run(), /Main changed/)
+  assert.deepEqual(state.writes, [])
+  assert.equal(state.receipts.length, 1)
+  assert.equal(state.cards.length, 1)
+  assert.deepEqual(await run(false, state.main), [42])
+  assert.deepEqual(state.writes, ['/git/trees', '/git/commits', '/git/refs', '/pulls'])
+  assert.equal(state.receipts.length, 2)
+  assert.equal(state.cards.length, 0)
 })

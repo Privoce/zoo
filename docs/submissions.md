@@ -22,7 +22,9 @@
 
 只读工具 `submission_status` 按原投稿编号查询。已上线的目录记录优先。仍在 Vercel 队列时返回 `queued`。已有回执时，Zoo 只用回执中的 PR 号匿名读取公开状态，核对来源后区分等待审核、通过和关闭。读取失败时只确认收件。没有匹配的记录时返回 `unknown`，不能据此推断审核结果。查询不会写入队列，也不会向用户返回仓库信息。
 
-[Review Zoo submissions](../.github/workflows/submissions.yml) 每小时第 4、14、24、34、44、54 分钟请求运行，每次处理最多 5 份。GitHub 的[定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)可能延迟。长期没有仓库活动时，检查工作流是否仍然启用。在 Actions 选择 **Run workflow → main** 或运行以下命令可立即请求处理。
+[Review Zoo submissions](../.github/workflows/submissions.yml) 从每小时第 3 分钟起，每 5 分钟请求运行一次，避开整点。GitHub 可能[延迟或跳过定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)，因此无法保证 5 分钟内送审。这个间隔只影响送审，不决定人工审核时间。
+
+每次运行先检查队列。队列为空时跳过依赖安装。有投稿时按顺序处理，每批 5 份。定时任务可连续处理最多 8 批。如处理时 main 分支有更新，定时任务会重新获取最新版并重试一次。手动运行仍只处理一批。遇到积压时，先查看最近一次实际运行的时间及结果。若定时任务迟迟没有启动，确认工作流仍然启用，然后在 Actions 选择 **Run workflow → main** 或执行以下命令。无需让用户重新投稿。
 
 ```sh
 gh workflow run submissions.yml --repo Privoce/zoo --ref main

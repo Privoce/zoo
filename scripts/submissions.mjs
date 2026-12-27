@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const inbox = 'https://zoo-mcp-library.vercel.app/api/review'
@@ -10,6 +11,7 @@ const oid = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)
 const serialize = (card) => JSON.stringify(card, null, 2) + '\n'
 
 class ReviewError extends Error {}
+class MainChanged extends ReviewError {}
 function check(condition, message) {
   if (!condition) throw new ReviewError(message)
 }
@@ -50,9 +52,10 @@ async function openReview(github, sha, id, card, validateNew) {
   check(Array.isArray(previous) && previous.length <= 1, 'Ambiguous previous review.')
   let [pr] = previous
   if (!pr) {
-    validateNew()
     const base = await github('/commits/main')
-    check(oid(sha) && base.sha === sha && oid(base.commit.tree.sha), 'Main changed. Retry on the next run.')
+    check(oid(sha) && oid(base.sha) && oid(base.commit.tree.sha), 'Invalid main revision.')
+    if (base.sha !== sha) throw new MainChanged('Main changed. Refresh the trusted checkout before retrying.')
+    validateNew()
     const ref = await github('/git/ref/heads/' + branch, undefined, true)
     let head
     if (ref) {
@@ -125,6 +128,7 @@ async function openReview(github, sha, id, card, validateNew) {
 export async function runWorker({
   env = process.env,
   request = fetch,
+  pause = sleep,
   probe = false,
   creatorsDir = fileURLToPath(new URL('../animals/', import.meta.url)),
 } = {}) {
@@ -149,9 +153,9 @@ export async function runWorker({
   const issuer = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL)
   check(issuer.protocol === 'https:', 'Invalid OIDC endpoint.')
   issuer.searchParams.set('audience', inbox)
-  const { value } = await send('OIDC', issuer, env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)
-  const queue = (data) => send('Zoo', inbox, value, data)
-  const github = (path, ...args) => send('GitHub', api + path, env.GITHUB_TOKEN, ...args)
+  const authorize = async () => (await send('OIDC', issuer, env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)).value
+  let token = await authorize()
+  const queue = (data) => send('Zoo', inbox, token, data)
   if (probe) return (await queue({ action: 'next' })).card !== null
 
   // An empty queue needs no npm install. Only the trusted main checkout
@@ -161,14 +165,24 @@ export async function runWorker({
   const { loadCreators } = await import('../src/creators.js')
   const existing = loadCreators(creatorsDir)
   const processed = []
-  for (let i = 0; i < 5; i++) {
+  const scheduled = env.GITHUB_EVENT_NAME === 'schedule'
+  const github = async (path, data, optional) => {
+    // Keep the first submission fast and pace subsequent writes in a burst.
+    if (scheduled && data && processed.length) await pause(1000)
+    return send('GitHub', api + path, env.GITHUB_TOKEN, data, optional)
+  }
+  // Drain at most one full inbox. Refresh the short-lived OIDC grant every
+  // five cards so a busy queue doesn't depend on another scheduled run.
+  const limit = scheduled ? 40 : 5
+  for (let i = 0; i < limit; i++) {
+    if (i && i % 5 === 0) token = await authorize()
     const { card } = await queue({ action: 'next' })
     if (card === null) break
     const link = !Object.hasOwn(card, 'author') && Object.hasOwn(card, 'post')
     const validate = link ? verifyGuestPost : verifyGuestCard
     const guest = validate(card)
     const handle = link ? postID(guest) : guest.author.handle
-    const number = await openReview(github, env.GITHUB_SHA, handle, guest, () => {
+    const number = await openReview(github, env.REVIEW_SHA ?? env.GITHUB_SHA, handle, guest, () => {
       validate(guest, existing)
       if (link) check(!existsSync(join(creatorsDir, 'posts', handle + '.json')), 'Guest link already exists.')
     })
@@ -192,6 +206,12 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   } catch (error) {
     // Do not print untrusted payloads, request URLs or tokens.
     console.error(error instanceof ReviewError ? error.message : 'Unable to process guest submission.')
-    process.exitCode = 1
+    if (
+      error instanceof MainChanged &&
+      process.env.GITHUB_EVENT_NAME === 'schedule' &&
+      process.argv.includes('--allow-refresh')
+    )
+      appendFileSync(process.env.GITHUB_OUTPUT, 'refresh=true\n')
+    else process.exitCode = 1
   }
 }
