@@ -129,7 +129,6 @@ export function socialPages({
   ability,
   local,
   net,
-  chooseFile,
 }) {
   const { page, data: d, me, library, widget } = s
   const { ink, muted, spot, line } = theme
@@ -219,12 +218,13 @@ export function socialPages({
       }
       gap(82)
     }
-    gap(18)
-    button(L('Import .js', '导入 .js'), () => chooseFile())
-    button(library.gallery ? L('Leave gallery', '退出画廊') : L('p5.js gallery', 'p5.js 画廊'), async () => {
-      await net.gallery(!library.gallery)
-      if (s.data === d) close()
-    })
+    if (library.gallery) {
+      gap(18)
+      button(L('Leave gallery', '退出画廊'), () => {
+        net.gallery(false)
+        close()
+      })
+    }
     return L('Library', '动物库')
   }
   if (page === 'menu') {

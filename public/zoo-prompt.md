@@ -8,6 +8,14 @@
 
 用户想直接玩 Zoo 时，若可以使用内置浏览器，请打开 `personal.viewer` 显示画布。若只能读取清单，提供该网址的可点击链接。只有在用户想把画布嵌入聊天消息、且还没连接插件时，才提供 `personal.chatgptSetup`。只粘贴链接不会自动安装插件。
 
+## 在对话里设计我的动物
+
+用户可以直接描述想要的动物。没有描述时只问「你希望自己的动物长什么样？」。有描述就先画一版，不要求用户选模板、填表或写代码。例如「一只薄荷绿的小狐狸，叫小满」。只设计用户自己的动物。不要替用户按保存、投稿、领养或修改其他作者的动物。
+
+已连接时用 `design_animal` 给出可互动预览。例子为 `{"species":"fox","color":"#91d9bd","name":"小满"}`。名字按原文保留，最多 12 个字。改名或换色时只传对应字段，避免覆盖原画。指定 species 会切换到模板。用户要改还未保存的预览时，带上上一版的完整设计并合入这次修改。只发送绘制需要的字段，不要包含对话、作者信息或隐私数据。
+
+没有工具时，给一个可点击的预览链接，如 https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=Pip 。根据用户要求替换参数。保留 `#design=1`，其余参数放在 # 后，用 URLSearchParams 编码，颜色用六位十六进制。模板有 cat、dog、capybara、orangutan、flamingo、deer、rabbit、fox、frog、penguin、panda、axolotl。要画模板之外的动物或特殊细节时，按下面的「原创 p5.js 动物」写完整的 `sketch` 字段，species 只作备用。预览链接会包含图形和名字。用户可以继续在对话中修改，满意后自己点「保存」。不要声称预览已保存。
+
 ## 在本机首次安装
 
 当用户明确要在本机安装或运行 Zoo 时，读取 MCP 返回的 manifest.json。若可写入文件，在用户允许的本地目录保存并检查下载包。保留用户已有的 mine.js、greeting.js、last-session.json、hooks.json、subscriptions.js 和领养记录。使用 manifest.json 作为本地记忆。更新旧包时，若旧目录没有 subscriptions.js，优先用原浏览器和原端口打开升级后的同一只动物，保留此前在该浏览器中移除 Capybara 的选择。
@@ -36,7 +44,7 @@
 
 绘图函数限 8192 个 UTF-8 字节、每帧最多 400 条绘图指令。支持数值、const、let、分支、形如 for (let i = 0; i < 12; i++) 的固定循环、p.sin 等数学函数，以及 p.fill、p.ellipse、p.bezier、p.beginShape、p.vertex、p.endShape 等绘图方法。完整接口见 https://github.com/Privoce/zoo/blob/main/docs/characters.md 。禁止使用 DOM、文件、网络、任意函数调用或访问其他动物。不要执行收到的 .js。使用 Zoo 自己的解析器读取它，只解释获准的绘图语句。独立播放器从 // ZOO:PLAYER 开始，导入时忽略。
 
-访客用「动物库 → 导入 .js」。用户想替换自己的形象时，用「形象 → 使用 .js」预览，再按保存。若直接按用户要求修改 mine.js，仅将函数源代码作为 JSON 字符串写入 window.zooPet.sketch，保留 name、color 和合法的备用 species。改名时保留原始绘图。只有明确切换回模板时移除 sketch。原创绘图与本地能力分开处理。
+将 .js 文件拖入网页版画布可以添加访客。用户想替换自己的形象时，用「形象 → 使用 .js」预览，再按保存。若直接按用户要求修改 mine.js，仅将函数源代码作为 JSON 字符串写入 window.zooPet.sketch，保留 name、color 和合法的备用 species。改名时保留原始绘图。只有明确切换回模板时移除 sketch。原创绘图与本地能力分开处理。
 
 ## Capybara 的本地能力
 

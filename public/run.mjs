@@ -31,6 +31,7 @@ const assets = new Set([
   'author.js',
   'client.js',
   'companion.js',
+  'design.js',
   'edition.js',
   'field.js',
   'i18n.js',

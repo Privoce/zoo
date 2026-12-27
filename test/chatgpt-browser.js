@@ -41,8 +41,15 @@ function host({ result, view, url }) {
         },
       })
     } else if (data.method === 'ui/notifications/initialized') {
-      send({ method: 'ui/notifications/tool-input', params: { arguments: { view } } })
-      send({ method: 'ui/notifications/tool-result', params: result })
+      window.deliver = (next) => {
+        const output = next.structuredContent
+        send({
+          method: 'ui/notifications/tool-input',
+          params: { arguments: output.design ?? { view: output.view } },
+        })
+        send({ method: 'ui/notifications/tool-result', params: next })
+      }
+      window.deliver(result)
     } else if (data.method === 'ui/notifications/size-changed' && data.params.height) {
       frame.height = String(Math.min(520, data.params.height))
     }
@@ -51,7 +58,11 @@ function host({ result, view, url }) {
 }
 
 async function check(resource, view) {
-  const result = await client.callTool({ name: 'show_zoo', arguments: { view } })
+  const design = (draft) => client.callTool({ name: 'design_animal', arguments: draft })
+  const result =
+    view === 'design'
+      ? await design({ name: 'Pip', species: 'fox', color: '#a97adb' })
+      : await client.callTool({ name: 'show_zoo', arguments: { view } })
   assert.equal(result.structuredContent?.view, view)
   const { resourceDomains, connectDomains } = resource._meta.ui.csp
   const csp =
@@ -100,21 +111,84 @@ async function check(resource, view) {
   const frame = page.frameLocator('iframe')
   const canvas = frame.locator('canvas[role=application]')
   const labelled = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
-  await labelled(
-    view === 'library' ? 'Library' : view === 'gallery' ? /Milo .*Capybara.*Yuzu/ : 'Milo (yours), Capybara',
-  )
+  const titles = {
+    library: 'Library',
+    gallery: /Milo .*Capybara.*Yuzu/,
+    zoo: 'Milo (yours), Capybara',
+    design: 'My character',
+  }
+  await labelled(titles[view])
   assert.equal(await canvas.count(), 1)
   assert.equal(await frame.locator('#fallback').isVisible(), false)
   const box = await canvas.boundingBox()
   assert.ok(box.width >= 375 && box.height >= 250, 'Usable inline size')
-  if (view === 'library') {
+  async function focusAction(target) {
     for (let i = 0; i < 25; i++) {
       const label = await canvas.getAttribute('aria-label')
-      if (label === 'Adopt Yuzu') break
+      if (label === target) return
       await canvas.press('Tab')
       await frame.getByRole('application', { name: label, exact: true }).waitFor({ state: 'hidden' })
     }
-    assert.equal(await canvas.getAttribute('aria-label'), 'Adopt Yuzu')
+    assert.fail('Missing canvas action ' + target)
+  }
+  if (view === 'design') {
+    const deliver = async (next) => {
+      assert.equal(next.structuredContent?.view, 'design')
+      await page.evaluate((payload) => window.deliver(payload), next)
+      await labelled(titles.design)
+    }
+    const deliverGlobals = (next) =>
+      canvas.evaluate(async (_, toolOutput) => {
+        window.dispatchEvent(new CustomEvent('openai:set_globals', { detail: { globals: { toolOutput } } }))
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      }, next.structuredContent)
+    const painted = (color) =>
+      canvas.evaluate((el, hex) => {
+        const [r, g, b] = hex
+          .slice(1)
+          .match(/../g)
+          .map((v) => parseInt(v, 16))
+        const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
+        for (let i = 0; i < pixels.length; i += 4)
+          if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b) return true
+        return false
+      }, color)
+    // A new design is never installed just by receiving a tool result.
+    await canvas.press('Escape')
+    await labelled(titles.zoo)
+    // The host's second copy of this result must not reopen a dismissed draft.
+    await deliverGlobals(result)
+    await labelled(titles.zoo)
+    await deliver(result)
+    await focusAction('Save')
+    await canvas.press('Enter')
+    await labelled('Pip (yours), Capybara')
+    assert.ok(await painted('#a97adb'), 'Saved fox has the proposed coat color')
+    // Reuse the same widget for successive proposals. Save only the last one.
+    await deliver(await design({ name: 'Rae', species: 'rabbit' }))
+    await focusAction('Save')
+    const sketch = `function drawAnimal(p, z) {
+      p.noStroke()
+      p.fill('#14ac79')
+      p.ellipse(0, 0, 86, 74)
+      p.fill('#141416')
+      p.circle(-14 + z.gazeX, 0, 6)
+      p.circle(14 + z.gazeX, 0, 6)
+    }`
+    await deliver(await design({ name: 'Lumi', species: 'frog', sketch }))
+    await focusAction('Save')
+    await canvas.press('Enter')
+    await labelled('Lumi (yours), Capybara')
+    assert.ok(await painted('#14ac79'), 'Saved animal uses the custom p5 drawing')
+    await deliverGlobals(await design({ name: '月' }))
+    await labelled(titles.design)
+    await focusAction('Save')
+    await canvas.press('Enter')
+    await labelled('月 (yours), Capybara')
+    assert.ok(await painted('#14ac79'), 'A rename keeps the local artwork')
+  }
+  if (view === 'library') {
+    await focusAction('Adopt Yuzu')
     const feed = page.waitForResponse(base + '/feed/creator_zoo-yuzu.xml')
     await canvas.press('Enter')
     assert.ok((await feed).ok())
@@ -177,9 +251,9 @@ try {
   const tool = (await client.listTools()).tools.find((t) => t.name === 'show_zoo')
   assert.ok(tool?._meta?.ui?.resourceUri)
   const [resource] = (await client.readResource({ uri: tool._meta.ui.resourceUri })).contents
-  for (const view of ['zoo', 'library', 'gallery']) await check(resource, view)
+  for (const view of ['zoo', 'library', 'gallery', 'design']) await check(resource, view)
   assert.deepEqual(errors, [])
-  console.log('Passed MCP Apps sandbox, storage-free adoption and p5 drag.')
+  console.log('Passed MCP Apps sandbox, storage-free adoption, p5 drag and character design previews.')
 } finally {
   if (errors.length) console.error(errors)
   await browser.close()

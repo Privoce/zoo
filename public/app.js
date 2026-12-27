@@ -1,11 +1,14 @@
 import { L, language } from './i18n.js'
-import { settings } from './settings.js'
+import { settings, layout } from './settings.js'
 import { companions, callAnimal } from './companion.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
 import { typing } from './typing.js'
 import { field, clamp } from './field.js'
-import { panels, layout } from './panels.js'
+import { panels } from './panels.js'
+import { designPreview, readDesign, validateDesign } from './design.js'
+
+const landing = document.querySelector('main[data-landing]') && (await import('./home.js')).landing
 
 new window.p5((p) => {
   const textEntry = typing()
@@ -33,6 +36,7 @@ new window.p5((p) => {
   let c,
     ui,
     menu,
+    drawHome,
     garden,
     drawPanel,
     audio,
@@ -78,7 +82,21 @@ new window.p5((p) => {
       .then(newConversation)
       .catch(error)
   }
+  function previewDesign(patch) {
+    const original = state.me.pet
+    const source = designPreview(original, patch)
+    // A new draft should never inherit a press on the previous Save button.
+    pressing = state.drag = null
+    open()
+    open('appearance', { ...source, original, source, fromChat: true })
+  }
   function deepLink() {
+    if (!state.me) return
+    if (location.hash.startsWith('#design=')) {
+      const hash = location.hash
+      history.replaceState(null, '', location.pathname + location.search)
+      return use(() => previewDesign(readDesign(hash)))
+    }
     pendingCreator = new URLSearchParams(location.hash.slice(1)).get('creator')
     if (pendingCreator) showCreator()
   }
@@ -90,10 +108,10 @@ new window.p5((p) => {
     select({ ...pet, kind: 'library' })
   }
   if (!widget) window.addEventListener('hashchange', deepLink)
-  // ChatGPT can reuse a mounted canvas for a later tool result. The host
-  // supplies a view name only, never an adoption or an edit to a character.
+  // A tool result can open a preview. Persisting it requires a local Save.
   let widgetView = widget?.view
   function showWidgetView() {
+    if (widgetView === 'design') return use(() => previewDesign(validateDesign(widget.design)))
     const gallery = widgetView === 'gallery'
     if (gallery !== state.library.gallery) net.gallery(gallery)
     open()
@@ -101,20 +119,30 @@ new window.p5((p) => {
   }
   if (widget) {
     window.addEventListener('zoo:view', ({ detail }) => {
-      if (!['zoo', 'library', 'gallery'].includes(detail)) return
+      if (!['zoo', 'library', 'gallery', 'design'].includes(detail)) return
       widgetView = detail
       if (state.me) showWidgetView()
     })
+  }
+  function drawerPage(key) {
+    if (drawHome) {
+      drawHome = null
+      history.replaceState(null, '', '/viewer.html?' + key)
+      document.title = 'Zoo'
+    }
+    state.drawer = true
+    if (key === 'chatgpt') open('connect', { chatgpt: true })
+    else open(key === 'mine' ? 'menu' : 'library')
   }
   async function start() {
     try {
       state.loading = true
       await net.start()
       if (widget) return showWidgetView()
+      if (drawHome) return
       const query = new URLSearchParams(location.search)
-      if (query.has('library')) open('library')
-      else if (query.has('mine')) open('menu')
-      else if (query.has('chatgpt')) open('connect', { chatgpt: true })
+      const entry = ['library', 'mine', 'chatgpt'].find((key) => query.has(key))
+      if (entry) drawerPage(entry)
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -125,21 +153,28 @@ new window.p5((p) => {
   function notify(s) {
     toast = { s: String(s), until: performance.now() + 3300 }
   }
-  function back() {
+  function back(toDrawer = false) {
     if ((state.page === 'other' || state.page === 'menu') && state.data.more) {
       state.data.more = false
       state.focus = 'more'
       return
     }
     const previous = state.trail.pop()
-    if (!previous) return open()
+    if (!previous) {
+      const restore = toDrawer && state.drawer
+      open()
+      if (restore) menu.restore()
+      return
+    }
     open(previous.page, previous.data, previous)
   }
   function open(page = '', data = {}, restore = null) {
     if (state.settings) menu.close()
     pendingCreator = null
-    if (!page) state.trail.length = 0
-    else if (state.page && !restore) {
+    if (!page) {
+      state.trail.length = 0
+      state.drawer = false
+    } else if (state.page && !restore) {
       const previous = state.trail.at(-1)
       // Editing a review and finishing an excerpt return to the same draft/post.
       if (previous?.page === page && (state.page === 'review' || state.page === 'excerpt')) return back()
@@ -211,11 +246,14 @@ new window.p5((p) => {
     voiceAt = performance.now() + 45000
     if (animals.length) call(animals[voiceIndex++ % animals.length])
   }
-  function animalTargets(animals) {
+  function animalTargets(animals, scale) {
     const { theme } = state
     const { label, hit, width } = ui
     for (const o of animals) {
-      const { pet, x, y, size } = o
+      const { pet } = o
+      const x = o.x * scale
+      const y = o.y * scale + (p.height * (1 - scale)) / 2
+      const size = o.size * scale
       const r = size * (pet.species === 'capybara' ? 0.61 : 0.52)
       const name = pet.name
       const choose = () => select(pet)
@@ -248,20 +286,29 @@ new window.p5((p) => {
     c.save()
     c.fillStyle = theme.paper
     c.fillRect(0, 0, w, h)
-    if (!state.me) {
+    let homeLabel
+    const drawerAmount = state.page ? 1 : menu.progress()
+    if (drawHome && !state.page && (!drawerAmount || !state.me)) homeLabel = drawHome()
+    else if (!state.me) {
       ui.logo(w / 2 - 72, h / 2 - 50, 46, state.t)
       if (!state.loading) ui.word(L('Retry', '重试'), w / 2, h / 2 + 45, start, { align: 'center', arrow: true })
     } else {
       const panel = layout(w)
-      const width = state.page && panel.left ? panel.left : w
-      const arr = garden.draw(state, width, h)
+      // Preserve dragged positions while making room for the drawer. A single
+      // uniform scale avoids hiding a pet or re-solving the layout at every frame.
+      const scale = panel.left ? 1 - drawerAmount * (panel.pane / w) : 1
+      c.save()
+      c.translate(0, (h * (1 - scale)) / 2)
+      c.scale(scale, scale)
+      const arr = garden.draw(state, w, h)
+      c.restore()
       const margin = clamp(w * 0.04, 20, 56)
       const logoSize = clamp(Math.min(w * 0.043, h * 0.057), 24, 45)
       const logoY = Math.min(margin, h * 0.043)
       ui.logo(margin, logoY, logoSize, state.t)
       if (state.page) drawPanel(panel)
       else {
-        if (!state.settings) animalTargets(arr)
+        if (!state.settings) animalTargets(arr, scale)
         menu.draw(w - margin, logoY + logoSize / 2)
       }
     }
@@ -275,7 +322,7 @@ new window.p5((p) => {
     const description = state.page
       ? state.panelTitle
       : state.park?.animals.map((a) => (a.mine ? a.name + L(' (yours)', '（你的动物）') : a.name)).join(', ')
-    ui.finish(state.settings ? menu.title : description || 'Zoo')
+    ui.finish(state.settings ? menu.title : homeLabel || description || 'Zoo')
     c.restore()
     const hover = ui.find(state.mx, state.my)
     state.hover = hover?.key
@@ -409,7 +456,8 @@ new window.p5((p) => {
     p.frameRate(45)
     c = p.drawingContext
     ui = press(p, state)
-    menu = settings(p, ui, state, (key) => open(key === 'mine' ? 'menu' : 'library'))
+    menu = settings(p, ui, state, drawerPage)
+    drawHome = landing?.(p, ui, state, menu)
     garden = field(p)
     drawPanel = panels({
       p,
@@ -419,7 +467,7 @@ new window.p5((p) => {
       net,
       textEntry,
       open,
-      back,
+      back: () => back(true),
       moveFocus,
       select,
       notify,

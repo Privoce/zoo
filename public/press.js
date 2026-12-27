@@ -98,6 +98,7 @@ export function press(p, state) {
     const paths = {
       out: 'M5 19 L19 5 M5 5 H19 V19',
       cross: 'M4 4L20 20 M4 20L20 4',
+      check: 'M3 12L9 18L21 5',
       plus: 'M2 12H22 M12 2V22',
       minus: 'M2 12H22',
       edit: 'M3 21L4 16L17 3L21 7L8 20Z M14 6L18 10',

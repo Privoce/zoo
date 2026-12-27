@@ -44,7 +44,7 @@ test('without a configured inbox the library is anonymous and read-only', async 
     const { tools } = await client.listTools()
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      path === '/mcp' ? ['capi_subscription', 'show_zoo'] : ['capi_subscription'],
+      path === '/mcp' ? ['capi_subscription', 'show_zoo', 'design_animal'] : ['capi_subscription'],
     )
     assert.equal(tools[0].annotations.readOnlyHint, true)
     const result = await client.callTool({ name: tools[0].name, arguments: {} })
@@ -113,6 +113,86 @@ test('show_zoo opens the requested canvas in chat and links to the same view in 
   }
   const capi = await connect('/mcp/capi')
   await assert.rejects(capi.readResource({ uri }))
+})
+
+test('design_animal returns only the requested edits and a browser preview without publishing', async (t) => {
+  const submitted = []
+  const { connect, request, base } = await serve(t, true, undefined, {
+    submit: async (card) => submitted.push(card),
+  })
+  const before = await (await request('/mcp')).json()
+  const client = await connect('/mcp')
+  const name = 'design_animal'
+  const { tools } = await client.listTools()
+  const tool = tools.find((t) => t.name === name)
+  const viewer = tools.find((t) => t.name === 'show_zoo')
+  assert.deepEqual(tool.annotations, {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  })
+  assert.equal(tool.inputSchema.additionalProperties, false)
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['color', 'name', 'sketch', 'species'])
+  assert.deepEqual(tool._meta.securitySchemes, [{ type: 'noauth' }])
+  assert.equal(tool._meta.ui.resourceUri, viewer._meta.ui.resourceUri)
+  assert.equal(tool._meta['openai/outputTemplate'], tool._meta.ui.resourceUri)
+  const call = (args) => client.callTool({ name, arguments: args })
+  const sketch = `function drawAnimal(p,z) {
+    p.fill(z.color)
+    p.ellipse(0,0,72,60 + p.sin(z.t))
+    p.fill('#111111')
+    p.circle(-14 + z.gazeX,0,6)
+    p.circle(14 + z.gazeX,0,6)
+  }`
+  for (const args of [
+    { name: '小 石头', species: 'fox', color: 'FfaAbB' },
+    { sketch },
+    { name: 'Pip' },
+    { color: '#AACCEE' },
+    { species: 'panda' },
+  ]) {
+    const result = await call(args)
+    assert.ok(!result.isError, result.content[0].text)
+    const { view, design, url } = result.structuredContent
+    assert.equal(view, 'design')
+    assert.deepEqual(design, { ...args, ...(args.color && { color: '#' + args.color.slice(-6).toLowerCase() }) })
+    const preview = new URL(url)
+    assert.equal(preview.origin, base)
+    assert.equal(preview.pathname, '/viewer.html')
+    assert.equal(preview.search, '')
+    assert.doesNotMatch(url, /[\s()<>\[\]]/)
+    const params = new URLSearchParams(preview.hash.slice(1))
+    assert.equal(params.get('design'), '1')
+    for (const [key, value] of Object.entries(design)) {
+      assert.equal(params.get(key), key === 'color' ? value.slice(1) : value)
+    }
+    assert.ok(result.content[0].text.includes('](' + url + ')'))
+    assert.match(result.content[0].text, /Save/)
+  }
+  for (const args of [
+    {},
+    { name: '' },
+    { name: 'Capybara' },
+    { name: 'HAn_su' },
+    { name: 'Ｃａｐｉ' },
+    { name: '<script>' },
+    { name: 'a'.repeat(13) },
+    { color: '#deadbeef' },
+    { species: 'unknown' },
+    { name: 'Pip', target: 'creator_suhan1996' },
+    { name: 'Pip', confirmPublic: true },
+    { name: 'Pip', sketch: 'function drawAnimal(p,z) { window.alert("private details") }' },
+    { sketch: 'x'.repeat(8193) },
+    { sketch: 'function drawAnimal(p,z) { /*' + '星'.repeat(2800) + '*/ p.circle(0,0,10) }' },
+  ]) {
+    const result = await call(args)
+    assert.equal(result.isError, true)
+    assert.equal(result.structuredContent, undefined)
+    assert.doesNotMatch(JSON.stringify(result.content), /private details|viewer\.html/)
+  }
+  assert.deepEqual(submitted, [])
+  assert.deepEqual(await (await request('/mcp')).json(), before)
 })
 
 test('each reviewed creator has the same public data in the UI, static files and named MCP', async (t) => {
@@ -224,7 +304,7 @@ test('only the library can preview and queue a new public guest card, with expli
   const tools = (await client.listTools()).tools
   assert.deepEqual(
     tools.map((t) => t.name),
-    ['capi_subscription', 'submit_character', 'show_zoo'],
+    ['capi_subscription', 'submit_character', 'show_zoo', 'design_animal'],
   )
   assert.equal(tools[1].annotations.readOnlyHint, false)
   assert.equal(tools[1].annotations.idempotentHint, true)

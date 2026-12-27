@@ -1,7 +1,7 @@
 import { App } from './mcp-app.js'
 
 // This module runs in the host's sandbox, at a different origin from Zoo.
-// Only the view name crosses the bridge. Adoption and appearance stay here.
+// The host can propose a draft. The user's edits, saves and adoptions stay here.
 const app = new App(
   { name: 'Zoo', version: '1.0.0' },
   { availableDisplayModes: ['inline', 'fullscreen'] },
@@ -14,21 +14,24 @@ function localChoices() {
     const store = window.localStorage
     store.setItem('zoo:probe', '1')
     store.removeItem('zoo:probe')
-    return store
+    return { storage: store, sessionOnly: false }
   } catch {
     // Some hosts provide an opaque origin. Keep the canvas usable for this view.
     const values = new Map()
     return {
-      getItem: (key) => values.get(key) ?? null,
-      setItem: (key, value) => values.set(key, value),
-      removeItem: (key) => values.delete(key),
+      sessionOnly: true,
+      storage: {
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, value),
+        removeItem: (key) => values.delete(key),
+      },
     }
   }
 }
 
 const widget = {
   origin,
-  storage: localChoices(),
+  ...localChoices(),
   view: 'zoo',
   async open(url) {
     if (!/^https?:\/\//i.test(url)) return
@@ -38,8 +41,26 @@ const widget = {
   },
 }
 
-function show(view) {
-  if (!['zoo', 'library', 'gallery'].includes(view) || widget.view === view) return
+// A host may deliver the same result through MCP Apps and OpenAI globals.
+// An explicit new tool call can reopen even an identical, dismissed draft.
+let lastDesign
+function show(output) {
+  const view = output?.view
+  if (view === 'design') {
+    const draft = output.design
+    if (
+      lastDesign &&
+      draft &&
+      Object.keys(lastDesign).length === Object.keys(draft).length &&
+      Object.keys(lastDesign).every((key) => Object.hasOwn(draft, key) && lastDesign[key] === draft[key])
+    )
+      return
+    lastDesign = draft
+  } else {
+    if (!['zoo', 'library', 'gallery'].includes(view) || widget.view === view) return
+    lastDesign = undefined
+  }
+  widget.design = lastDesign
   widget.view = view
   window.dispatchEvent(new CustomEvent('zoo:view', { detail: view }))
 }
@@ -53,10 +74,15 @@ function fit() {
   return app.sendSizeChanged({ height })
 }
 
-app.ontoolresult = ({ structuredContent }) => show(structuredContent?.view)
-app.onhostcontextchanged = fit
-window.addEventListener('openai:set_globals', (event) => show(event.detail?.globals?.toolOutput?.view))
-show(window.openai?.toolOutput?.view)
+app.addEventListener('toolinput', () => {
+  lastDesign = undefined
+})
+app.addEventListener('toolresult', ({ structuredContent, isError }) => {
+  if (!isError) show(structuredContent)
+})
+app.addEventListener('hostcontextchanged', fit)
+window.addEventListener('openai:set_globals', (event) => show(event.detail?.globals?.toolOutput))
+show(window.openai?.toolOutput)
 
 async function start() {
   try {

@@ -3,12 +3,8 @@ import { gazeFor, species, portrait } from './animals.js'
 import { isCreatorName } from './author.js'
 import { readAnimals } from './client.js'
 import { clamp } from './field.js'
+import { chatPrompt } from './design.js'
 
-export function layout(w) {
-  const slim = w < 680
-  const pane = slim ? w : Math.min(w * 0.58, 476)
-  return { pane, slim, left: w - pane }
-}
 export function panels({
   p,
   state: s,
@@ -322,46 +318,81 @@ export function panels({
           d.busy = false
         }
       }
-      const columns = h < 700 ? 6 : 4
-      const cell = l / columns
-      const row = cell * 0.83
-      const keys = Object.keys(species)
-      const grid = row * Math.ceil(keys.length / columns)
-      preview([draft], clamp(h - top - grid - 269, 124, 264))
-      label(s.error || titleFor(draft), r, y + 10, 12, {
-        align: 'right',
-        mono: !s.error,
-        color: s.error ? spot : muted,
-        max: l - 52,
-      })
-      input('name', L('Name', '名字'), d.name, (name) => (d.name = name), { max: 12, submit: save })
-      keys.forEach((key, i) => {
-        const px = x + (i % columns) * cell
-        const py = y + Math.floor(i / columns) * row
-        const animal = { name: draft.name, species: key, color: colorFor(key) }
-        const hot = hit('animal-' + key, titleFor(animal), px, py, cell, row, () => {
-          d.species = key
-          d.sketch = undefined
-          s.error = ''
+      if (d.fromChat) {
+        title = L('My character', '我的动物')
+        const room = clamp(h - top - 180, 100, Math.min(410, l * 1.08))
+        preview([draft], room)
+        label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
+        gap(40)
+        button(L('Save', '保存'), save, { primary: true })
+        gap(8)
+        block(
+          s.error ||
+            (s.widget?.sessionOnly
+              ? L('Changes last only in this view.', '更改仅在当前画布打开时保留。')
+              : L('Ask for changes in chat or save here.', '可以继续在对话里调整，也可以在这里保存。')),
+          { size: 13, color: s.error ? spot : muted },
+        )
+      } else {
+        const columns = h < 700 ? 6 : 4
+        const cell = l / columns
+        const row = cell * 0.83
+        const keys = Object.keys(species)
+        const grid = row * Math.ceil(keys.length / columns)
+        preview([draft], clamp(h - top - grid - 269, 124, 264))
+        label(s.error || titleFor(draft), r, y + 10, 12, {
+          align: 'right',
+          mono: !s.error,
+          color: s.error ? spot : muted,
+          max: l - 52,
         })
-        const active = !draft.sketch && key === draft.species
-        if (active || hot) {
-          box(px, py, cell, row, wash)
-          rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
+        input('name', L('Name', '名字'), d.name, (name) => (d.name = name), { max: 12, submit: save })
+        keys.forEach((key, i) => {
+          const px = x + (i % columns) * cell
+          const py = y + Math.floor(i / columns) * row
+          const animal = { name: draft.name, species: key, color: colorFor(key) }
+          const hot = hit('animal-' + key, titleFor(animal), px, py, cell, row, () => {
+            d.species = key
+            d.sketch = undefined
+            s.error = ''
+          })
+          const active = !draft.sketch && key === draft.species
+          if (active || hot) {
+            box(px, py, cell, row, wash)
+            rule(px, py + row, px + cell, py + row, active ? ink : line, active ? 1.8 : 1)
+          }
+          portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, {}, 0, 0, 0)
+        })
+        y += grid + 20
+        button(L('Save', '保存'), save, { primary: true })
+        if (s.widget) {
+          gap(10)
+          block(
+            L(
+              'Try asking ChatGPT “Make me a mint fox named Pip.”',
+              '试着告诉 ChatGPT「把我的动物变成薄荷绿的狐狸，叫小满。」',
+            ),
+          )
+        } else {
+          button(
+            L('Copy for ChatGPT', '复制给 ChatGPT'),
+            async () => {
+              await clipboard(net.localFiles ? chatPrompt(location.origin, location.origin) : chatPrompt())
+              notify(L('Paste into ChatGPT', '粘贴到 ChatGPT'))
+            },
+            { compact: true },
+          )
+          button(
+            L('Use .js', '使用 .js'),
+            () => {
+              if (d.busy) return
+              checkOriginal()
+              chooseFile(loadSketch)
+            },
+            { compact: true },
+          )
         }
-        portrait(p, animal, px + cell / 2, py + row / 2, row * 0.64, s.t, {}, 0, 0, 0)
-      })
-      y += grid + 20
-      button(L('Save', '保存'), save, { primary: true })
-      button(
-        L('Use .js', '使用 .js'),
-        () => {
-          if (d.busy) return
-          checkOriginal()
-          chooseFile(loadSketch)
-        },
-        { compact: true },
-      )
+      }
     }
     if (
       [
@@ -412,7 +443,6 @@ export function panels({
         clipboard,
         ability,
         local,
-        chooseFile,
       })
     }
     if (page === 'confirm') {
@@ -429,7 +459,7 @@ export function panels({
         thumb = (rail * rail) / (rail + s.limit)
       box(w - 6, top + ((rail - thumb) * s.scroll) / s.limit, 2, thumb, muted)
     }
-    const inset = s.trail.length ? 39 : 0
+    const inset = s.trail.length || s.drawer ? 39 : 0
     if (inset) {
       const hot = ui.hit('back', L('Back', '返回'), x - 10, headerY - 22, 44, 44, back)
       glyph('left', x + 10, headerY, 20, hot ? spot : ink)

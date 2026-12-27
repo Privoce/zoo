@@ -1,44 +1,89 @@
-import { L, toggleLanguage } from './i18n.js'
+import { L, language, setLanguage } from './i18n.js'
 
-// The public pages enter the viewer. In an open Zoo, use its current local
-// character and library without reloading the canvas.
+// All settings pages use the same edge and width, including nested animal panels.
+export function layout(w) {
+  const slim = w < 680
+  const pane = slim ? w : Math.min(w * 0.58, 476)
+  return { pane, slim, left: w - pane }
+}
+
 export function settings(p, ui, state, visit = (key) => location.assign('/viewer.html?' + key)) {
-  const title = L('Settings', '设置')
-  const choices = [
-    { key: 'library', name: L('Library', '动物库'), run: () => visit('library') },
-    { key: 'mine', name: L('My character', '我的动物'), run: () => visit('mine') },
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const title = () => (state.settings === 'language' ? L('Language', '语言') : L('Settings', '设置'))
+  const root = [
+    { key: 'library', name: () => L('Library', '动物库') },
+    { key: 'mine', name: () => L('My character', '我的动物') },
+    { key: 'language', name: () => L('Language', '语言') },
   ]
-  if (state.landing)
-    choices.push({ key: 'chatgpt', name: L('ChatGPT setup', '连接 ChatGPT'), run: () => visit('chatgpt') })
-  if (!state.widget)
-    choices.push({ key: 'language', name: L('Switch to Chinese', '切换为英文'), run: toggleLanguage })
-
-  function close() {
-    state.settings = false
+  if (!state.widget) root.push({ key: 'chatgpt', name: () => L('ChatGPT setup', '连接 ChatGPT') })
+  const languages = [
+    { key: 'en', name: () => 'English' },
+    { key: 'zh', name: () => '中文' },
+  ]
+  const choices = () => (state.settings === 'language' ? languages : root)
+  let began = 0
+  let start = 0
+  function progress() {
+    const end = state.settings ? 1 : 0
+    if (still || start === end) return end
+    const t = Math.min(1, (performance.now() - began) / (end ? 230 : 165))
+    return end + (start - end) * (1 - t) ** 3
+  }
+  function slide(show) {
+    start = progress()
+    began = performance.now()
+    state.settings = show ? 'root' : ''
     state.focus = null
   }
-
-  function choose(item) {
-    close()
-    item.run()
+  function close() {
+    if (state.settings) slide(false)
+    else state.focus = null
   }
-
+  function restore() {
+    // Returning from another drawer page does not replay the entrance.
+    start = 1
+    state.settings = 'root'
+    state.focus = null
+  }
+  function choose(key) {
+    state.focus = null
+    if (key === 'close') return close()
+    if (key === 'back') return restore()
+    if (key === 'language') {
+      state.settings = key
+      return
+    }
+    if (state.settings === 'language') {
+      setLanguage(key)
+      state.language = language()
+      return
+    }
+    start = 0
+    state.settings = ''
+    visit(key)
+  }
   function keydown(e) {
     if (!state.settings) {
       if (state.focus !== 'settings' || !['Enter', ' ', 'ArrowDown'].includes(e.key)) return false
-      state.settings = true
-      state.focus = e.key === 'ArrowDown' ? choices[0].key : null
+      slide(true)
+      if (e.key === 'ArrowDown') state.focus = root[0].key
     } else {
-      const i = choices.findIndex((item) => item.key === state.focus)
+      const keys = choices().map(({ key }) => key)
+      if (state.settings === 'language') keys.push('back')
+      keys.push('close')
+      const i = keys.indexOf(state.focus)
       if (e.key === 'Escape') {
-        close()
-        state.focus = 'settings'
+        if (state.settings === 'language') restore()
+        else {
+          close()
+          state.focus = 'settings'
+        }
       } else if (['Tab', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
         const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)
-        const next = back ? (i <= 0 ? choices.length - 1 : i - 1) : (i + 1) % choices.length
-        state.focus = choices[next].key
+        const next = back ? (i <= 0 ? keys.length - 1 : i - 1) : (i + 1) % keys.length
+        state.focus = keys[next]
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if (i >= 0) choose(choices[i])
+        if (i >= 0) choose(keys[i])
       } else return false
     }
     e.preventDefault()
@@ -46,43 +91,65 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   }
 
   function draw(right, cy) {
-    const { ink, paper, spot, muted } = state.theme
+    const { ink, paper, spot, line } = state.theme
+    const amount = progress()
     const size = p.width < 600 ? 15 : 17
-    const left = right - ui.width(title, size, 550) - 23
-    if (state.settings) {
-      // The first click elsewhere dismisses the menu without touching an animal.
-      ui.reset()
-      ui.hit('outside', L('Dismiss', '收起'), 0, 0, p.width, p.height, close)
+    if (!state.settings) {
+      const left = right - ui.width(title(), size, 550) - 23
+      const hot = ui.hit('settings', title(), left - 10, cy - 22, right - left + 20, 44, () => slide(true))
+      ui.label(title(), left, cy, size, { weight: 550, color: hot ? spot : ink })
+      ui.glyph('right', right - 7, cy, 16, hot ? spot : ink)
+      if (!amount) return
     }
-    const hot = ui.hit('settings', title, left - 10, cy - 22, right - left + 20, 44, () => {
-      if (state.settings) close()
-      else {
-        state.settings = true
-        state.focus = null
-      }
-    })
-    const color = hot || state.settings ? spot : ink
-    ui.label(title, left, cy, size, { weight: 550, color })
-    ui.glyph(state.settings ? 'up' : 'down', right - 7, cy, 16, color)
-    if (!state.settings) return
-    const width = Math.min(218, right - 12)
-    const x = right - width
-    const top = cy + 24
-    const height = Math.min(48, (p.height - top - 8) / choices.length)
-    ui.box(x, top, width, choices.length * height, ink)
-    choices.forEach((item, i) => {
-      const y = top + i * height
-      const baseline = y + height / 2
-      const active = ui.hit(item.key, item.name, x, y, width, height, () => choose(item))
-      if (i) ui.rule(x + 15, y, right - 15, y, muted, 0.7)
-      if (item.key === 'language') {
-        ui.label(L('Language', '语言'), x + 15, baseline, 15, { color: paper })
-        ui.label(L('中文', 'English'), right - 15, baseline, 14, { align: 'right', color: active ? spot : paper })
-      } else {
-        ui.label(item.name, x + 15, baseline, 15, { color: paper })
-        ui.glyph('right', right - 23, baseline, 16, active ? spot : paper)
-      }
+
+    const { pane, slim } = layout(p.width)
+    const left = p.width - pane * amount
+    const inset = slim ? 21 : 31
+    const x = left + inset
+    const r = left + pane - inset
+    const top = Math.max(0, -p.canvas.getBoundingClientRect().top)
+    const height = Math.min(p.height, innerHeight)
+    const header = Math.min(slim ? 78 : 92, height * 0.25)
+    const items = choices()
+    const row = Math.min(66, (height - header) / items.length)
+    // Pointer regions move with the drawer. A dismissal cannot accidentally
+    // activate an animal underneath it.
+    if (state.settings) {
+      ui.reset()
+      ui.hit('outside', L('Dismiss', '收起'), 0, top, left, height, close)
+    }
+    ui.hit('outside', title(), left, top, pane, height, () => {})
+    ui.box(left, top, pane, height, paper)
+    if (!slim || amount < 1) ui.rule(left + 0.5, top, left + 0.5, top + height, ink, 0.8)
+    const nested = state.settings === 'language'
+    const centerY = top + header / 2
+    if (nested) {
+      const back = ui.hit('back', L('Back', '返回'), x - 10, centerY - 22, 44, 44, restore)
+      ui.glyph('left', x + 10, centerY, 20, back ? spot : ink)
+    }
+    const closing = state.settings && ui.hit('close', L('Close', '关闭'), r - 37, centerY - 21, 46, 42, close)
+    ui.label(title(), x + (nested ? 39 : 0), centerY, slim ? 26 : 30, { weight: 550 })
+    ui.glyph('cross', r - 12, centerY, 25, closing ? spot : ink)
+    ui.rule(x, top + header - 1, r, top + header - 1, ink)
+    items.forEach((item, i) => {
+      const y = top + header + i * row
+      const center = y + row / 2
+      const active = state.settings && ui.hit(item.key, item.name(), left, y, pane, row, () => choose(item.key))
+      const color = active ? spot : ink
+      ui.label(item.name(), x, center, 17, { color, weight: 520 })
+      if (!nested) ui.glyph('right', r - 10, center, 20, color)
+      else if (item.key === language()) ui.glyph('check', r - 10, center, 20, spot)
+      ui.rule(x, y + row, r, y + row, line, 0.8)
     })
   }
-  return { draw, keydown, close, title }
+  return {
+    draw,
+    progress,
+    keydown,
+    close,
+    restore,
+    get title() {
+      return title()
+    },
+  }
 }

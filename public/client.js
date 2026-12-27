@@ -503,5 +503,5 @@ export function client({ change, notify, storage = localStorage, widget }) {
     nextPull = 0
     schedule()
   })
-  return { start, refresh, api, download, importFile, gallery }
+  return { start, refresh, api, download, importFile, gallery, localFiles }
 }

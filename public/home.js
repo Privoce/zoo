@@ -1,53 +1,28 @@
 import { gazeFor, portrait, species } from './animals.js'
 import { starterAnimal } from './starter.js'
-import { press, paper } from './press.js'
+import { paper } from './press.js'
 import { language, L } from './i18n.js'
-import { settings } from './settings.js'
+import { chatPrompt } from './design.js'
 
 const library = 'https://zoo-mcp-library.vercel.app/mcp'
 document.documentElement.lang = language()
 document.title = L('Zoo · MCP Library', 'Zoo · MCP 动物库')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const handle = new URLSearchParams(location.hash.slice(1)).get('creator') || 'suhan1996'
-let visitor = { name: 'Capybara', species: 'capybara', color: species.capybara[1] },
-  author = 'suhan1996',
-  endpoint = library
-fetch('/creators.json', { credentials: 'omit' })
-  .then((r) => r.json())
-  .then((list) => {
-    const entry = list.find((a) => a.author.handle === handle)
-    if (!entry) return
-    author = entry.author.handle
-    visitor = entry.animal
-    if (author !== 'suhan1996') endpoint = library + '/creator_' + author
-  })
-  .catch(() => {})
-
-new window.p5((p) => {
-  const state = { theme: paper, landing: true }
-  let c,
-    ui,
-    copyRect,
-    menu,
-    guest,
+// The landing scene and the viewer share their canvas and settings drawer.
+export function landing(p, ui, state, menu) {
+  const c = p.drawingContext
+  let guest,
     pet,
     pointer,
     petting = 0,
     feedback = 0,
     copiedForChat = false,
     joy = -5
-  const order = ['copy', 'chatgpt', 'settings', 'guest', 'pet']
-  const chat = () => copy(true)
-  const inside = (rect, x, y) =>
-    rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h
+  let endpoint = library
   const over = (a, x, y) => a && Math.hypot(x - a.x, y - a.y) < a.d * 0.59
   async function copy(forChat = false) {
-    const value = forChat
-      ? L(
-          `Open ${endpoint} in the built-in browser. If unavailable, give me a link to play.`,
-          `请用内置浏览器打开 ${endpoint} 。如果没有内置浏览器，请给我可以直接玩的链接。`,
-        )
-      : endpoint
+    const value = forChat ? chatPrompt(endpoint) : endpoint
     try {
       await navigator.clipboard.writeText(value)
       copiedForChat = forChat
@@ -59,60 +34,12 @@ new window.p5((p) => {
       )
     }
   }
-  p.setup = () => {
-    p.pixelDensity(Math.min(devicePixelRatio || 1, 2))
-    const canvas = p.createCanvas(innerWidth, innerHeight).elt
-    p.frameRate(still ? 12 : 40)
-    c = p.drawingContext
-    ui = press(p, state)
-    menu = settings(p, ui, state)
-    canvas.tabIndex = 0
-    canvas.setAttribute('role', 'application')
-    canvas.addEventListener('focus', () => (state.focus = canvas.matches(':focus-visible') ? 'copy' : ''))
-    canvas.addEventListener('blur', menu.close)
-    canvas.addEventListener('keydown', (e) => {
-      if (menu.keydown(e)) return
-      if (e.key === 'Tab') {
-        const next = order[order.indexOf(state.focus) + (e.shiftKey ? -1 : 1)]
-        if (!next) return
-        e.preventDefault()
-        state.focus = next
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        if (state.focus === 'guest') location.assign('/@' + author)
-        else if (state.focus === 'pet') joy = performance.now() / 1000
-        else if (state.focus === 'chatgpt') void chat()
-        else void copy()
-      }
-    })
-    const track = (e) => {
-      state.focus = null
-      if (!state.settings && e.type === 'pointermove' && pointer && !still && over(guest, e.clientX, e.clientY)) {
-        const travel = Math.hypot(e.clientX - pointer[0], e.clientY - pointer[1])
-        petting = Math.min(1, petting + Math.min(travel, 40) * 0.005)
-      }
-      pointer = [e.clientX, e.clientY]
-    }
-    const release = () => (pointer = null)
-    canvas.addEventListener('pointerdown', track)
-    canvas.addEventListener('pointermove', track)
-    canvas.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'touch') release()
-    })
-    canvas.addEventListener('pointercancel', release)
-    canvas.addEventListener('pointerleave', release)
-    window.addEventListener('blur', release)
-    canvas.addEventListener('click', (e) => {
-      const hit = ui.find(e.clientX, e.clientY)
-      if (hit) hit.fn()
-      else if (inside(copyRect, e.clientX, e.clientY)) void copy()
-      else if (over(guest, e.clientX, e.clientY)) location.assign('/@' + author)
-      else if (over(pet, e.clientX, e.clientY)) joy = performance.now() / 1000
-    })
-  }
-  p.windowResized = () => p.resizeCanvas(innerWidth, innerHeight)
-  p.draw = () => {
+  return function draw() {
+    const entry = state.library?.animals.find((item) => item.author?.handle === handle)
+    const author = entry?.author.handle || 'suhan1996'
+    endpoint = author === 'suhan1996' ? library : library + '/creator_' + author
+    const visitor = entry || { name: 'Capybara', species: 'capybara', color: species.capybara[1] }
+    const mine = state.me?.pet ?? starterAnimal
     const w = p.width,
       h = p.height,
       now = performance.now(),
@@ -120,7 +47,8 @@ new window.p5((p) => {
     const mobile = w < 610 && h > w,
       margin = Math.min(52, w * 0.05, h * 0.063)
     const logo = Math.max(22, Math.min(w * 0.054, h * 0.056, 55))
-    const [mx, my] = pointer || [-1, -1]
+    const mx = state.mx ?? -1,
+      my = state.my ?? -1
     c.fillStyle = paper.paper
     c.fillRect(0, 0, w, h)
     ui.logo(margin, margin, logo, t)
@@ -134,7 +62,7 @@ new window.p5((p) => {
     const lines = font < 11 ? endpoint.replace('/mcp', '\n/mcp').split('\n') : [endpoint]
     const dy = lines.length === 2 ? 19 : 0
     const baseline = bottom - 24 - dy
-    copyRect = { x: left - 6, y: baseline - 53, w: targetW + 12, h: 86 + dy }
+    ui.hit('copy', copyName, left - 6, baseline - 53, targetW + 12, 86 + dy, () => copy())
     const d = mobile
       ? Math.min(w * 0.35, (baseline - logo - margin) * 0.24)
       : Math.min(w * 0.182, (baseline - logo - margin) * 0.45, 308)
@@ -150,9 +78,14 @@ new window.p5((p) => {
       y: center + (mobile ? d * 0.83 : d * 0.14) + d * 0.042 * Math.sin(0.72 * t),
       d: d * (visitor.species === 'capybara' ? 1.055 : 0.89),
     }
+    if (!state.settings && pointer && !still && over(guest, mx, my)) {
+      const travel = Math.hypot(mx - pointer[0], my - pointer[1])
+      petting = Math.min(1, petting + Math.min(travel, 40) * 0.005)
+    }
+    pointer = state.mx == null ? null : [mx, my]
     petting = Math.max(0, petting - p.deltaTime / 1250)
     for (const [a, who] of [
-      [pet, starterAnimal],
+      [pet, mine],
       [guest, visitor],
     ]) {
       const track = pointer && !state.settings
@@ -167,7 +100,22 @@ new window.p5((p) => {
           color: paper.spot,
         })
     }
-    ui.reset()
+    for (const a of [guest, pet]) {
+      const radius = a.d * 0.55
+      const isPet = a === pet
+      ui.hit(
+        isPet ? 'pet' : 'guest',
+        isPet ? mine.name : visitor.name,
+        a.x - radius,
+        a.y - radius,
+        2 * radius,
+        2 * radius,
+        () => {
+          if (isPet) joy = performance.now() / 1000
+          else location.assign('/@' + author)
+        },
+      )
+    }
     const copied = feedback > now
     const chatCopied = copied && copiedForChat
     if (!state.settings)
@@ -175,7 +123,7 @@ new window.p5((p) => {
         chatCopied ? L('Paste into ChatGPT', '粘贴到 ChatGPT') : L('Copy for ChatGPT', '复制给 ChatGPT'),
         left + targetW,
         baseline - 36,
-        chat,
+        () => copy(true),
         {
           key: 'chatgpt',
           size: 14,
@@ -183,7 +131,7 @@ new window.p5((p) => {
           color: chatCopied ? paper.spot : paper.ink,
         },
       )
-    const hot = !state.settings && !ui.find(mx, my) && inside(copyRect, mx, my)
+    const hot = !state.settings && ui.find(mx, my)?.key === 'copy'
     const linkCopied = copied && !copiedForChat
     const ink = hot || linkCopied || focus === 'copy' ? paper.spot : paper.ink
     ui.label(
@@ -213,11 +161,6 @@ new window.p5((p) => {
     c.restore()
 
     menu.draw(w - margin, margin + logo / 2)
-    const hit = ui.find(mx, my)
-    state.hover = hit?.key
-    const link = hit ? hit.key !== 'outside' : hot || over(guest, mx, my) || over(pet, mx, my)
-    p.canvas.style.cursor = link ? 'pointer' : 'default'
-    const description = { guest: visitor.name, pet: starterAnimal.name }[focus] || copyName
-    ui.finish(state.settings ? menu.title : description)
+    return copyName
   }
-})
+}

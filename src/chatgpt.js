@@ -1,9 +1,39 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { z } from 'zod'
+import { species } from '../public/animals.js'
+import { designURL, validateDesign } from '../public/design.js'
 
 // MCP Apps hosts cache templates by URI. Bump this version for incompatible changes.
-const uri = 'ui://zoo/field-v1.html'
+const uri = 'ui://zoo/field-v2.html'
 const views = z.enum(['zoo', 'library', 'gallery'])
+const designInput = z.strictObject({
+  name: z.string().min(1).max(12).optional().describe('Name exactly as requested, in its original language.'),
+  species: z
+    .enum(Object.keys(species))
+    .optional()
+    .describe('Select a template, replacing the previous drawing. With a new sketch this is only a fallback.'),
+  color: z
+    .string()
+    .regex(/^#?[0-9a-fA-F]{6}$/)
+    .optional()
+    .describe('Translate the requested coat color to #RRGGBB.'),
+  sketch: z
+    .string()
+    .min(1)
+    .max(8192)
+    .optional()
+    .describe(
+      'For other animals or unique details, draw the whole animal as function drawAnimal(p,z) { ... }. ' +
+        'Use simple p5 shapes within ±50, z.color for the coat, z.gazeX and z.gazeY for eyes, z.t for subtle motion. ' +
+        'Only drawing calls and arithmetic. No setup, imports, browser access, comments with personal details or external data.',
+    ),
+})
+const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const widget = {
+  securitySchemes: [{ type: 'noauth' }],
+  ui: { resourceUri: uri },
+  'openai/outputTemplate': uri,
+}
 
 function template(origin) {
   return `<!doctype html>
@@ -40,7 +70,8 @@ export function registerZooViewer(server, base) {
   const meta = {
     ui,
     'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'] },
-    'openai/widgetDescription': 'Interactive Zoo canvas. Drag animals, browse the library, or adopt locally.',
+    'openai/widgetDescription':
+      'Interactive Zoo canvas. Preview your own animal, save it locally, or adopt animals.',
     'openai/widgetDomain': origin,
     'openai/widgetPrefersBorder': true,
     'openai/widgetCSP': { connect_domains: domains, resource_domains: domains, redirect_domains: domains },
@@ -57,11 +88,9 @@ export function registerZooViewer(server, base) {
         'Use when the user wants to see or play with Zoo in chat. Show the interactive p5.js canvas by default, the library to choose animals, or the gallery to preview them. Opening a view does not adopt or publish anything.',
       inputSchema: z.strictObject({ view: views.optional() }),
       outputSchema: z.strictObject({ view: views, url: z.url() }),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: readOnly,
       _meta: {
-        securitySchemes: [{ type: 'noauth' }],
-        ui: { resourceUri: uri },
-        'openai/outputTemplate': uri,
+        ...widget,
         'openai/toolInvocation/invoking': 'Opening Zoo…',
         'openai/toolInvocation/invoked': 'Zoo is ready',
       },
@@ -71,6 +100,53 @@ export function registerZooViewer(server, base) {
       return {
         structuredContent: { view, url },
         content: [{ type: 'text', text: `[Open Zoo in your browser](${url})` }],
+      }
+    },
+  )
+  registerAppTool(
+    server,
+    'design_animal',
+    {
+      title: 'Preview my Zoo animal',
+      description:
+        'Use when the user asks to create, rename, recolor or redesign their own Zoo animal. ' +
+        'Turn their description into a preview. Supply at least one field. Omit unchanged fields. ' +
+        'For revisions include the earlier draft fields too, as each preview can open in a fresh canvas. ' +
+        'Only the user can save the preview locally. Never use this to change adopted animals or publish.',
+      inputSchema: designInput,
+      outputSchema: z.strictObject({
+        view: z.literal('design'),
+        design: designInput.extend({
+          color: z
+            .string()
+            .regex(/^#[0-9a-f]{6}$/)
+            .optional(),
+        }),
+        url: z.url(),
+      }),
+      annotations: readOnly,
+      _meta: {
+        ...widget,
+        'openai/toolInvocation/invoking': 'Drawing your animal…',
+        'openai/toolInvocation/invoked': 'Preview ready',
+      },
+    },
+    (input) => {
+      let design
+      try {
+        design = validateDesign(input)
+      } catch (error) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: error.message }],
+        }
+      }
+      const url = designURL(origin, design)
+      return {
+        structuredContent: { view: 'design', design, url },
+        content: [
+          { type: 'text', text: `[Preview your animal in Zoo](${url}) and choose Save to keep it locally.` },
+        ],
       }
     },
   )

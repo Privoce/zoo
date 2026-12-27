@@ -179,17 +179,26 @@ async function openSettings(page) {
   const { text } = await label(page, /^(Settings|设置)$/)
   const entries =
     text === 'Settings'
-      ? ['Library', 'My character', 'Language', '中文']
-      : ['动物库', '我的动物', '语言', 'English']
+      ? ['Library', 'My character', 'Language', 'ChatGPT setup']
+      : ['动物库', '我的动物', '语言', '连接 ChatGPT']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const item of entries) assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
+  // Wait for the moving rows to reach their resting positions.
+  await page.waitForFunction((name) => {
+    const row = window.paintedText.find((item) => item.text === name)
+    const left = innerWidth < 680 ? 0 : innerWidth - Math.min(innerWidth * 0.58, 476)
+    return row && row.x < left + (innerWidth < 680 ? 57 : 67)
+  }, entries[0])
 }
 
 async function openLibrary(page) {
   await openSettings(page)
   await click(page, /^(Library|动物库)$/)
+  const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
+  for (const action of ['Import .js', '导入 .js', 'p5.js gallery', 'p5.js 画廊'])
+    assert.ok(!labels.includes(action), 'Library should hide ' + action)
 }
 
 async function settingsLink(page, item, query) {
@@ -425,8 +434,13 @@ async function languages() {
   }
   const switchTo = async (text) => {
     await openSettings(page)
-    const { x, y } = await label(page, text)
-    await Promise.all([page.waitForEvent('load'), page.touchscreen.tap(x, y)])
+    await click(page, /^(Language|语言)$/)
+    await click(page, text)
+    await label(page, text === 'English' ? 'Language' : '语言')
+    await page.keyboard.press('Escape')
+    await label(page, text === 'English' ? 'My character' : '我的动物')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !window.paintedText.some((item) => /^(Library|动物库)$/.test(item.text)))
   }
 
   const emptyYuzuFeed = async (zh) => {
@@ -726,14 +740,11 @@ async function narrowKeyboard() {
   const field = page.locator('canvas')
   assert.match(await field.getAttribute('aria-label'), /Milo \(yours\)/)
   await openSettings(page)
-  await click(page, 'Settings')
-  await home(page)
-  await openSettings(page)
-  await tap(page, { x: 12, y: 552 })
+  await tap(page, { x: 288, y: 39 })
   await home(page)
   await openSettings(page)
   await page.keyboard.press('Escape')
-  await nextPaint(page)
+  await page.waitForFunction(() => window.paintedText.length === 1)
   assert.equal(await field.getAttribute('aria-label'), 'Settings')
   assert.deepEqual(await page.evaluate(() => window.paintedText.map((t) => t.text)), ['Settings'])
   for (const target of ['Milo', 'Capybara', 'Settings', 'Milo']) {
@@ -794,6 +805,84 @@ async function narrowKeyboard() {
   assert.equal(await page.locator('input:focus').getAttribute('aria-label'), 'URL')
   await page.keyboard.press('Shift+Tab')
   assert.equal(await page.locator('input:focus').getAttribute('aria-label'), 'GitHub username')
+}
+
+async function designDraft() {
+  const page = await canvas(390, 844)
+  const viewer = base + '/viewer.html'
+  const preview = viewer + '#design=1&name=Pip&species=fox&color=91d9bd'
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
+  await page.goto(preview)
+  await label(page, 'My character')
+  await label(page, 'Pip')
+  await label(page, 'Save')
+  await surface(page)
+  await photo(page, 'chat-design-mobile')
+  const initial = await stored()
+  assert.deepEqual(initial.pet, starterAnimal)
+  assert.equal(page.url(), viewer, 'The preview fragment is consumed on arrival')
+  await page.keyboard.press('Escape')
+  await home(page)
+  assert.deepEqual(await stored(), initial)
+
+  await page.goto(preview)
+  await label(page, 'Pip')
+  await click(page, 'Save')
+  await home(page, ['Capybara', 'Pip'])
+  const pet = { name: 'Pip', species: 'fox', color: '#91d9bd' }
+  assert.deepEqual(await stored(), { ...initial, pet })
+  assert.equal(page.url(), viewer)
+  await page.reload()
+  await home(page, ['Capybara', 'Pip'])
+
+  // A follow-up chat edit can recolor the saved fox without resending its species or name.
+  await page.goto(viewer + '#design=1&color=be91d9')
+  await label(page, 'Pip')
+  assert.deepEqual((await stored()).pet, pet)
+  await click(page, 'Save')
+  await home(page, ['Capybara', 'Pip'])
+  assert.deepEqual(await stored(), { ...initial, pet: { ...pet, color: '#be91d9' } })
+  assert.equal(page.url(), viewer)
+}
+
+async function drawerPages() {
+  for (const [width, height] of [
+    [1280, 780],
+    [375, 710],
+  ]) {
+    const page = await canvas(width, height)
+    await mockClipboard(page)
+    await page.goto(base)
+    const firstCanvas = await page.locator('canvas').elementHandle()
+    await openSettings(page)
+    await photo(page, 'settings-' + width)
+    const left = width < 680 ? 0 : width - 476
+    const x = left + (width < 680 ? 31 : 41)
+    const y = width < 680 ? 39 : 46
+    for (const [row, inside] of [
+      ['Library', 'Yuzu'],
+      ['My character', 'Appearance'],
+      ['Language', 'English'],
+      ['ChatGPT setup', 'Copy link & open Plugins'],
+    ]) {
+      await click(page, row)
+      await label(page, inside)
+      if (row === 'My character') {
+        await click(page, 'Appearance')
+        await click(page, 'Copy for ChatGPT')
+        assert.match(await page.evaluate(() => window.copied), /#design=1&species=fox/)
+        await tap(page, { x, y })
+        await label(page, inside)
+      }
+      if (row === 'Language') await photo(page, 'language-' + width)
+      await tap(page, { x, y })
+      await label(page, 'Settings')
+      await label(page, 'My character')
+      assert.equal(await firstCanvas.evaluate((el) => el === document.querySelector('canvas')), true)
+    }
+    await tap(page, { x: width - (width < 680 ? 33 : 43), y })
+    await home(page)
+  }
 }
 
 async function staleAppearance() {
@@ -875,9 +964,11 @@ async function exchangeSketch() {
   await reader.goto(base + '/viewer.html')
   async function receive(source) {
     await openLibrary(reader)
-    const picker = reader.waitForEvent('filechooser')
-    await click(reader, 'Import .js')
-    await (await picker).setFiles({ name: 'sketch.js', mimeType: 'text/javascript', buffer: Buffer.from(source) })
+    await reader.locator('canvas').evaluate((canvas, source) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File([source], 'sketch.js', { type: 'text/javascript' }))
+      canvas.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+    }, source)
   }
   for (let i = 0; i < 2; i++) {
     await receive(sketch + '\nwindow.executedImportedScript = true')
@@ -1078,10 +1169,6 @@ async function artists() {
   }
   await exportExample('Yuzu')
   const code = await exportExample('Sumi')
-  await page.goto(base + '/viewer.html')
-  await home(page)
-  await openLibrary(page)
-  await click(page, 'p5.js gallery')
   await home(page, ['Capybara', 'Milo', 'Sumi', 'Vela', 'Yuzu'])
   await openLibrary(page)
   await click(page, 'Leave gallery')
@@ -1158,6 +1245,8 @@ try {
   assert.equal(founder.animal.species, 'capybara')
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')
+  await designDraft()
+  await drawerPages()
   await readopt(desktop, mobile)
   await adoption()
   await legacyAdoption()

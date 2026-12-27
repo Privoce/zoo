@@ -6,7 +6,9 @@
 https://zoo-mcp-library.vercel.app/mcp
 ```
 
-**ChatGPT 桌面版**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到 Work 或 Codex 对话。也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
+**在 ChatGPT 里设计你的动物**　在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到对话，告诉它「把我的动物变成一只薄荷绿的小狐狸，叫小满」。可以接着说「耳朵再短一点」。打开预览，满意后点「保存」。[试试狐狸预览](https://zoo-mcp-library.vercel.app/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
+
+**ChatGPT 桌面版**　也可以直接发这一句，在[内置浏览器](https://learn.chatgpt.com/docs/browser)里玩，无需安装插件。
 
 ```text
 请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp
@@ -18,13 +20,13 @@ https://zoo-mcp-library.vercel.app/mcp
 
 无需注册或登录 Zoo。在支持本地文件和命令的 AI 软件里，可以说「在本地运行这个 Zoo」。首次使用时，AI 从 Zoo Library 取回文件，再在本机启动 p5.js 画布。连接 MCP 本身不会静默安装程序。
 
-点右上角的「设置」可以打开「动物库」或「我的动物」。Zoo 默认跟随本机浏览器的语言，在「设置 → 语言」里可以切换中英文。选择只保存在当前浏览器，切回本机语言就恢复自动选择。
+点右上角的「设置」，在右侧滑出的面板内浏览「动物库」「我的动物」「语言」和「连接 ChatGPT」。左箭头返回上一级，× 关闭面板。Zoo 默认跟随本机浏览器的语言，切换中英文只影响本地界面，切回本机语言就恢复自动选择。
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
 在[你的 Zoo](https://zoo-mcp-library.vercel.app/viewer.html) 里，用鼠标或手指就能把任意动物拖到喜欢的位置。布局只在当前画布生效，刷新后恢复默认排列。
 
-**Milo 是你的。** 这只英短蓝猫有一双琥珀色的眼睛，光标靠近时会专注地看着它。点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。形象保存在本地 `mine.js`。
+**Milo 是你的。** 这只英短蓝猫有一双琥珀色的眼睛，光标靠近时会专注地看着它。点它可以改形象、分享链接。其他操作收在「•••」里。也可以直接告诉 AI「把我的动物改成一只雾蓝色的短尾鹿，叫 Echo」。网页保存在当前浏览器，本地包保存到 `mine.js`。如果聊天组件禁用存储，选择只在当前画布打开时有效。
 
 **Capybara 是 [Han Su](https://zoo-mcp-library.vercel.app/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
@@ -42,7 +44,7 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ![Sumi 和 Vela 在同一张 p5 画布上与 Milo 和 Capybara 相遇](docs/screens/gallery.gif)
 
-Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地打开「动物库 → p5.js 画廊」试试看。预览不会自动领养。退出画廊后，已领养的动物会留下。
+Sumi 的身体由一束墨线构成。Vela 用半透明的曲线呼吸。橘猫 Yuzu 的额头上有三道淡淡的虎斑，耳朵偶尔会抖一下。它们各有一段独立的 `drawAnimal(p, z)`，可以和其他作者的作品一起生活在同一张画布上。在本地 Zoo 地址后加 `?gallery` 可以打开画廊。预览不会自动领养。退出画廊后，已领养的动物会留下。
 
 把 Zoo 格式的 `.js` 拖进画布可以添加访客。想用自己的作品替换 Milo，点「形象 → 使用 .js」，预览后保存。点「••• → 导出 .js」可以得到一份独立运行的 p5.js 草图。也可以直接告诉 Codex「参考本地 sumi.js，用我自己的代码画一只会随着光标转身的动物，先让我预览」。
 

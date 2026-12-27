@@ -8,6 +8,8 @@ https://zoo-mcp-library.vercel.app/mcp
 
 ## 在 ChatGPT 里打开
 
+设计自己的动物时，点官网的「复制给 ChatGPT」并粘贴到对话里。描述想要的动物，例如「把我的动物变成一只薄荷绿的小狐狸，叫小满」。想调整可以接着说「让耳朵短一点」。查看预览，满意后点「保存」。如果没有连接 Zoo，可以点对话里的预览链接，在同一个浏览器里保存。已连接的用户可以直接对 `@Zoo` 说这些话。
+
 在[官网](https://zoo-mcp-library.vercel.app/)点「复制给 ChatGPT」，粘贴到桌面版 Work 或 Codex 对话中。也可以直接说「请用内置浏览器打开 https://zoo-mcp-library.vercel.app/mcp 」。支持[内置浏览器](https://learn.chatgpt.com/docs/browser)时，可以和 ChatGPT 一起看画布。其他客户端可以直接点链接玩。
 
 ## 把 Zoo 嵌入聊天消息
@@ -50,6 +52,7 @@ codex mcp add zoo --url https://zoo-mcp-library.vercel.app/mcp
 ## MCP 提供什么
 
 - Zoo Library 的 `show_zoo` 只接受可选参数 `view`，取值为 `zoo`、`library` 或 `gallery`。兼容 MCP Apps 的宿主根据 `_meta.ui.resourceUri` 加载画布，其他客户端可用返回的网页链接。
+- `design_animal` 用 `name`、`species`、`color`、`sketch` 中至少一个字段生成个人形象预览。MCP 校验收到的设计并返回预览，服务器不保存草稿。只有点「保存」才会改变本地动物。链接中 # 后面的名字、颜色和绘图数据对收到链接的人可见，打开链接时浏览器不会将这些字段发给网站。
 
 - `prompts/get` 中的 `zoo` 和初始化说明都来自 Zoo Prompt。它也随本地包提供。
 - `capi_subscription` 是无需参数的只读工具。它返回清单、个人模板、p5 源文件和 Capybara 的 RSS 地址。客户端还可以单独读取资源。
