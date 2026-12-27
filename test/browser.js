@@ -203,13 +203,11 @@ async function openSettings(page) {
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
-  const privacy = text === 'Settings' ? 'Your saves stay on this device.' : '存档只保存在本机。'
-  const last = await label(page, privacy)
-  const credit = await label(page, 'VoceSpace')
-  assert.ok(last.y > credit.y && last.y - credit.y <= 21)
-  const source = await label(page, text === 'Settings' ? ' · Open source' : ' 开源')
-  assert.ok(Math.abs(source.y - credit.y) < 3, 'credit and source share one line')
-  assert.equal(await page.locator('canvas').getAttribute('aria-description'), privacy)
+  const english = text === 'Settings'
+  const note = english
+    ? 'Your data and code stay local. Run Zoo with your own AI.'
+    : '数据和代码都在本机。用自己的 AI 运行 Zoo。'
+  assert.equal(await page.locator('canvas').getAttribute('aria-description'), note)
   // Wait for the moving rows to reach their resting positions.
   await page.waitForFunction((name) => {
     const row = window.paintedText.find((item) => item.text === name)
@@ -217,6 +215,13 @@ async function openSettings(page) {
     const inset = innerWidth < 680 ? 21 : 31
     return row && Math.abs(row.x - row.w / 2 - left - inset) < 5
   }, entries[0])
+  const credit = await label(page, 'VoceSpace')
+  const source = await label(page, english ? ' · Open source' : ' 开源')
+  assert.ok(Math.abs(source.y - credit.y) < 3, 'credit and source share one line')
+  const lines = await page.evaluate((y) => window.paintedText.filter((item) => item.y > y + 8), credit.y)
+  assert.equal(lines.map((item) => item.text).join(english ? ' ' : ''), note)
+  assert.ok(lines.length <= 2 && lines[0].y - credit.y <= 21)
+  for (const line of lines) assert.ok(line.x + line.w / 2 <= page.viewportSize().width - 15)
   const rows = await page.evaluate(() => window.paintedText.map((item) => item.text).join('\n'))
   assert.doesNotMatch(rows, /^(Library|动物库|ChatGPT setup|连接 ChatGPT)$/m)
   assert.doesNotMatch(rows, /^(Language|语言|Turn sound (on|off)|开启叫声|关闭叫声)$/m, 'Icons have no text rows')

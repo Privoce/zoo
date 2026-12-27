@@ -32,11 +32,16 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'zh', name: () => '中文' },
   ]
   const choices = () => (state.settings === 'language' ? languages : root)
-  const privacy = () => L('Your saves stay on this device.', '存档只保存在本机。')
+  const localNote = () =>
+    L(
+      ['Your data and code stay local.', 'Run Zoo with your own AI.'],
+      ['数据和代码都在本机。', '用自己的 AI 运行 Zoo。'],
+    )
+  const noteText = (lines) => lines.join(L(' ', ''))
   function setPage(page) {
     state.settings = page
     state.focus = null
-    if (page === 'root') p.canvas.setAttribute('aria-description', privacy())
+    if (page === 'root') p.canvas.setAttribute('aria-description', noteText(localNote()))
     else p.canvas.removeAttribute('aria-description')
   }
   let began = 0
@@ -109,12 +114,12 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     const url = 'https://vocespace.com/'
     window.open(url, '_blank', 'noopener,noreferrer')
   }
-  function credit(x, y, width, leading) {
+  function credit(x, y, width, leading, lines) {
     const { muted, spot } = state.theme
     const before = L('Zoo by ', 'Zoo 由 ')
     const brand = 'VoceSpace'
     const after = L(' · Open source', ' 开源')
-    const widest = Math.max(...[before + brand + after, privacy()].map((line) => ui.width(line, 14, 400)))
+    const widest = Math.max(...[before + brand + after, ...lines].map((line) => ui.width(line, 14, 400)))
     const size = Math.min(14, Math.floor((width * 14) / widest))
     const linkX = x + ui.width(before, size, 400)
     const linkWidth = ui.width(brand, size, 400)
@@ -126,7 +131,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     ui.label(brand, linkX, y, size, { color, weight: 400 })
     ui.rule(linkX, y + 9, linkX + linkWidth, y + 9, color, 0.8)
     ui.label(after, linkX + linkWidth, y, size, style)
-    ui.label(privacy(), x, y + leading, size, style)
+    lines.forEach((line, i) => ui.label(line, x, y + leading * (i + 1), size, style))
   }
   function draw(right, cy) {
     const { ink, paper, spot } = state.theme
@@ -151,7 +156,10 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     const items = choices()
     const nested = state.settings === 'language'
     const leading = height < 520 ? 18 : 20
-    const footer = nested ? 0 : leading + 48
+    const note = localNote()
+    const text = noteText(note)
+    const lines = ui.width(text, 14, 400) <= r - x ? [text] : note
+    const footer = nested ? 0 : leading * lines.length + 48
     const row = Math.min(66, (height - header - footer) / items.length)
     // Pointer regions move with the drawer. A dismissal cannot accidentally
     // activate an animal underneath it.
@@ -183,7 +191,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       const icon = nested ? (item.key === language() ? 'check' : null) : 'right'
       ui.drawerRow(item.name(), x, r, y, row, active, icon)
     })
-    if (!nested) credit(x, top + height - footer + 24, r - x, leading)
+    if (!nested) credit(x, top + height - footer + 24, r - x, leading, lines)
   }
   return {
     draw,
