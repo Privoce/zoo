@@ -14,8 +14,8 @@ const launchGuide = (translate) => site + translate('/start.en.md', '/start.zh.m
 
 export function setupPrompt(translate = L) {
   const request = translate(
-    'Run my local Zoo using the guide below. Check for Node.js 24 on my computer first. If missing or unusable, open Zoo.html directly. Don’t install or upgrade anything. Open Zoo in this AI app’s preview and reuse that tab for edits. No preview? Send the link or file. Don’t launch an external browser.',
-    '请按下面的指南启动我的本地 Zoo。先检查我电脑上是否已有 Node.js 24。没有或不能用时，直接打开 Zoo.html。不要安装或升级任何软件。在当前 AI 应用内预览 Zoo，后续修改复用这个标签页。没有预览就发链接或文件。不要启动外部浏览器。',
+    'Follow this guide to run my local Zoo in this app’s preview.',
+    '请按指南启动我的本地 Zoo，并在当前应用内预览。',
   )
   return request + '\n' + launchGuide(translate)
 }

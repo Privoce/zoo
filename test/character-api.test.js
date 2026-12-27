@@ -257,6 +257,7 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
     assert.match(direct.headers.get('content-type'), /text\/markdown/)
     assert.equal(await direct.text(), guide)
     assert.ok(guide.includes(zh ? '沿用同一个标签页' : 'Reuse that tab for edits'))
+    assert.ok(guide.includes(zh ? '本机链接或 Zoo.html 文件' : 'local link or the Zoo.html file'))
     assert.ok(guide.includes(zh ? '不要启动外部浏览器' : 'Don’t launch an external browser'))
     assert.ok(guide.includes(zh ? '远程沙盒' : 'remote sandbox'))
     assert.ok(guide.includes(zh ? '恢复草稿' : 'restores the draft'))

@@ -23,25 +23,19 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('both invitations launch a personal local Zoo in the AI app and match the README', () => {
+test('both invitations use one local launch request and the matching guide URL', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.match(request, translate(/Run my local Zoo/, /启动我的本地 Zoo/))
     assert.match(
       request,
-      translate(/Check for Node\.js 24 on my computer first/, /先检查我电脑上是否已有 Node\.js 24/),
+      translate(
+        /^Follow this guide.*run my local Zoo.*this app’s preview\.$/,
+        /^请按指南启动我的本地 Zoo.*当前应用内预览。$/,
+      ),
     )
-    assert.match(
-      request,
-      translate(/missing or unusable, open Zoo\.html directly/, /没有或不能用时，直接打开 Zoo\.html/),
-    )
-    assert.match(request, translate(/Don’t install or upgrade anything/, /不要安装或升级任何软件/))
-    assert.match(request, translate(/this AI app’s preview/, /当前 AI 应用内预览/))
-    assert.match(request, translate(/reuse that tab for edits/, /后续修改复用这个标签页/))
-    assert.match(request, translate(/Send the link or file/, /发链接或文件/))
-    assert.match(request, translate(/Don’t launch an external browser/, /不要启动外部浏览器/))
+    assert.doesNotMatch(request, /Node\.js|Zoo\.html|install|upgrade|安装|升级/)
     assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
     assert.ok(readme.includes('\n' + text + '\n'))
     assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private|viewer\.html|127\.0\.0\.1|localhost/i)
