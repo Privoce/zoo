@@ -92,7 +92,10 @@ async function start() {
     if (app.getHostCapabilities()?.message?.text) {
       widget.chatPrompt = async (text) => {
         const result = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] })
-        if (result.isError) throw Error('Host declined the chat message.')
+        if (result.isError) {
+          const { L } = await import('./i18n.js')
+          throw Error(L('Host declined the chat message.', '聊天应用未接受这条消息。'))
+        }
         return true
       }
     }
@@ -105,6 +108,8 @@ async function start() {
   if (!widget.chatPrompt && typeof window.openai?.sendFollowUpMessage === 'function') {
     widget.chatPrompt = (prompt) => window.openai.sendFollowUpMessage({ prompt })
   }
+  // The tool reply language is per request. Initialize i18n only after the
+  // host locale and the reader's stored preference are available.
   widget.locale = app.getHostContext()?.locale ?? window.openai?.locale
   window.zooWidget = widget
   await import('./app.js')

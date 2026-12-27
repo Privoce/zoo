@@ -10,6 +10,12 @@ https://zoo.voce.chat/mcp
 
 浏览器里的动物和领养记录保存在各自的网站下。以前用 [Vercel 网址](https://zoo-mcp-library.vercel.app/viewer.html) 的用户可以继续在那里打开原来的动物，已有 MCP 连接仍可使用。
 
+## English and 中文
+
+Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “打开我的动物园”. Names, credits and shared titles keep their original spelling. [English Zoo Prompt](../public/zoo-prompt.en.md) · [中文 Zoo Prompt](../public/zoo-prompt.md)
+
+`zoo`、`capi` 提示词和 `show_zoo`、`design_animal`、`submit_character`、`share_link` 工具接受可选的 `language`，值为 `en` 或 `zh`。没有明确选择时，每次请求按客户端语言标记、HTTP `Accept-Language` 的顺序选择，缺省使用英语。只读订阅仍然无需参数。语言不会写进投稿或修改动物的身份。画布跟随设备语言或用户在「设置」里的选择。
+
 ## 在 ChatGPT 里打开
 
 点「我的动物 → 编辑 → 复制提示词」，粘贴到 AI 对话里。在 ChatGPT 组件里可以直接点「在对话中继续」。提示词最后一行只包含你自己的动物资料，包括名字、物种和颜色。自绘动物还会带上去掉注释的绘图代码。你只需说想改哪里。

@@ -7,6 +7,7 @@ import { handleCapiMcp, handlePublishedMcp } from './mcp.js'
 import { capiPack } from './capi.js'
 import { browserParser, capiAssets } from './capi-assets.js'
 import { edition } from '../public/edition.js'
+import { requestLanguage } from './locale.js'
 import { legacySite, site } from '../public/origins.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
@@ -29,6 +30,7 @@ function libraryAt(base, creators) {
     directory: creators.map(({ author, animal }) => ({ author, animal })),
     feeds,
     pack: capiPack(base, creators),
+    chinesePack: capiPack(base, creators, 'zh'),
   }
 }
 
@@ -122,14 +124,19 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     )
   }
   const endpoints = ['/mcp', '/mcp/capi']
+  function subscription(req, res) {
+    res.vary('Accept-Language')
+    const { pack, chinesePack } = res.locals.library
+    return requestLanguage(req) === 'zh' ? chinesePack : pack
+  }
   app.get(endpoints, (req, res) => {
     if (req.get('accept')?.includes('text/event-stream')) return res.set('Allow', 'POST').sendStatus(405)
     if (browserVisit(req, res)) return res.redirect('/viewer.html')
-    res.json(res.locals.library.pack.manifest)
+    res.json(subscription(req, res).manifest)
   })
   app.all(endpoints, (req, res) => {
-    const { pack, directory, base } = res.locals.library
-    return handleCapiMcp(req, res, pack, { inbox, directory, base })
+    const { directory, base } = res.locals.library
+    return handleCapiMcp(req, res, subscription(req, res), { inbox, directory, base })
   })
   app.all('/mcp/:id', (req, res) => {
     const { feeds, base } = res.locals.library

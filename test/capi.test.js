@@ -35,7 +35,10 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
   assert.equal(manifest.animal.name, 'Capybara')
   assert.equal(manifest.prompt.minimumGapSeconds, 3600)
   assert.equal(manifest.prompt.event, 'new_conversation')
-  assert.match(manifest.prompt.prompt, /一小时没有新对话/)
+  assert.match(manifest.prompt.prompt, /an hour/)
+  const zh = await (await fetch(url, { headers: { 'Accept-Language': 'zh-CN' } })).json()
+  assert.match(zh.prompt.prompt, /一小时没有新对话/)
+  assert.equal(zh.animal.name, manifest.animal.name)
   assert.equal((await fetch(url, { headers: { accept: 'text/event-stream' } })).status, 405)
   assert.equal((await fetch(url, { headers: { origin: 'https://unrelated.example' } })).status, 403)
   await client.connect(new StreamableHTTPClientTransport(new URL(url)))
@@ -67,6 +70,8 @@ test('one public URL yields the same local files over HTTP, MCP and the offline 
     Buffer.from(files['zoo-prompt.md']).toString(),
     await (await fetch(base + '/zoo-prompt.md')).text(),
   )
+  assert.equal(Buffer.from(files['zoo-prompt.en.md']).toString(), manifest.instructions)
+  assert.equal(Buffer.from(files['zoo-prompt.md']).toString(), zh.instructions)
   assert.deepEqual(JSON.parse(Buffer.from(files['manifest.json'])), manifest)
   const resources = (await client.listResources()).resources
   for (const r of resources) {

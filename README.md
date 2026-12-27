@@ -1,10 +1,16 @@
 # Zoo
 
-[点开就能玩](https://zoo.voce.chat/mcp)，也可以把同一个链接发给 Codex。
+[打开 Zoo · Open Zoo](https://zoo.voce.chat/mcp)　手机和电脑均可直接打开。Zoo 支持中文和英文。
 
 ```text
 https://zoo.voce.chat/mcp
 ```
+
+**发给 Codex · Send to Codex**
+
+> 请用 https://zoo.voce.chat/mcp 在本机安装并打开 Zoo。用中文带我选一只动物，修改后先给我预览，由我决定是否保存。
+
+> Set up Zoo locally from https://zoo.voce.chat/mcp and open it. Help me choose an animal, then show me a preview of my edits. Let me decide when to save.
 
 **在 AI 对话里设计你的动物**　点「我的动物 → 编辑 → 复制提示词」，或在[官网](https://zoo.voce.chat/)点「复制给 ChatGPT」。将提示词粘贴到 AI 对话，说「把我的动物变成一只薄荷绿的小狐狸，叫小满」。在 ChatGPT 组件里可以点「在对话中继续」，也可以直接在原对话里说。看过预览后，可以接着说「耳朵再短一点」，满意后点「保存」。[试试狐狸预览](https://zoo.voce.chat/viewer.html#design=1&species=fox&color=91d9bd&name=小满)。
 
@@ -16,7 +22,7 @@ https://zoo.voce.chat/mcp
 
 **想把画布嵌在聊天消息里？**　在[连接页](https://zoo.voce.chat/viewer.html?chatgpt)点「复制链接并打开插件页」，按提示安装一次。新对话选 `@Zoo`，说「打开我的动物园」。[OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)
 
-[Zoo Prompt](public/zoo-prompt.md)　[下载本地版](https://zoo.voce.chat/capi/capi.zip)
+[中文说明](public/zoo-prompt.md)　[English guide](public/zoo-prompt.en.md)　[下载本地版](https://zoo.voce.chat/capi/capi.zip)
 
 **在本机编辑**　可以请支持本地文件和命令的 AI「在本地运行这个 Zoo」，也可以解压本地版，用 Codex 或 Claude Code 打开这个文件夹，说「把我的动物改成淡紫色，先让我预览」。包里的 `AGENTS.md` 和 `CLAUDE.md` 会引导 AI 读取当前动物并打开本机预览。满意后自己点「保存」。
 

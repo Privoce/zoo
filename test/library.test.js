@@ -63,7 +63,7 @@ test('one escaped drawing travels with a creator and directory, never with every
 })
 
 test('Zoo Prompt accompanies the local starter and spells out who can publish', () => {
-  const pack = capiPack(base)
+  const pack = capiPack(base, undefined, 'zh')
   assert.equal(pack.files.find((f) => f.name === 'zoo-prompt.md').text, pack.instructions)
   assert.equal(pack.manifest.personal.starter.name, 'Milo')
   assert.equal(pack.manifest.personal.templates.length, 12)

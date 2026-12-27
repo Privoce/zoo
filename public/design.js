@@ -6,7 +6,7 @@ import { legacySite, site } from './origins.js'
 import { L } from './i18n.js'
 
 const fields = ['name', 'species', 'color', 'sketch']
-const invalid = () => Error(L('Ask for a new animal preview.', '请让 AI 重新生成动物预览。'))
+const invalid = (translate = L) => Error(translate('Ask for a new animal preview.', '请让 AI 重新生成动物预览。'))
 
 // Invitations work from a local kit, a creator profile or a chat widget.
 // Never forward the sender's current URL, drawing or private feed receipt.
@@ -26,8 +26,8 @@ export function chatPrompt(endpoint = site + '/mcp') {
   const example = designURL(site, { species: 'fox', color: '91d9bd', name: 'Pip' })
   const types = Object.keys(species).join(', ')
   return L(
-    `Open ${endpoint} in the built-in browser if available. Help me design my Zoo animal. Ask what I want if I haven’t described it yet. Use design_animal if connected. Otherwise show a clickable preview like ${example} with my choices. Templates include ${types}. For other animals see ${site}/zoo-prompt.md for custom drawings. Let me refine it in chat and press Save myself.`,
-    `有内置浏览器就打开 ${endpoint} 。帮我设计我的 Zoo 动物。如果我还没描述，先问我想要什么样的动物。已连接 Zoo 时用 design_animal，否则根据我的描述生成可点击的预览链接，例如 ${example} 。模板有 ${types}。其他动物按 ${site}/zoo-prompt.md 自绘。我可以继续在对话中调整，最后由我点保存。`,
+    `Open ${endpoint} in the built-in browser if available. Help me design my Zoo animal. Ask what I want if I haven’t described it yet. Use design_animal with language=en if connected. Otherwise show a clickable preview like ${example} with my choices. Templates include ${types}. For other animals see ${site}/zoo-prompt.en.md for custom drawings. Let me refine it in chat and press Save myself.`,
+    `有内置浏览器就打开 ${endpoint} 。帮我设计我的 Zoo 动物。如果我还没描述，先问我想要什么样的动物。已连接 Zoo 时用 design_animal，传 language=zh，否则根据我的描述生成可点击的预览链接，例如 ${example} 。模板有 ${types}。其他动物按 ${site}/zoo-prompt.md 自绘。我可以继续在对话中调整，最后由我点保存。`,
   )
 }
 
@@ -89,23 +89,24 @@ export function editPrompt(pet, { inChat = false, viewer = site } = {}) {
 
 // Both a ChatGPT tool result and a link are untrusted proposals. Neither can
 // select an owner, change an adoption, publish, or write a local file.
-export function validateDesign(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid()
+export function validateDesign(input, translate = L) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid(translate)
   const keys = Object.keys(input)
-  if (!keys.length || keys.some((k) => !fields.includes(k) || typeof input[k] !== 'string')) throw invalid()
+  if (!keys.length || keys.some((k) => !fields.includes(k) || typeof input[k] !== 'string'))
+    throw invalid(translate)
   const patch = {}
   if (keys.includes('name')) {
     const name = input.name.trim()
     if (!/^[\p{L}\p{N}\p{M} _·-]{1,12}$/u.test(name) || isCreatorName(name))
-      throw Error(L('Choose a different name of 1–12 characters.', '请换一个 1 到 12 个字的名字。'))
+      throw Error(translate('Choose a different name of 1–12 characters.', '请换一个 1 到 12 个字的名字。'))
     patch.name = name
   }
   if (keys.includes('species')) {
-    if (!Object.hasOwn(species, input.species)) throw invalid()
+    if (!Object.hasOwn(species, input.species)) throw invalid(translate)
     patch.species = input.species
   }
   if (keys.includes('color')) {
-    if (!/^#?[\da-f]{6}$/i.test(input.color)) throw invalid()
+    if (!/^#?[\da-f]{6}$/i.test(input.color)) throw invalid(translate)
     patch.color = '#' + input.color.slice(-6).toLowerCase()
   }
   if (keys.includes('sketch')) {
@@ -113,7 +114,7 @@ export function validateDesign(input) {
       // Keep the server's shared renderer cache free of private drafts.
       createCharacterRuntime(parse).compileCharacter(input.sketch)
     } catch {
-      throw Error(L('Ask for a simpler p5 drawing.', '请让 AI 简化 p5 画法。'))
+      throw Error(translate('Ask for a simpler p5 drawing.', '请让 AI 简化 p5 画法。'))
     }
     patch.sketch = input.sketch
   }

@@ -198,7 +198,13 @@ test('design_animal returns only the requested edits and a browser preview witho
     openWorldHint: false,
   })
   assert.equal(tool.inputSchema.additionalProperties, false)
-  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['color', 'name', 'sketch', 'species'])
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
+    'color',
+    'language',
+    'name',
+    'sketch',
+    'species',
+  ])
   assert.deepEqual(tool._meta.securitySchemes, [{ type: 'noauth' }])
   assert.equal(tool._meta.ui.resourceUri, viewer._meta.ui.resourceUri)
   assert.equal(tool._meta['openai/outputTemplate'], tool._meta.ui.resourceUri)

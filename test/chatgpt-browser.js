@@ -16,7 +16,7 @@ let base = process.env.ZOO_WIDGET_BASE,
   zoo
 const errors = []
 
-function host({ result, view, url, message, decline }) {
+function host({ result, view, url, message, decline, locale }) {
   let frame = document.createElement('iframe')
   frame.sandbox = 'allow-scripts' // Opaque origin, no localStorage.
   frame.width = view === 'library' ? '375' : '620'
@@ -45,7 +45,7 @@ function host({ result, view, url, message, decline }) {
           hostCapabilities: { openLinks: {}, ...(message && { message }) },
           hostContext: {
             displayMode: 'inline',
-            locale: 'en-US',
+            locale,
             containerDimensions: { width: frame.clientWidth, maxHeight: 520 },
           },
         },
@@ -79,11 +79,16 @@ function editTarget(text) {
   return JSON.parse(text.trimEnd().split('\n').at(-1))
 }
 
-async function check(resource, view, { message, decline = false, legacy = false } = {}) {
+async function check(resource, view, { message, decline = false, legacy = false, locale = 'en-US' } = {}) {
   const design = (draft) => client.callTool({ name: 'design_animal', arguments: draft })
   const pip = { name: 'Pip', species: 'fox', color: '#a97adb' }
+  // The MCP reply may use a different language from the user's host canvas.
+  const chineseHost = locale === 'zh-CN'
   const result =
-    view === 'design' ? await design(pip) : await client.callTool({ name: 'show_zoo', arguments: { view } })
+    view === 'design'
+      ? await design(pip)
+      : await client.callTool({ name: 'show_zoo', arguments: { view, ...(chineseHost && { language: 'en' }) } })
+  if (chineseHost) assert.match(result.content[0].text, /Open Zoo/)
   assert.equal(result.structuredContent?.view, view)
   const { resourceDomains, connectDomains } = resource._meta.ui.csp
   const csp =
@@ -136,12 +141,12 @@ async function check(resource, view, { message, decline = false, legacy = false 
     return route.abort()
   })
   await page.goto(origin)
-  await page.evaluate(host, { result, view, url, message, decline })
+  await page.evaluate(host, { result, view, url, message, decline, locale })
   const frame = page.frameLocator('iframe')
   const canvas = frame.locator('canvas[role=application]')
   const labelled = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
   const titles = {
-    library: 'Library',
+    library: chineseHost ? '动物库' : 'Library',
     gallery: /Milo .*Capybara.*Yuzu/,
     zoo: 'Milo (yours), Capybara',
     design: 'My character',
@@ -387,12 +392,12 @@ async function check(resource, view, { message, decline = false, legacy = false 
     assert.equal(await page.evaluate(() => window.messages.length), 2, 'Only Continue sends a chat prompt')
   }
   if (view === 'library') {
-    await focusAction('Adopt Yuzu')
+    await focusAction(chineseHost ? '领养 Yuzu' : 'Adopt Yuzu')
     const feed = page.waitForResponse(base + '/feed/creator_zoo-yuzu.xml')
     await canvas.press('Enter')
     assert.ok((await feed).ok())
     await canvas.press('Escape')
-    await labelled('Milo (yours), Capybara, Yuzu')
+    await labelled(chineseHost ? 'Milo（你的动物）, Capybara, Yuzu' : 'Milo (yours), Capybara, Yuzu')
   }
   if (view === 'gallery') {
     // Locate Yuzu by the orange coat the sketch actually painted.
@@ -454,6 +459,7 @@ try {
   assert.ok(tool?._meta?.ui?.resourceUri)
   const [resource] = (await client.readResource({ uri: tool._meta.ui.resourceUri })).contents
   for (const view of ['zoo', 'library', 'gallery']) await check(resource, view)
+  await check(resource, 'library', { locale: 'zh-CN' })
   await check(resource, 'design', { message: { text: {} } })
   await check(resource, 'zoo', { message: { image: {} } })
   await check(resource, 'zoo', { message: { text: {} } })
