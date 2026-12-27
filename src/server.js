@@ -46,7 +46,9 @@ export function staticFiles({ base, directory, feeds, pack }) {
   files.set('api/catalog.json', JSON.stringify({ directory, feeds: xmlById }))
   const snapshot = browserSnapshot(directory, xmlById)
   files.set('zoo-data.js', snapshot)
-  for (const [name, bytes] of Object.entries(capiAssets(pack, snapshot))) files.set('capi/' + name, bytes)
+  for (const [name, bytes] of Object.entries(capiAssets(pack, snapshot))) {
+    files.set(name === 'Zoo.html' ? name : 'capi/' + name, bytes)
+  }
   files.set('p5.min.js', files.get('capi/p5.min.js'))
   files.set('acorn.js', browserParser())
   return files
@@ -104,14 +106,13 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     })
     app.get('/@:handle', (_, res) => res.sendFile(file('../public/profile.html')))
     const files = staticFiles(libraryAt(origin, creators))
-    app.get('/Zoo.html', async (_, res) => {
-      const { standalone } = await import('../scripts/standalone.mjs')
-      res.attachment('Zoo.html').send(standalone(files))
-    })
     for (const [path, bytes] of files) {
       const mime = path.endsWith('.xml') ? 'application/rss+xml' : path.split('.').pop()
       const route = path === 'health.json' ? ['/health', '/health.json'] : '/' + path
-      app.get(route, (_, res) => res.type(mime).send(bytes))
+      app.get(route, (_, res) => {
+        if (path === 'Zoo.html') res.attachment(path)
+        res.type(mime).send(bytes)
+      })
     }
     app.use(express.static(file('../public')))
   }

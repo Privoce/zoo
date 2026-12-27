@@ -23,6 +23,8 @@ test('chat, web and local edits reuse the in-app preview with a link fallback', 
     assert.match(prompt, /Only I save/)
   }
   assert.match(folder, /use the exact local URL it prints/)
+  assert.match(folder, /If Node\.js 24 is unavailable, open the bundled Zoo\.html/)
+  assert.match(folder, /Don’t install or upgrade anything/)
   assert.doesNotMatch(folder, /zoo\.voce\.chat|viewer\.html/)
 })
 
@@ -60,6 +62,7 @@ test('web edits favor a personal local copy and keep the original web origin as 
     const fallback = (viewer ?? 'https://zoo.voce.chat') + '/start#design=1'
     assert.ok(text.includes(fallback))
     assert.ok(text.includes('https://zoo.voce.chat/start.en.md'))
+    assert.match(text, /Don’t install or upgrade anything/)
     assert.match(text, /node edit\.mjs preview/)
     assert.ok(text.indexOf('node edit.mjs preview') < text.indexOf(fallback))
     assert.doesNotMatch(text, /viewer\.html/)

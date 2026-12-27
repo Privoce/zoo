@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { zipSync } from 'fflate'
 import { createCharacterRuntime } from '../public/character.js'
 import { localDirectory } from '../public/starter.js'
+import { standalone } from '../scripts/standalone.mjs'
 
 const parserFile = (name) => readFileSync(new URL('../node_modules/acorn/' + name, import.meta.url))
 const license = '/* Acorn\n' + parserFile('LICENSE') + '*/\n'
@@ -76,6 +77,9 @@ export function capiAssets(pack, snapshotScript) {
       '<script src="./mine.js?edit"></script>\n    <script src="./subscriptions.js?edit"></script>\n    <script src="./greeting.js"></script>\n    <script type="module"',
     ),
   )
+  // Reuse the exact standalone download if Node is unavailable on a later launch.
+  files['Zoo.html'] = Buffer.from(standalone(offline))
+  offline['Zoo.html'] = files['Zoo.html']
   files['capi.zip'] = Buffer.from(zipSync(offline, { level: 6, mtime: new Date(2026, 0, 1) }))
   return files
 }

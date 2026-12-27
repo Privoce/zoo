@@ -22,6 +22,9 @@ test('the public start link, static manifest and offline download agree on the b
   })
   const manifest = await (await fetch(base + '/capi/manifest.json')).json()
   assert.equal(manifest.personal.start, base + '/start')
+  assert.equal(manifest.personal.local.check, 'node --version')
+  assert.equal(manifest.personal.local.nodeMajor, 24)
+  assert.equal(manifest.personal.local.fallback, 'Zoo.html')
   assert.equal(manifest.personal.local.start, 'node launch.mjs')
   assert.equal(manifest.personal.local.stop, 'node launch.mjs --stop')
   assert.equal(manifest.personal.local.foreground, 'node run.mjs --offline')
@@ -63,6 +66,7 @@ test('the public start link, static manifest and offline download agree on the b
   assert.match(zh.prompt.prompt, /一小时没有新对话/)
   assert.equal(zh.animal.name, manifest.animal.name)
   const files = unzipSync(new Uint8Array(await (await fetch(manifest.download)).arrayBuffer()))
+  assert.equal(Buffer.from(files[manifest.personal.local.fallback]).toString(), html)
   for (const file of [
     ...Object.keys(manifest.files),
     'manifest.json',
@@ -75,6 +79,13 @@ test('the public start link, static manifest and offline download agree on the b
   }
   for (const file of ['AGENTS.md', 'zoo-prompt.en.md', 'zoo-prompt.md']) {
     const instructions = Buffer.from(files[file]).toString()
+    assert.ok(instructions.includes(manifest.personal.local.check), file)
+    assert.ok(
+      instructions.indexOf(manifest.personal.local.check) < instructions.indexOf(manifest.personal.local.start),
+      file,
+    )
+    assert.match(instructions, /Never install or upgrade anything|不要安装或升级任何软件/)
+    assert.ok(instructions.includes('~/Zoo/Zoo.html'), file)
     assert.ok(instructions.includes(manifest.personal.local.start), file)
     assert.ok(instructions.includes(manifest.personal.local.stop), file)
     assert.ok(instructions.includes(manifest.personal.local.foreground), file)

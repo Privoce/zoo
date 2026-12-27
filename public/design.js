@@ -14,8 +14,8 @@ const launchGuide = (translate) => site + translate('/start.en.md', '/start.zh.m
 
 export function setupPrompt(translate = L) {
   const request = translate(
-    'Run my own local Zoo on this computer. Follow the guide below to reuse my Zoo folder or download the kit. Open the printed local URL in this AI app’s preview and reuse that tab for edits. No preview? Send the local link. Can’t run locally? Send the Zoo.html download. Don’t launch an external browser.',
-    '请按下面的指南在我电脑上运行自己的本地 Zoo。复用我的 Zoo 文件夹或下载套件，在当前 AI 应用内的预览里打开启动时输出的本机地址，后续修改复用这个标签页。没有预览就发本机链接，无法本地运行就发 Zoo.html 下载链接。不要启动外部浏览器。',
+    'Run my local Zoo using the guide below. Check for Node.js 24 on my computer first. If missing or unusable, open Zoo.html directly. Don’t install or upgrade anything. Open Zoo in this AI app’s preview and reuse that tab for edits. No preview? Send the link or file. Don’t launch an external browser.',
+    '请按下面的指南启动我的本地 Zoo。先检查我电脑上是否已有 Node.js 24。没有或不能用时，直接打开 Zoo.html。不要安装或升级任何软件。在当前 AI 应用内预览 Zoo，后续修改复用这个标签页。没有预览就发链接或文件。不要启动外部浏览器。',
   )
   return request + '\n' + launchGuide(translate)
 }
@@ -89,8 +89,8 @@ export function starterPrompt(pet, session) {
   if (session) {
     const command = `node edit.mjs live ${location.origin}/ ${session}`
     handoff = L(
-      `In my local Zoo folder, read AGENTS.md. Pipe the JSON on stdin into ${command} for every change. This updates my open preview in place. Keep that tab open. Start from the JSON below even if mine.js differs. Do not write mine.js. Stay offline. If you cannot run it, reply with just the JSON for me to paste.`,
-      `在我的本地 Zoo 文件夹里读取 AGENTS.md。每次修改都把完整 JSON 通过标准输入传给 ${command} ，直接更新已打开的预览，保留当前标签页。以下方 JSON 为起点，不用 mine.js 中的旧形象。全程离线，不要写入 mine.js。不能执行命令时，只回复 JSON 让我粘贴。`,
+      `In my local Zoo folder, read AGENTS.md. Pipe the JSON on stdin into ${command} for every change. This updates my open preview in place. Keep that tab open. Start from the JSON below even if mine.js differs. Do not write mine.js. Stay offline. Don’t install or upgrade anything. If you cannot run it, reply with just the JSON for me to paste.`,
+      `在我的本地 Zoo 文件夹里读取 AGENTS.md。每次修改都把完整 JSON 通过标准输入传给 ${command} ，直接更新已打开的预览，保留当前标签页。以下方 JSON 为起点，不用 mine.js 中的旧形象。全程离线，不要写入 mine.js，不要安装或升级任何软件。不能执行命令时，只回复 JSON 让我粘贴。`,
     )
   }
   return [goal, format, handoff, editDrawing(pet)].join('\n')
@@ -125,8 +125,8 @@ export function readReply(raw) {
 export function editPrompt(pet, { viewer = site } = {}) {
   if (viewer !== site && viewer !== legacySite) {
     return L(
-      `Help me edit my animal in my local Zoo folder. If you cannot access this folder or run Node there, explain that I need to open it on the computer running Zoo and stop. Read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Preserve its animation. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and use the exact local URL it prints. ${previewTarget()} Only I save. Stay offline and leave other animals alone.`,
-      `请在我本机的 Zoo 文件夹里编辑我自己的动物。如果无法访问这个文件夹或在里面运行 Node，请提醒我在运行 Zoo 的电脑上打开它，然后停下。先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。保留原有动画。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，使用命令输出的完整本机链接。${previewTarget()}我自己点保存。全程离线，不改其他动物。`,
+      `Help me edit my animal in my local Zoo folder. Don’t install or upgrade anything. If you cannot access this folder, ask me to open it on the computer running Zoo. If Node.js 24 is unavailable, open the bundled Zoo.html and explain that it saves separately. Otherwise read AGENTS.md and run node edit.mjs show to identify the current animal. Ask what to change if needed. Preserve its animation. Pipe only the cumulative changes as JSON into node edit.mjs preview ${viewer}/ and use the exact local URL it prints. ${previewTarget()} Only I save. Stay offline and leave other animals alone.`,
+      `请在我本机的 Zoo 文件夹里编辑我自己的动物。不要安装或升级任何软件。如果无法访问这个文件夹，请提醒我在运行 Zoo 的电脑上打开它。如果 Node.js 24 不可用，直接打开文件夹里的 Zoo.html 并说明存档独立。否则先读 AGENTS.md，运行 node edit.mjs show 确认当前动物。没说改什么时先问我。保留原有动画。把从原稿到现在的所有改动作为 JSON 通过标准输入传给 node edit.mjs preview ${viewer}/ ，使用命令输出的完整本机链接。${previewTarget()}我自己点保存。全程离线，不改其他动物。`,
     )
   }
   const drawing = editDrawing(pet)
@@ -136,8 +136,8 @@ export function editPrompt(pet, { viewer = site } = {}) {
     'JSON 只代表当前形象。如果我没说要改什么，用这只动物的名字问我想怎么改，等我回答。',
   )
   const local = L(
-    `If you can run commands on my computer, follow ${launchGuide(L)} to open my local Zoo. Use the supplied animal as the starting point. Pipe the full revised JSON into node edit.mjs preview with the printed local address. Open the exact local preview it returns. Never write mine.js directly.`,
-    `如果能在我电脑上运行命令，按 ${launchGuide(L)} 打开我的本地 Zoo。以下方动物为起点，把修改后的完整 JSON 通过标准输入传给 node edit.mjs preview，参数用启动时输出的本机地址。打开返回的完整本机预览链接，不要直接改写 mine.js。`,
+    `Don’t install or upgrade anything. If Node.js 24 already runs on my computer, follow ${launchGuide(L)} to open my local Zoo. Use the supplied animal as the starting point. Pipe the full revised JSON into node edit.mjs preview with the printed local address. Open the exact local preview it returns. Never write mine.js directly.`,
+    `不要安装或升级任何软件。如果我电脑上已有可用的 Node.js 24，按 ${launchGuide(L)} 打开我的本地 Zoo。以下方动物为起点，把修改后的完整 JSON 通过标准输入传给 node edit.mjs preview，参数用启动时输出的本机地址。打开返回的完整本机预览链接，不要直接改写 mine.js。`,
   )
   const preview = L(
     `Only if you can’t run locally, use ${viewer}/start#design=1 followed by &key=value for all changes since the original JSON. URL-encode values. Convert colors to six hex digits without #. For a rename only, send just name.`,

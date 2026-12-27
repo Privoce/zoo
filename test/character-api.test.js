@@ -226,8 +226,10 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
   const { get } = await serve(t, undefined, false)
   function checkLaunch(guide) {
     for (const step of [
+      'node --version',
+      'Node.js 24',
       'https://zoo.voce.chat/capi/capi.zip',
-      '~/Zoo',
+      '~/Zoo/Zoo.html',
       'AGENTS.md',
       'node edit.mjs show',
       'node launch.mjs',
@@ -236,8 +238,10 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
       'https://zoo.voce.chat/Zoo.html',
     ])
       assert.ok(guide.includes(step), step)
-    assert.ok(guide.indexOf('node launch.mjs') < guide.indexOf('https://zoo.voce.chat/Zoo.html'))
-    assert.doesNotMatch(guide, /viewer\.html|#design=1/)
+    assert.ok(guide.indexOf('node --version') < guide.indexOf('https://zoo.voce.chat/capi/capi.zip'))
+    assert.match(guide, /Never install or upgrade anything|不要安装或升级任何软件/)
+    assert.match(guide, /go straight to step 3|立即转到第 3 步/)
+    assert.doesNotMatch(guide, /viewer\.html|#design=1|npm (?:ci|install)|brew install|nvm install/)
   }
   for (const lang of ['zh-CN', 'en-US']) {
     const reply = await get('/start', {

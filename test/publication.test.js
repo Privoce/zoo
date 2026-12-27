@@ -28,15 +28,19 @@ test('both invitations launch a personal local Zoo in the AI app and match the R
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.match(request, translate(/Run my own local Zoo on this computer/, /在我电脑上运行自己的本地 Zoo/))
-    assert.match(request, translate(/reuse my Zoo folder or download the kit/, /复用我的 Zoo 文件夹或下载套件/))
+    assert.match(request, translate(/Run my local Zoo/, /启动我的本地 Zoo/))
     assert.match(
       request,
-      translate(/printed local URL in this AI app’s preview/, /当前 AI 应用内的预览.*本机地址/),
+      translate(/Check for Node\.js 24 on my computer first/, /先检查我电脑上是否已有 Node\.js 24/),
     )
+    assert.match(
+      request,
+      translate(/missing or unusable, open Zoo\.html directly/, /没有或不能用时，直接打开 Zoo\.html/),
+    )
+    assert.match(request, translate(/Don’t install or upgrade anything/, /不要安装或升级任何软件/))
+    assert.match(request, translate(/this AI app’s preview/, /当前 AI 应用内预览/))
     assert.match(request, translate(/reuse that tab for edits/, /后续修改复用这个标签页/))
-    assert.match(request, translate(/Send the local link/, /发本机链接/))
-    assert.match(request, translate(/Zoo\.html download/, /Zoo\.html 下载链接/))
+    assert.match(request, translate(/Send the link or file/, /发链接或文件/))
     assert.match(request, translate(/Don’t launch an external browser/, /不要启动外部浏览器/))
     assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
     assert.ok(readme.includes('\n' + text + '\n'))

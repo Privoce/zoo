@@ -1,6 +1,8 @@
 # Zoo
 
-将[启动提示词](../README.md#start-in-chat--从对话开始)粘贴到 Codex、Cursor、Claude Code 等 AI 应用。能操作用户电脑的助手优先启动用户自己的[本机 Zoo](local.md)，在应用内预览里打开实际输出的本机地址。没有内置预览时，助手只发可点击的本机链接，不自动启动外部浏览器。无法在电脑上运行命令时，可[下载 Zoo.html](https://zoo.voce.chat/Zoo.html)。手机用户或想玩网页版的用户可以[打开网页版](https://zoo.voce.chat/start)。
+将[启动提示词](../README.md#start-in-chat--从对话开始)粘贴到 Codex、Cursor、Claude Code 等 AI 应用。助手先在用户电脑上执行 `node --version`。只有已具备 Node.js 24 时才会下载或运行[本机套件](local.md)。不会安装、升级软件或更改运行环境。
+
+版本不符、无法执行本机命令或启动失败时，助手直接复用套件里的 `Zoo.html` 或 `~/Zoo/Zoo.html`。没有时就[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 到专用文件夹。优先在应用内预览打开本机文件或地址，不支持时只发可点击的文件、本机或下载链接。不会自动启动外部浏览器。手机用户或想玩网页版的用户可以[打开网页版](https://zoo.voce.chat/start)。
 
 首次打开就能看到小猫 Milo 和水豚 Capybara。想换一只，在「设置 → 我的动物」里点「选择初始动物」。Han Su 的 Capybara 是唯一默认领养的动物。每只动物都是同一张 p5.js 画布上的角色。
 

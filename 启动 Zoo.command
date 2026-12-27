@@ -2,12 +2,15 @@
 set -eu
 cd "${0:A:h}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-if ! command -v node >/dev/null; then
-  echo '请先安装 Node.js 24，再重新打开。'
-  exit 1
-fi
-if [[ ! -d node_modules ]]; then
-  npm ci --no-audit --no-fund
+# The standalone edition needs neither a runtime nor a package install.
+if [[ ! -d node_modules || "$(node --version 2>/dev/null)" != v24.* ]] ||
+   ! node -e 'for (const name of [...Object.keys(require("./package.json").dependencies), "esbuild"]) require.resolve(name)' >/dev/null 2>&1; then
+  for edition in dist/Zoo.html Zoo.html; do
+    if [[ -f "$edition" && -r "$edition" ]]; then
+      exec open "$edition"
+    fi
+  done
+  exec open "https://zoo.voce.chat/Zoo.html"
 fi
 port="${PORT:-4321}"
 url="http://127.0.0.1:$port"

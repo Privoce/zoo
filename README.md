@@ -8,17 +8,17 @@ Your Zoo runs on your computer. Start it from your AI chat, or [download Zoo.htm
 
 ## Start in chat · 从对话开始
 
-Paste either message into Codex, Cursor, Claude Code or another AI chat. A local assistant can start your Zoo and show it alongside the chat if the app has a built-in preview. Otherwise, follow the link it sends.
+Paste either message into Codex, Cursor, Claude Code or another AI chat. The assistant checks for Node.js 24 on your computer first. If it’s missing or the local server won’t start, the assistant opens the single-file Zoo without installing anything. If your app can’t preview Zoo, follow the link it sends.
 
-将下面任意一段粘贴到 Codex、Cursor、Claude Code 或其他 AI 对话中。能操作本机的助手可以直接启动你的动物园。支持应用内预览时，可以边聊边玩。否则点 AI 回复的链接即可。
+将下面任意一段粘贴到 Codex、Cursor、Claude Code 或其他 AI 对话中。助手会先检查电脑上是否已有 Node.js 24。没有或本机服务无法启动时，直接打开单文件版，无需安装任何软件。应用不支持内置预览时，点 AI 回复的链接即可。
 
 ```text
-Run my own local Zoo on this computer. Follow the guide below to reuse my Zoo folder or download the kit. Open the printed local URL in this AI app’s preview and reuse that tab for edits. No preview? Send the local link. Can’t run locally? Send the Zoo.html download. Don’t launch an external browser.
+Run my local Zoo using the guide below. Check for Node.js 24 on my computer first. If missing or unusable, open Zoo.html directly. Don’t install or upgrade anything. Open Zoo in this AI app’s preview and reuse that tab for edits. No preview? Send the link or file. Don’t launch an external browser.
 https://zoo.voce.chat/start.en.md
 ```
 
 ```text
-请按下面的指南在我电脑上运行自己的本地 Zoo。复用我的 Zoo 文件夹或下载套件，在当前 AI 应用内的预览里打开启动时输出的本机地址，后续修改复用这个标签页。没有预览就发本机链接，无法本地运行就发 Zoo.html 下载链接。不要启动外部浏览器。
+请按下面的指南启动我的本地 Zoo。先检查我电脑上是否已有 Node.js 24。没有或不能用时，直接打开 Zoo.html。不要安装或升级任何软件。在当前 AI 应用内预览 Zoo，后续修改复用这个标签页。没有预览就发链接或文件。不要启动外部浏览器。
 https://zoo.voce.chat/start.zh.md
 ```
 
@@ -37,7 +37,7 @@ https://zoo.voce.chat/start.zh.md
 ## Play offline · 离线使用
 
 - [**Zoo.html**](https://zoo.voce.chat/Zoo.html) — Download this one file on a computer. Open it in a browser and keep it in the same place. 双击打开，离线即可使用。下次用相同浏览器打开原文件。
-- [**Codex / Cursor / Claude Code**](https://zoo.voce.chat/capi/capi.zip) — Extract the folder, open it in your AI app and run `node launch.mjs` with Node.js 24. Reuse that folder next time. The starter prompt lets your local AI update the live canvas. 解压后用 AI 打开文件夹，运行上述命令。将初始动物的提示词粘贴到对话，AI 可直接更新本机预览。无需安装依赖。
+- [**Codex / Cursor / Claude Code**](https://zoo.voce.chat/capi/capi.zip) — If you already have Node.js 24, open the extracted folder in your AI app and run `node launch.mjs` for live edits. Otherwise open the included `Zoo.html`. Reuse the same folder next time. 已有 Node.js 24 时，解压后用 AI 打开文件夹，运行上述命令即可实时预览修改。否则直接打开包内的 `Zoo.html`。下次继续使用同一个文件夹。
 
 The folder edition keeps saves in your Zoo folder. Web and single-file saves stay in their original browser. Changing browsers or clearing browser data can hide or erase them. 文件夹版把存档保存在自己的 Zoo 文件夹里。网页版和单文件版分别保存在原浏览器里，切换浏览器或清理数据可能导致存档无法读取。
 

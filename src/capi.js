@@ -38,6 +38,9 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
     starter: starterAnimal,
     local: {
       guide: 'AGENTS.md',
+      check: 'node --version',
+      nodeMajor: 24,
+      fallback: 'Zoo.html',
       start: 'node launch.mjs',
       stop: 'node launch.mjs --stop',
       foreground: 'node run.mjs --offline',
@@ -115,6 +118,7 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
     download: base + '/capi/capi.zip',
     files: {
       ...Object.fromEntries(files.map((f) => [f.name, f.uri])),
+      'Zoo.html': personal.standalone,
       'p5.min.js': base + '/capi/p5.min.js',
       'artist.js': base + '/capi/artist.js',
       'directory.js': base + '/capi/directory.js',
