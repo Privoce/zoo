@@ -19,6 +19,9 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
     restore() {},
     beginPath() {},
     closePath() {},
+    clip() {
+      frame.clips++
+    },
     ellipse(x, y, rx, ry) {
       frame.ellipses.push({ x, y, rx, ry, color: this.fillStyle })
     },
@@ -92,6 +95,7 @@ function sketch(hash = '', behavior, zooPet, zooSubscriptions, zooDirectory) {
         colors: new Set(),
         labels: [],
         ellipses: [],
+        clips: 0,
         strokes: 0,
         faceFills: 0,
         ariaLabel,
@@ -328,15 +332,26 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   assert.equal(viewer.p.width, 375)
 })
 
-test('offline Milo rests with closed eyes and opens amber eyes near the cursor', () => {
+test('offline Milo goes from smiling to half-lidded to wide-eyed as the cursor approaches', () => {
   const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const viewer = sketch('', undefined, old, {})
   const rest = viewer.draw(500)
   assert.deepEqual(rest, sketch('', undefined, starterAnimal, {}).draw(500))
   assert.ok(!rest.colors.has('#ffc064'))
-  viewer.p.mouseX = 500
   viewer.p.mouseY = 280
-  assert.ok(viewer.draw(500).colors.has('#ffc064'))
+  viewer.p.mouseX = 615
+  const focused = viewer.draw(500)
+  assert.equal(focused.clips, 2)
+  assert.ok(focused.colors.has('#ffc064'))
+  assert.deepEqual(focused.labels, [])
+  viewer.p.mouseX = 500
+  const near = viewer.draw(500)
+  assert.equal(near.clips, 0)
+  assert.ok(near.colors.has('#ffc064'))
+  const pupils = (frame) => frame.ellipses.filter((e) => e.color === '#172339' && e.rx < e.ry && e.rx < 5)
+  assert.equal(pupils(focused).length, 2)
+  assert.equal(pupils(near).length, 2)
+  assert.ok(pupils(focused)[0].rx < pupils(near)[0].rx)
   viewer.p.mouseX = 5
   assert.deepEqual(viewer.draw(500), rest)
 })

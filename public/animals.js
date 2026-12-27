@@ -141,22 +141,35 @@ export function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amoun
     c.save()
     c.translate(14 * turn, 5 + gt * 5)
     const blink = Math.min(1, abs(((t + a) % 4.6) - 2.3) / 0.12)
-    const open = Math.max(0, Math.min(1, (attention - 0.18) * 4)) * Math.max(0, 1 - joy * 2) * blink
+    const open = Math.max(0, Math.min(1, (attention - 0.15) * 6)) * Math.max(0, 1 - joy * 2) * blink
+    const focus = Math.max(0, Math.min(1, (0.92 - attention) / 0.26))
     both((k) => {
       c.translate(18 - 2 * k * turn, 0)
       c.scale(1 - 0.17 * k * turn, 1)
       if (open < 0.21) {
         stroke('M-8 1 C-5 -4 4 -5 8 -1', 1.68, graphite)
       } else {
-        disk(0, 0, 6.25, 6.4 * open, '#ffc064')
-        disk(k * gl * 2.15, gt * 2 * open, 4.35, 4.8 * open, graphite)
-        disk(k * (gl * 2.15 - 1.3), (gt * 2 - 1.8) * open, 0.94, 0.94 * open, '#fffdf3')
+        c.scale(1, open)
+        // At middle distance the inner corners sit lower over the round irises.
+        if (focus > 0) {
+          const lid = -5.5 * (1 - focus)
+          c.clip(new Path2D(`M-8 ${lid + 3.4} Q-2 ${lid - 4} 8 ${lid - 1.8} V8 H-8 Z`))
+          disk(0, 0, 6.25, 6.4, graphite)
+        }
+        const rim = 0.6 * focus
+        disk(0, 0, 6.25 - rim, 6.4 - rim, '#ffc064')
+        disk(k * gl * 2.15, gt * 2 - rim, 4.35 - 1.45 * focus, 4.8, graphite)
+        disk(k * (gl * 2.15 - 1.3), gt * 2 - 1.8 + 2.1 * focus, 0.94, 0.94, '#fffdf3')
       }
     })
     c.translate(3 * turn, 4.6)
     c.fillStyle = graphite
     c.fill(new Path2D('M-3.25 0 Q0 -1.1 3.25 0 C4.4 1.4 1.2 4.5 0 4.5 C-1.2 4.5 -4.4 1.4 -3.25 0Z'))
-    stroke('M-6 9 Q-1 11 0 7 Q2 10 4 7', 1.48, graphite)
+    stroke('M0 4 V5.8', 1.18, graphite)
+    both((k) => {
+      c.scale(1 - 0.22 * k * turn, 1)
+      stroke('M0 5.8 C0.65 8.05 3.25 8.85 5.4 7.45', 1.25, graphite)
+    })
     c.restore()
 
     // Two paws tucked under the cheeks. Petting lifts one before the other.
