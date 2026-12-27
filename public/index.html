@@ -2,50 +2,208 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5ef" />
-    <title>Zoo · Open your Zoo</title>
+    <title>Zoo · Start your own Zoo in AI chat</title>
     <meta
       name="description"
-      content="Meet Milo and Capybara. Play in your browser or edit the look in any AI chat. No account or installation needed."
+      content="Copy the Zoo prompt, paste it into your AI chat, and send it. Your AI runs your own Zoo on your computer."
     />
-    <meta property="og:title" content="Zoo · Open your Zoo" />
-    <meta property="og:description" content="Start in your browser. Your Zoo stays on your device." />
+    <meta property="og:title" content="Start your own Zoo in AI chat" />
+    <meta
+      property="og:description"
+      content="Copy one prompt into Codex, Cursor, Claude Code, or your favorite AI chat to meet Milo and Capybara."
+    />
     <link rel="alternate" type="application/rss+xml" title="Zoo Library" href="/feed/library.xml" />
     <link rel="icon" href="data:," />
     <style>
-      html,
-      body,
-      main {
+      body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100svh;
         margin: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
         background: #f6f5ef;
+        color: #171715;
+        text-align: center;
+        font:
+          17px/1.4 'Helvetica Neue',
+          Helvetica,
+          Arial,
+          'PingFang SC',
+          sans-serif;
+      }
+      main {
+        margin: auto 0;
+        padding: clamp(64px, 11svh, 116px) 0 clamp(28px, 6svh, 64px);
+      }
+      #animals {
+        height: clamp(120px, min(43vw, 31svh), 324px);
       }
       canvas {
-        display: block;
-        touch-action: none;
-        outline: none;
-        user-select: none;
-        -webkit-user-select: none;
+        position: absolute;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+      }
+      h1 {
+        margin: clamp(24px, 4svh, 48px) 0 14px;
+        font-size: clamp(32px, 8.8vw, 64px);
+        font-weight: 700;
+        line-height: 1.04;
+        letter-spacing: -0.055em;
+      }
+      :lang(zh) h1 {
+        letter-spacing: -0.035em;
+      }
+      p {
+        margin: 0 5vw;
+        text-wrap: balance;
+      }
+      #instruction {
+        font-size: clamp(17px, 2vw, 21px);
+        letter-spacing: -0.015em;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin: clamp(20px, 3.5svh, 34px) 0 15px;
+        min-height: 60px;
+        width: min(84vw, 264px);
+        padding: 12px;
+        border: none;
+        background: #171715;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      button[hidden] {
+        display: none;
+      }
+      button:disabled {
+        cursor: wait;
+      }
+      button:hover,
+      button.copied {
+        background: #005fe8;
+      }
+      button:active {
+        background: #004ab5;
+      }
+      :focus-visible {
+        outline: 3px solid #0066ff;
+        outline-offset: 5px;
+      }
+      button.copied #copy,
+      button:not(.copied) #check {
+        display: none;
+      }
+      textarea {
+        width: min(84vw, 540px);
+        padding: 12px;
+        box-sizing: border-box;
+        margin: 20px 0 12px;
+        field-sizing: content;
+        resize: vertical;
+        font: inherit;
+        font-size: 16px;
+        color: inherit;
+        background: transparent;
+        border: 1px solid currentColor;
+      }
+      #apps,
+      footer {
+        color: #656561;
+        font-size: 15px;
+      }
+      footer {
+        font-size: 14px;
+        padding-bottom: max(22px, env(safe-area-inset-bottom));
+      }
+      footer p {
+        line-height: 1.5;
+      }
+      footer a {
+        color: inherit;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      footer a:hover {
+        color: #005fe8;
+      }
+      @media (max-height: 525px) and (min-width: 560px) {
+        main {
+          padding: 20px 0 12px;
+        }
+        #animals {
+          height: 82px;
+        }
+        h1 {
+          font-size: 36px;
+          margin: 14px 0 8px;
+        }
+        button {
+          min-height: 48px;
+          margin: 15px 0 8px;
+        }
       }
     </style>
     <script defer src="/p5.min.js"></script>
     <script src="/zoo-data.js"></script>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/home.js"></script>
   </head>
   <body>
-    <noscript>
+    <main>
+      <div id="animals" aria-hidden="true"></div>
+      <h1>Start your own Zoo</h1>
+      <p id="instruction" role="status">Copy the prompt, paste it into your AI chat, and send it.</p>
+      <button type="button" disabled>
+        <svg
+          aria-hidden="true"
+          width="23"
+          height="23"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+        >
+          <path id="copy" d="M8 8H21V21H8ZM3 16V3H16" />
+          <path id="check" d="M3 12L9 18L21 5" />
+        </svg>
+        <span>Copy prompt</span>
+      </button>
+      <textarea hidden readonly rows="7" aria-label="Zoo starter prompt"></textarea>
+      <p id="apps">Try it in Codex, Cursor, or Claude Code.</p>
+      <noscript>
+        <style>
+          button,
+          #animals,
+          #apps {
+            display: none;
+          }
+        </style>
+        <p>
+          Run my local Zoo in this app’s preview. Follow https://zoo.voce.chat/start.en.md without installing
+          anything.
+        </p>
+        <p lang="zh">复制下面的提示词，粘贴到 AI 对话中并发送。</p>
+        <p lang="zh">请按 https://zoo.voce.chat/start.zh.md 在当前应用内预览我的本地 Zoo，不要安装任何软件。</p>
+      </noscript>
+    </main>
+    <footer>
       <p>
-        <a href="https://zoo.voce.chat/start">Open Zoo</a> in a browser with JavaScript enabled. You’ll see your
-        saved Zoo or meet Milo and Capybara.
+        <span id="by">Zoo by </span
+        ><a href="https://vocespace.com/" target="_blank" rel="noopener noreferrer">VoceSpace</a> ·
+        <a id="source" href="https://github.com/Privoce/zoo" target="_blank" rel="noopener noreferrer"
+          >Open source</a
+        >
       </p>
-      <p lang="zh">
-        用支持 JavaScript 的浏览器<a href="https://zoo.voce.chat/start">打开 Zoo</a
-        >，查看自己的存档。第一次打开就能看到 Milo 和 Capybara。
-      </p>
-    </noscript>
-    <main data-landing></main>
+      <p id="local">Your Zoo code is run by your own AI locally, not by us.</p>
+    </footer>
   </body>
 </html>

@@ -14,8 +14,6 @@ import { designPreview, readDesign, readReply, validateDesign } from './design.j
 import { previewDrafts } from './draft.js'
 
 const startPage = Boolean(document.getElementById('start-guide'))
-const landing =
-  !startPage && document.querySelector('main[data-landing]') ? (await import('./home.js')).landing : null
 
 const sketch = (p) => {
   const textEntry = typing()
@@ -42,7 +40,6 @@ const sketch = (p) => {
   let c,
     ui,
     menu,
-    drawHome,
     garden,
     drawPanel,
     audio,
@@ -156,11 +153,6 @@ const sketch = (p) => {
   }
   window.addEventListener('hashchange', deepLink)
   function drawerPage(key) {
-    if (drawHome) {
-      drawHome = null
-      history.replaceState(null, '', '/viewer.html?' + key)
-      document.title = 'Zoo'
-    }
     state.drawer = true
     if (key === 'chatgpt') open('connect')
     else if (key === 'feed') open('journal')
@@ -172,10 +164,9 @@ const sketch = (p) => {
       state.loading = true
       // Show the saved Zoo or the default animals immediately. Choosing a
       // different starter is available later from My character.
-      await net.start({ deferSave: startPage || Boolean(drawHome) })
+      await net.start({ deferSave: startPage })
       if (sessionOnly)
         notify(L('Storage off. Changes last until you close Zoo.', '存储已关闭，更改只保留到关闭 Zoo。'))
-      if (drawHome) return
       const query = new URLSearchParams(location.search)
       const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
       if (entry) drawerPage(entry)
@@ -330,10 +321,8 @@ const sketch = (p) => {
     c.save()
     c.fillStyle = theme.paper
     c.fillRect(0, 0, w, h)
-    let homeLabel
     const drawerAmount = state.page ? 1 : menu.progress()
-    if (drawHome && !state.page && (!drawerAmount || !state.me)) homeLabel = drawHome()
-    else if (!state.me) {
+    if (!state.me) {
       ui.logo(w / 2 - 72, h / 2 - 50, 46, state.t)
       if (!state.loading) ui.word(L('Retry', '重试'), w / 2, h / 2 + 45, start, { align: 'center', arrow: true })
     } else {
@@ -366,7 +355,7 @@ const sketch = (p) => {
     const description = state.page
       ? state.panelTitle
       : state.park?.animals.map((a) => (a.mine ? a.name + L(' (yours)', '（你的动物）') : a.name)).join(', ')
-    ui.finish(state.settings ? menu.title : homeLabel || description || 'Zoo')
+    ui.finish(state.settings ? menu.title : description || 'Zoo')
     c.restore()
     const hover = ui.find(state.mx, state.my)
     state.hover = hover?.key
@@ -550,7 +539,6 @@ const sketch = (p) => {
     c = p.drawingContext
     ui = press(p, state)
     menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined)
-    drawHome = landing?.(p, ui, state, menu)
     garden = field(p, storage)
     drawPanel = panels({
       startEditing,

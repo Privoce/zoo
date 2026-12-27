@@ -24,6 +24,14 @@ const publishLabel = 'Ready to publish?'
 const shareLabel = 'Have something to share?'
 const publishLabelZh = '想发布你的动物吗？'
 const shareLabelZh = '有什么想分享的吗？'
+const credits = [
+  ['VoceSpace', 'https://vocespace.com/'],
+  ['Open source', 'https://github.com/Privoce/zoo'],
+]
+const localNote = (zh) =>
+  zh
+    ? '你的 Zoo 代码由你自己的 AI 在本机运行，不由我们运行。'
+    : 'Your Zoo code is run by your own AI locally, not by us.'
 const animalTools = ['Copy feed link', 'Local ability', 'Export .js']
 const pages = [],
   errors = [],
@@ -199,14 +207,12 @@ async function openSettings(page) {
       ? ['Adopt an animal', 'My character', 'Zoo Feed', 'Share Zoo']
       : ['领养动物', '我的动物', '动物园动态', '分享 Zoo']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
-  for (const item of [...entries, 'VoceSpace'])
+  for (const item of [...entries, 'VoceSpace', 'Open source', '开源'])
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
   await click(page, text)
   for (const item of entries) await label(page, item)
   const english = text === 'Settings'
-  const note = english
-    ? 'Your data and code stay local. Run Zoo with your own AI.'
-    : '数据和代码都在本机。用自己的 AI 运行 Zoo。'
+  const note = localNote(!english)
   assert.equal(await page.locator('canvas').getAttribute('aria-description'), note)
   // Wait for the moving rows to reach their resting positions.
   await page.waitForFunction((name) => {
@@ -216,8 +222,9 @@ async function openSettings(page) {
     return row && Math.abs(row.x - row.w / 2 - left - inset) < 5
   }, entries[0])
   const credit = await label(page, 'VoceSpace')
-  const source = await label(page, english ? ' · Open source' : ' 开源')
+  const source = await label(page, english ? 'Open source' : '开源')
   assert.ok(Math.abs(source.y - credit.y) < 3, 'credit and source share one line')
+  assert.ok(source.x - source.w / 2 > credit.x + credit.w / 2, 'links do not overlap')
   const lines = await page.evaluate((y) => window.paintedText.filter((item) => item.y > y + 8), credit.y)
   assert.equal(lines.map((item) => item.text).join(english ? ' ' : ''), note)
   assert.ok(lines.length <= 2 && lines[0].y - credit.y <= 21)
@@ -667,36 +674,71 @@ async function invite(page, native, zh = false) {
   assert.equal(await page.evaluate(() => window.draft), undefined)
 }
 
+async function copyStarter(page, name, zh = false) {
+  await page.goto(base)
+  const button = page.getByRole('button', { name: zh ? '复制提示词' : 'Copy prompt', exact: true })
+  await button.waitFor()
+  await page.locator('canvas').waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), zh ? 'zh' : 'en')
+  assert.equal(await page.getByRole('button').count(), 1)
+  assert.equal(await page.getByRole('link').count(), 2)
+  for (const [label, href] of credits) {
+    const name = zh && label === 'Open source' ? '开源' : label
+    assert.equal(await page.getByRole('link', { name, exact: true }).getAttribute('href'), href)
+  }
+  assert.equal(await page.getByRole('application').count(), 0)
+  const text = await page.locator('body').innerText()
+  assert.ok(text.includes(localNote(zh)))
+  assert.doesNotMatch(text, /Settings|设置|Get started|开始体验|Download Zoo.html|复制链接|Copy link/i)
+  assert.match(text, zh ? /粘贴/ : /paste/i)
+  const box = await button.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height)
+  await photo(page, name)
+  assert.equal(await page.evaluate(() => window.copied), undefined)
+  if (page.viewportSize().width < 600) await button.tap()
+  else {
+    await page.keyboard.press('Tab')
+    assert.ok(await button.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Enter')
+  }
+  await page.getByRole('button', { name: zh ? '已复制' : 'Copied', exact: true }).waitFor()
+  await page
+    .getByRole('status')
+    .filter({ hasText: zh ? /粘贴/ : /paste/i })
+    .waitFor()
+  promptLaunch(await page.evaluate(() => window.copied), zh)
+  assert.equal(page.url(), base + '/')
+  assert.equal(await page.evaluate(() => window.draft), undefined)
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+
+  // Browsers that block clipboard access still allow copying the exact same text by hand.
+  await page.reload()
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw new DOMException('Blocked', 'NotAllowedError')
+    }
+  })
+  await button.click()
+  const manual = page.locator('textarea[readonly]')
+  await manual.waitFor()
+  promptLaunch(await manual.inputValue(), zh)
+  assert.ok(await manual.evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length))
+  await page.waitForFunction(
+    () =>
+      document.querySelector('canvas').getBoundingClientRect().bottom <=
+      document.querySelector('h1').getBoundingClientRect().top,
+  )
+  assert.equal(page.url(), base + '/')
+}
+
 async function landing(width, height, name) {
   const page = await canvas(width, height)
   await mockClipboard(page)
   await mockShare(page, width < 600 ? 'supported' : 'absent')
-  await page.goto(base)
-  await label(page, 'Get started')
-  assert.ok(await page.evaluate(() => window.paintedText.every((t) => !['Milo', 'Capybara'].includes(t.text))))
-  await surface(page)
-  await photo(page, name)
-  await click(page, 'Copy link')
-  await label(page, 'Link copied')
-  assert.equal(await page.evaluate(() => window.copied), startURL)
-  await click(page, 'Copy AI prompt')
-  await label(page, 'Paste into your AI chat')
-  promptLaunch(await page.evaluate(() => window.copied))
+  await copyStarter(page, name)
+  // The direct web fallback remains available independently of the homepage.
   const launch = base + new URL(startURL).pathname
-  if (width >= 600) {
-    const download = page.waitForEvent('download')
-    await click(page, 'Download Zoo.html')
-    assert.equal((await download).suggestedFilename(), 'Zoo.html')
-  }
-  // The web fallback and landing button still let visitors play without installing the kit.
   await page.goto(launch)
-  await home(page)
-  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
-  await page.goto(base)
-  const guide = await label(page, 'Get started')
-  if (width < 600) await page.touchscreen.tap(guide.x, guide.y)
-  else await page.mouse.click(guide.x, guide.y)
-  await page.waitForURL(base + '/start')
   await home(page)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
   await openSettings(page)
@@ -735,12 +777,12 @@ async function landing(width, height, name) {
   await page.goto(base + '/mcp')
   assert.equal(page.url(), base + '/start')
   await home(page, ['Capybara', 'Pip'])
-  await page.goto(base)
+  await page.goto(base + '/@' + founder.author.handle)
   await settingsLink(page, 'Adopt an animal', 'library')
   for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
   await surface(page)
   await photo(page, 'library-' + width)
-  await page.goto(base)
+  await page.goto(base + '/@' + founder.author.handle)
   await settingsLink(page, 'Share Zoo', 'invite')
   await invite(page, width < 600)
 }
@@ -782,20 +824,17 @@ async function languages() {
     assert.equal(await page.evaluate(() => window.copied), site + '/feed/creator_zoo-yuzu.xml')
   }
 
-  await page.goto(base)
-  await check('zh', '开始体验', null)
-  await click(page, '复制 AI 提示词')
-  await label(page, '粘贴到 AI 对话中')
-  promptLaunch(await page.evaluate(() => window.copied), true)
+  await copyStarter(page, 'locale-home-zh', true)
   const launch = base + new URL(startURL).pathname
-  await photo(page, 'locale-home-zh')
   await page.goto(launch)
   await home(page)
   await check('zh', '设置', null)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
-  await page.goto(base)
   await switchTo('English')
-  await check('en', 'Get started', 'en')
+  await check('en', 'Settings', 'en')
+  await page.goto(base)
+  await page.getByRole('button', { name: 'Copy prompt', exact: true }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
   await page.goto(base + '/@zoo-yuzu')
   await check('en', 'Han Su', 'en')
   await switchTo('中文')
@@ -1014,11 +1053,13 @@ async function narrowKeyboard() {
   assert.equal(await field.getAttribute('aria-label'), 'Turn sound off')
   await tap(page, sound)
   await focusSettingsIcon(page, 'sound')
-  await page.keyboard.press('Shift+Tab')
-  await nextPaint(page)
-  assert.equal(await field.getAttribute('aria-label'), 'VoceSpace')
-  await page.keyboard.press('Enter')
-  assert.equal(await page.evaluate(() => window.draft), 'https://vocespace.com/')
+  for (const [name, href] of [...credits].reverse()) {
+    await page.keyboard.press('Shift+Tab')
+    await nextPaint(page)
+    assert.equal(await field.getAttribute('aria-label'), name)
+    await page.keyboard.press('Enter')
+    assert.equal(await page.evaluate(() => window.draft), href)
+  }
   await tap(page, { x: 288, y: 39 })
   await home(page)
   await openSettings(page)
@@ -1342,14 +1383,16 @@ async function drawerPages() {
   ]) {
     const page = await canvas(width, height)
     await mockClipboard(page)
-    await page.goto(base)
+    await page.goto(base + '/viewer.html')
     const firstCanvas = await page.locator('canvas').elementHandle()
     await openSettings(page)
     await photo(page, 'settings-' + width)
     const credit = await label(page, 'VoceSpace')
     assert.ok(credit.y > height - 72 && credit.y > (await label(page, 'Share Zoo')).y)
-    await tap(page, credit)
-    assert.equal(await page.evaluate(() => window.draft), 'https://vocespace.com/')
+    for (const [name, href] of credits) {
+      await click(page, name)
+      assert.equal(await page.evaluate(() => window.draft), href)
+    }
     const left = width < 680 ? 0 : width - 476
     const x = left + (width < 680 ? 31 : 41)
     const y = width < 680 ? 39 : 46

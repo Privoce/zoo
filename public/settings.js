@@ -32,10 +32,14 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'zh', name: () => '中文' },
   ]
   const choices = () => (state.settings === 'language' ? languages : root)
+  const credits = [
+    { key: 'vocespace', name: () => 'VoceSpace', href: 'https://vocespace.com/' },
+    { key: 'source', name: () => L('Open source', '开源'), href: 'https://github.com/Privoce/zoo' },
+  ]
   const localNote = () =>
     L(
-      ['Your data and code stay local.', 'Run Zoo with your own AI.'],
-      ['数据和代码都在本机。', '用自己的 AI 运行 Zoo。'],
+      ['Your Zoo code is run by your own AI', 'locally, not by us.'],
+      ['你的 Zoo 代码由你自己的 AI 在本机运行，', '不由我们运行。'],
     )
   const noteText = (lines) => lines.join(L(' ', ''))
   function setPage(page) {
@@ -68,7 +72,11 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   }
   function choose(key) {
     if (key === 'sound') return toggleSound()
-    if (key === 'vocespace') return visitVoceSpace()
+    const link = credits.find((item) => item.key === key)
+    if (link) {
+      window.open(link.href, '_blank', 'noopener,noreferrer')
+      return
+    }
     if (key === 'close') return close()
     if (key === 'back') return restore()
     if (key === 'language') return setPage(key)
@@ -89,7 +97,8 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       if (e.key === 'ArrowDown') state.focus = root[0].key
     } else {
       const keys = choices().map(({ key }) => key)
-      keys.push(state.settings === 'language' ? 'back' : 'vocespace')
+      if (state.settings === 'language') keys.push('back')
+      else keys.push(...credits.map(({ key }) => key))
       keys.push(...headerButtons().map(({ key }) => key))
       const i = keys.indexOf(state.focus)
       if (e.key === 'Escape') {
@@ -110,27 +119,27 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     return true
   }
 
-  function visitVoceSpace() {
-    const url = 'https://vocespace.com/'
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
   function credit(x, y, width, leading, lines) {
     const { muted, spot } = state.theme
     const before = L('Zoo by ', 'Zoo 由 ')
-    const brand = 'VoceSpace'
-    const after = L(' · Open source', ' 开源')
-    const widest = Math.max(...[before + brand + after, ...lines].map((line) => ui.width(line, 14, 400)))
+    const separator = L(' · ', ' ')
+    const title = before + credits.map(({ name }) => name()).join(separator)
+    const widest = Math.max(...[title, ...lines].map((line) => ui.width(line, 14, 400)))
     const size = Math.min(14, Math.floor((width * 14) / widest))
-    const linkX = x + ui.width(before, size, 400)
-    const linkWidth = ui.width(brand, size, 400)
-    const hot =
-      state.settings && ui.hit('vocespace', brand, linkX - 5, y - 22, linkWidth + 10, 44, visitVoceSpace)
     const style = { color: muted, weight: 400 }
-    const color = hot ? spot : muted
-    ui.label(before, x, y, size, style)
-    ui.label(brand, linkX, y, size, { color, weight: 400 })
-    ui.rule(linkX, y + 9, linkX + linkWidth, y + 9, color, 0.8)
-    ui.label(after, linkX + linkWidth, y, size, style)
+    const pad = ui.width(separator, size, 400) / 2
+    let left = x + ui.label(before, x, y, size, style)
+    credits.forEach(({ key, name }, i) => {
+      if (i) left += ui.label(separator, left, y, size, style)
+      const label = name()
+      const w = ui.width(label, size, 400)
+      const hot =
+        state.settings && ui.hit(key, label, left - pad, y - 22, Math.max(44, w + 2 * pad), 44, () => choose(key))
+      const color = hot ? spot : muted
+      ui.label(label, left, y, size, { color, weight: 400 })
+      ui.rule(left, y + 9, left + w, y + 9, color, 0.8)
+      left += w
+    })
     lines.forEach((line, i) => ui.label(line, x, y + leading * (i + 1), size, style))
   }
   function draw(right, cy) {
