@@ -91,6 +91,7 @@ test('both packaged guides route publication through Zoo alone', () => {
     )
     assert.match(publishing, /https:\/\/zoo\.voce\.chat\/mcp/)
     assert.match(publishing, /confirmPublic=false/)
+    assert.match(publishing, /submission_status/)
     assert.match(publishing, /feedKey/)
     assert.doesNotMatch(publishing, /github|animals\//i)
   }

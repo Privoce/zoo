@@ -38,8 +38,8 @@ function registerSubmission(server, inbox, address, directory, base, L) {
       ...submitOptions,
       title: L('Submit my animal to the Zoo Library', '向 Zoo 动物库投稿'),
       description: L(
-        'Submit a new animal the user created directly to Zoo. Ask only for a public author name. Use their exact pasted drawing, confirmed design or local mine.js. Never invent it or submit an adoption. Preview with confirmPublic=false. Show all public data including code and comments. Only after approval repeat with true. Report Zoo’s confirmation. Keep the first private feedKey in this conversation for later share_link calls. Never display it.',
-        '直接向 Zoo 投稿用户自己创作的新动物。只需询问公开署名。从用户粘贴的画作、已确认的设计或本机 mine.js 读取原稿，不得编造或提交领养的动物。先用 confirmPublic=false 预览，展示将公开的全部内容，包括代码和注释。用户同意后才可用 true 再次提交，告知 Zoo 的接收结果。首次返回的私密 feedKey 仅保留在当前对话中，供之后的 share_link 使用，严禁公开。',
+        'Submit a new animal the user created. Use submission_status for progress checks. Ask only for a public author name. Use their exact pasted drawing, confirmed design or local mine.js. Never invent it or submit an adoption. Preview with confirmPublic=false. Show all public data including code and comments. Only after approval repeat with true. Report Zoo’s confirmation without guessing review times. Keep the returned handle and private feedKey in this conversation for later share_link calls. Never display the key.',
+        '仅用于投稿用户自己创作的新动物。查进度用 submission_status。只需询问公开署名。从用户粘贴的画作、已确认的设计或本机 mine.js 读取原稿，不得编造或提交领养的动物。先用 confirmPublic=false 预览，展示将公开的全部内容，包括代码和注释。用户同意后才可用 true 再次提交，告知 Zoo 的接收结果，不估计审核时间。保留投稿返回的 handle 和私密 feedKey，供之后的 share_link 使用，严禁公开密钥。',
       ),
       inputSchema: guestSchema.extend({
         author: guestSchema.shape.author.pick({ name: true }),
@@ -84,8 +84,8 @@ function registerSubmission(server, inbox, address, directory, base, L) {
         let message =
           state === 'queued'
             ? L(
-                'Zoo received your animal for review. If approved, it will appear in the Library. No further action is needed.',
-                'Zoo 已收到你的动物，等待审核。通过后会出现在动物库里。无需其他操作。',
+                'Zoo received your animal. It’s queued for review. No further action is needed.',
+                'Zoo 已收到你的动物，正在排队等待审核。无需其他操作。',
               )
             : L(
                 'Zoo already received this animal. No need to submit it again.',
@@ -104,6 +104,54 @@ function registerSubmission(server, inbox, address, directory, base, L) {
             'Zoo 无法确认是否收到稿件。请用完全相同的内容重试，避免重复投稿。',
           ),
         )
+      }
+    },
+  )
+}
+
+function registerStatus(server, { inbox, directory, base }, L) {
+  server.registerTool(
+    'submission_status',
+    {
+      title: L('Check my animal’s status', '查询动物投稿进度'),
+      description: L(
+        'Check an animal submission when asked about progress. Use the handle from the original submission in this chat. Never resubmit or send the drawing or private feedKey. Report only Zoo’s message and any published profile link. Do not guess times, reasons or reviewer availability.',
+        '用户询问投稿进度时，用本对话首次投稿返回的 handle 查询。不要重复投稿或发送画作、私密 feedKey。只转述 Zoo 返回的消息和已上线的主页链接，不猜测时间、原因或审核人员的安排。',
+      ),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      _meta: { securitySchemes: [{ type: 'noauth' }] },
+      inputSchema: z.strictObject({
+        handle: z.string().regex(/^zoo-[a-f0-9]{16}$/),
+        language: languageInput,
+      }),
+    },
+    async ({ handle }) => {
+      if (directory.some(({ author }) => author.handle === handle))
+        return result({
+          state: 'published',
+          handle,
+          profileUrl: base + '/@' + handle,
+          message: L('Your animal is live in the Zoo Library.', '你的动物已在 Zoo 动物库上线。'),
+        })
+      const messages = {
+        queued: L('Zoo received your animal. It’s queued for review.', 'Zoo 已收到你的动物，正在排队等待审核。'),
+        in_review: L('Your animal is awaiting a review decision.', '你的动物已送审，正在等待审核结果。'),
+        approved: L(
+          'Your animal was approved but isn’t listed in the Library yet.',
+          '你的动物已通过审核，暂未在动物库展示。',
+        ),
+        closed: L('Review closed without publication.', '审核已结束，这次投稿未发布。'),
+        received: L(
+          'Zoo received your animal. The latest review status is unavailable.',
+          'Zoo 已收到你的动物，暂时无法获取最新审核进度。',
+        ),
+        unknown: L('Zoo couldn’t find a current record for this submission.', 'Zoo 暂时查不到这份投稿的记录。'),
+      }
+      try {
+        const state = await inbox.status(handle)
+        return result({ state, handle, message: messages[state] })
+      } catch {
+        return fail(L('Zoo couldn’t check the status. No need to resubmit.', '暂时无法查询进度，无需重复投稿。'))
       }
     },
   )
@@ -257,6 +305,7 @@ function createCapiServer({ instructions, files, manifest }, name, { inbox, dire
     if (inbox) {
       registerSubmission(server, inbox, address, directory, base, L)
       registerSharing(server, { inbox, directory }, address, L)
+      registerStatus(server, { inbox, directory, base }, L)
     }
     registerZooViewer(server, base, locale)
   }
@@ -341,6 +390,10 @@ class ZooTransport extends StreamableHTTPServerTransport {
         submit_character: L(
           'Check the author name and drawing. Preview with confirmPublic=false.',
           '请检查作者署名和画作，用 confirmPublic=false 先预览。',
+        ),
+        submission_status: L(
+          'Use the animal handle from the original submission. No key is needed.',
+          '请使用首次投稿返回的动物编号，无需密钥。',
         ),
         share_link: L(
           'Check the public URL and title. Preview with confirmPublic=false.',

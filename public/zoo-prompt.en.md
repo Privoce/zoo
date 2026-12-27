@@ -93,6 +93,8 @@ Always preview first with `confirmPublic=false`. Explain that the submitted cont
 
 Report the result in plain language. For `queued`, tell the user Zoo received the submission for review. For `review`, Zoo already received it. No more steps are needed in either case. Only describe an animal as live when Zoo returns `published` or lists it in the Library. Share the Zoo profile link when available. Never adopt automatically.
 
+When asked to check an animal, call `submission_status` once with the original submission’s `handle`. Use only the returned message and any published profile link. Never retry `submit_character` to check progress. If the handle is missing, return to the original chat or check the published Library only. Never guess a decision, a reason for delays, reviewer availability or timing. Do not suggest a time to check back.
+
 ### Publish an animal
 
 1. Use only the user’s pasted current animal, a complete design they confirmed in chat or `window.zooPet` from local `mine.js`. Never invent a design or submit an adopted animal. If the design is incomplete, ask the user to copy the prompt from **Ready to publish?** and check custom code and comments for private information before pasting.

@@ -60,6 +60,59 @@ test('concurrent guest requests, retries and acknowledgments never lose or dupli
   assert.ok(!JSON.stringify(record).includes('Halo'))
 })
 
+test('a status check only looks up a matching public review and never changes the inbox', async () => {
+  const db = memory()
+  const original = card()
+  const { handle } = original.author
+  const repo = { full_name: 'Privoce/zoo' }
+  const review = {
+    number: 42,
+    user: { login: 'github-actions[bot]' },
+    head: { repo, ref: 'zoo/submit-' + handle },
+    base: { repo, ref: 'main' },
+    state: 'open',
+    merged: false,
+  }
+  const requests = []
+  let reply = review
+  const inbox = createInbox(db, Date.now, async (url, options) => {
+    requests.push({ url, options })
+    if (!reply) throw Error('Timeout')
+    return Response.json(reply, { status: reply.status ?? 200 })
+  })
+  assert.equal(await inbox.status(handle), 'unknown')
+  const { feedKey } = await inbox.submit(original, 'test')
+  assert.equal(await inbox.status(handle), 'queued')
+  await inbox.ack(handle, 42)
+  const link = makeGuestPost(handle, { url: 'https://example.org/photo.jpg' })
+  await inbox.share(link, 'test', feedKey)
+  assert.equal(await inbox.status(postID(link)), 'unknown')
+  assert.equal(await inbox.status(card('Other').author.handle), 'unknown')
+  assert.equal(requests.length, 0)
+  const before = await db.read()
+  for (const [change, expected] of [
+    [{}, 'in_review'],
+    [{ state: 'closed', merged: true }, 'approved'],
+    [{ state: 'closed' }, 'closed'],
+    [{ state: 'unexpected' }, 'received'],
+    [{ head: { repo, ref: 'other' } }, 'received'],
+    [{ number: 41 }, 'received'],
+    [{ user: { login: 'unknown' } }, 'received'],
+    [{ status: 403 }, 'received'],
+    [null, 'received'],
+  ]) {
+    reply = change && { ...review, ...change }
+    assert.equal(await inbox.status(handle), expected)
+  }
+  for (const { url, options } of requests) {
+    assert.equal(url, 'https://api.github.com/repos/Privoce/zoo/pulls/42')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.body, undefined)
+    assert.deepEqual(Object.keys(options.headers), ['User-Agent'])
+  }
+  assert.deepEqual(await db.read(), before)
+})
+
 test('rate limits only charge new submissions, and storage failures do not return receipts', async () => {
   let time = 0
   const db = memory(),

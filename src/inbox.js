@@ -46,7 +46,39 @@ export function privateStorage({ get, put } = blob) {
 }
 
 export function productionInbox() {
-  if (process.env.VERCEL_ENV === 'production' && process.env.BLOB_READ_WRITE_TOKEN) return createInbox()
+  if (process.env.VERCEL_ENV === 'production' && process.env.BLOB_READ_WRITE_TOKEN)
+    return createInbox(privateStorage(), Date.now, fetch)
+}
+
+// An acknowledgment proves delivery, not a decision. Only look up the public
+// number recorded by the worker. No request data or credentials leave Zoo.
+async function reviewState(request, { handle, number }) {
+  if (!request || !Number.isSafeInteger(number) || number < 1) return 'received'
+  const repo = 'Privoce/zoo'
+  try {
+    const response = await request('https://api.github.com/repos/' + repo + '/pulls/' + number, {
+      headers: { 'User-Agent': 'Zoo-Library' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!response.ok) return 'received'
+    const review = await response.json()
+    if (
+      review.number !== number ||
+      review.user?.login !== 'github-actions[bot]' ||
+      review.head?.ref !== 'zoo/submit-' + handle ||
+      review.head?.repo?.full_name !== repo ||
+      review.base?.ref !== 'main' ||
+      review.base?.repo?.full_name !== repo
+    )
+      return 'received'
+    if (review.state === 'open' && review.merged === false) return 'in_review'
+    if (review.state === 'closed' && typeof review.merged === 'boolean')
+      return review.merged ? 'approved' : 'closed'
+  } catch {
+    // The submission is still on record if the public status is unavailable.
+  }
+  return 'received'
 }
 
 // The network address never goes into the queue. Rotate the salt and discard
@@ -72,7 +104,7 @@ function admit(state, address, now) {
   return true
 }
 
-export function createInbox(store = privateStorage(), clock = Date.now) {
+export function createInbox(store = privateStorage(), clock = Date.now, request) {
   // Reapply each change to the latest revision on a concurrent write. Never
   // report a successful submission before the conditional save has succeeded.
   async function update(change) {
@@ -115,6 +147,15 @@ export function createInbox(store = privateStorage(), clock = Date.now) {
     },
     share(input, address, feedKey) {
       return enqueue(verifyGuestPost(input), address, feedKey)
+    },
+    async status(handle) {
+      if (!isGuestHandle(handle)) return 'unknown'
+      const record = await store.read()
+      if (!record) return 'unknown'
+      const { pending, receipts } = record.state
+      if (pending.some((card) => card.author?.handle === handle)) return 'queued'
+      const receipt = receipts.find((item) => item.handle === handle)
+      return receipt ? reviewState(request, receipt) : 'unknown'
     },
     async next() {
       const record = await store.read()

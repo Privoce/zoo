@@ -15,11 +15,11 @@ const guides = {
 const english = { 'openai/locale': 'en-GB' }
 const chinese = { 'openai/locale': 'zh-Hans-CN' }
 
-async function serve(t) {
+async function serve(t, status) {
   const http = createServer().listen(0, '127.0.0.1')
   await once(http, 'listening')
   const base = 'http://127.0.0.1:' + http.address().port
-  const inbox = { submit: t.mock.fn(), share: t.mock.fn() }
+  const inbox = { submit: t.mock.fn(), share: t.mock.fn(), status }
   const zoo = createZoo({ base, hosted: true, inbox })
   http.on('request', zoo.app)
   t.after(() => {
@@ -114,8 +114,10 @@ test('preview language is independent of public names, guest IDs and post conten
     [undefined, undefined, 'zh'],
   ]) {
     const { tools } = await client.listTools({ _meta })
-    const submissions = tools.filter((tool) => ['submit_character', 'share_link'].includes(tool.name))
-    assert.equal(submissions.length, 2)
+    const submissions = tools.filter((tool) =>
+      ['submit_character', 'share_link', 'submission_status'].includes(tool.name),
+    )
+    assert.equal(submissions.length, 3)
     assert.doesNotMatch(JSON.stringify(submissions), /github|pull request|\bPR\b|reviewUrl/i)
     async function preview(name, input) {
       const result = await client.callTool({
@@ -139,6 +141,29 @@ test('preview language is independent of public names, guest IDs and post conten
   }
 })
 
+test('status checks report verified states in the requested language without review links or guesses', async (t) => {
+  let state
+  const client = await (await serve(t, async () => state))('/mcp')
+  const name = 'submission_status'
+  const handle = 'zoo-1234567890abcdef'
+  for (const [_meta, language] of [
+    [english, 'en'],
+    [chinese, 'zh'],
+  ]) {
+    const { tools } = await client.listTools({ _meta })
+    localized(tools.find((tool) => tool.name === name).description, language)
+    for (state of ['unknown', 'queued', 'received', 'in_review', 'approved', 'closed']) {
+      const response = await client.callTool({ name, arguments: { handle, language } })
+      assert.equal(response.structuredContent.state, state)
+      localized(response.structuredContent.message, language)
+      assert.doesNotMatch(
+        JSON.stringify(response),
+        /github|pull request|\bPR\b|reviewUrl|tomorrow|holiday|weekend|明天|周末|假期/i,
+      )
+    }
+  }
+})
+
 test('invalid input gets a localized correction without echoing the submitted value', async (t) => {
   const client = await (await serve(t))('/mcp', 'zh-CN')
   for (const [name, input] of [
@@ -146,6 +171,7 @@ test('invalid input gets a localized correction without echoing the submitted va
     ['design_animal', { color: 'invalid' }],
     ['submit_character', { author: {}, confirmPublic: false }],
     ['share_link', { url: 'invalid', confirmPublic: false }],
+    ['submission_status', { handle: 'invalid' }],
   ]) {
     for (const language of ['zh', 'en']) {
       const result = await client.callTool({ name, arguments: { ...input, language, privateDetail: 'secret' } })

@@ -404,7 +404,9 @@ test('only the library can preview and queue a new public guest card, with expli
   for (const path of ['/mcp/capi', '/mcp/creator_suhan1996']) {
     const readOnly = await connect(path)
     assert.equal(
-      (await readOnly.listTools()).tools.some((tool) => ['submit_character', 'share_link'].includes(tool.name)),
+      (await readOnly.listTools()).tools.some((tool) =>
+        ['submit_character', 'share_link', 'submission_status'].includes(tool.name),
+      ),
       false,
     )
   }
@@ -412,7 +414,7 @@ test('only the library can preview and queue a new public guest card, with expli
   const tools = (await client.listTools()).tools
   assert.deepEqual(
     tools.map((t) => t.name),
-    ['capi_subscription', 'submit_character', 'share_link', 'show_zoo', 'design_animal'],
+    ['capi_subscription', 'submit_character', 'share_link', 'submission_status', 'show_zoo', 'design_animal'],
   )
   assert.equal(tools[1].annotations.readOnlyHint, false)
   assert.equal(tools[1].annotations.idempotentHint, true)
@@ -465,6 +467,42 @@ test('only the library can preview and queue a new public guest card, with expli
   assert.doesNotMatch(JSON.stringify(err), /private details/)
 })
 
+test('checking a submission accepts only the original handle and keeps storage errors private', async (t) => {
+  const inbox = {
+    status: t.mock.fn(async () => {
+      throw Error('private details')
+    }),
+  }
+  const client = await (await serve(t, true, undefined, inbox)).connect('/mcp')
+  const name = 'submission_status'
+  const tool = (await client.listTools()).tools.find((tool) => tool.name === name)
+  assert.equal(tool.annotations.readOnlyHint, true)
+  assert.equal(tool.annotations.idempotentHint, true)
+  assert.equal(tool.annotations.destructiveHint, false)
+  assert.deepEqual(tool.inputSchema.required, ['handle'])
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['handle', 'language'])
+  assert.equal(tool.inputSchema.additionalProperties, false)
+  const handle = 'zoo-1234567890abcdef'
+  const feedKey = 'zoo_feed_' + 'a'.repeat(43)
+  const call = (args) => client.callTool({ name, arguments: args })
+  for (const args of [
+    { handle: 'Bean' },
+    { handle: 'link-1234567890abcdef' },
+    { handle: feedKey },
+    { handle, feedKey },
+    { handle, confirmPublic: true },
+  ]) {
+    const response = await call(args)
+    assert.equal(response.isError, true)
+    assert.ok(!JSON.stringify(response).includes(feedKey))
+  }
+  assert.equal(inbox.status.mock.callCount(), 0)
+  const error = await call({ handle })
+  assert.equal(inbox.status.mock.callCount(), 1)
+  assert.equal(error.isError, true)
+  assert.doesNotMatch(JSON.stringify(error), /private details/)
+})
+
 test('chat publication and sharing keep drafts private and expose only reviewed links in the owner feed', async (t) => {
   let record = null
   const inbox = createInbox({
@@ -501,7 +539,27 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
   const card = (await submit(false)).structuredContent.card
   assert.deepEqual(card.animal, animal)
   assert.equal(record, null)
+  async function checkStatus(agent, state, profileUrl) {
+    const snapshot = structuredClone(record)
+    const handle = card.author.handle
+    const response = await agent.callTool({ name: 'submission_status', arguments: { handle } })
+    assert.deepEqual(record, snapshot)
+    assert.doesNotMatch(
+      JSON.stringify(response),
+      /github|pull request|\bPR\b|reviewUrl|zoo_feed_|drawAnimal|River|tomorrow|weekend|holiday/i,
+    )
+    const status = response.structuredContent
+    assert.ok(status.message)
+    assert.deepEqual(status, {
+      state,
+      handle,
+      message: status.message,
+      ...(profileUrl && { profileUrl }),
+    })
+  }
+  await checkStatus(client, 'unknown')
   const { handle, feedKey, message } = (await submit(true)).structuredContent
+  await checkStatus(client, 'queued')
   assert.ok(feedKey)
   assert.match(message, /this chat/)
   assert.doesNotMatch(message, /feedKey|zoo_feed_/)
@@ -519,6 +577,7 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
   assert.deepEqual(firstPreview.post, { ...fields, category: 'video' })
   assert.equal((await share(client, send)).isError, true, 'A pending animal has no public feed')
   assert.equal(await inbox.ack(handle, 4), true)
+  await checkStatus(client, 'received')
   const duplicate = (await submit(true, 'zh')).structuredContent
   assert.equal(duplicate.state, 'review')
   assert.match(duplicate.message, /无需重复投稿/)
@@ -528,6 +587,7 @@ test('chat publication and sharing keep drafts private and expose only reviewed 
   writeFileSync(join(dir, handle + '.json'), JSON.stringify(card))
   const published = await serve(t, false, dir, inbox)
   const agent = await published.connect('/mcp')
+  await checkStatus(agent, 'published', published.base + '/@' + handle)
   const liveAnimal = (await submit(true, 'en', agent)).structuredContent
   assert.equal(liveAnimal.state, 'published')
   assert.ok(liveAnimal.profileUrl.endsWith('/@' + handle))
