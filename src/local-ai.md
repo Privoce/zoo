@@ -45,10 +45,20 @@ printf '%s' '{"color":"#98ff98","name":"Clover"}' | node edit.mjs preview http:/
 - `species` selects a template from `templates.json` and replaces a custom drawing. Supply `color` as well to retain the old coat when switching species. Never use an adopted animal's identity or edit another author's work.
 - `sketch` replaces the drawing with one complete `function drawAnimal(p, z) { ... }` string. For a custom animal, begin with its existing sketch. For examples, read only the drawing above `// ZOO:PLAYER` in `yuzu.js` or `vela.js`. Work around (0, 0) within ±50. Use `p.fill(z.color)`, `p.ellipse`, `p.circle`, `p.beginShape` and other supported calls from `character.js`. Include subtle motion with `z.t` and gaze with `z.gazeX` and `z.gazeY`. The validator limits code to 8192 UTF-8 bytes and 400 drawing commands per frame. No imports, setup, canvas creation, network, DOM, eval or external assets. Generate JSON with a serializer, never evaluate a received script.
 
-Keep shared templates, `capi.js`, `animal.json`, `greeting.js`, `subscriptions.js`, and the runtime unchanged during edits. The local Save action writes only `mine.js`. Editing never publishes or changes adoptions. When the user opens **Adopt an animal**, Zoo checks the shared public catalog via HTTPS GET without credentials or personal data, falling back to its local copy offline. Read feeds from the bundled snapshot. Never poll for updates or request individual animal files from the network. For adoption, greetings or publishing, consult the guide in the user’s language.
+Keep shared templates, `capi.js`, `animal.json`, `greeting.js`, `subscriptions.js`, and the runtime unchanged during edits. The local Save action writes only `mine.js`. Editing never publishes or changes adoptions. For adoption, greetings or publishing, consult the guide in the user’s language.
+
+## Sound and updates · 叫声与更新
+
+Sound is off by default. With the speaker at the top of **Settings**, cats meow and dogs bark. Each species has its own synthesized call that works offline.
+
+叫声默认关闭。点「设置」右上角的扬声器图标后，猫会喵喵叫，狗会汪汪叫。每种动物的合成叫声都能离线播放。
+
+While open and online, Zoo checks for a new release every 10 minutes. Zoo applies updates after editing. Local editions verify and load the new interface in the browser. All editions validate catalog updates before using them. **Adopt an animal** also checks the public catalog immediately. Offline, use the local copy. Updates never overwrite local files or submit animals. Update checks send no credentials, user identifiers or telemetry. Your saves, edits and adoptions stay on your device.
+
+Zoo 打开并联网时，每 10 分钟检查一次新版本。发现新版后，Zoo 会在操作结束后自动刷新。本地版会验证并加载新版界面，离线时使用随附版本。各版本都会验证目录更新。每次打开「领养动物」也会立即检查公开目录，离线时使用本地副本。更新不会覆盖本地文件或在后台投稿。更新检查不会上传凭据、存档、修改、领养记录、用户标识或使用统计。
 
 ## Sharing
 
 Use **Settings → Share Zoo → Copy prompt** to help friends launch their own local Zoo. Share only the public guide URL [Start Zoo](https://zoo.voce.chat/start), never a loopback URL or a draft. Link notes stay private. Never submit work from chat. For public submissions, guide the owner to **My character → Ready to publish?**. Let them enter their display name, review the complete drawing and personally choose **Submit for review**. The character and credit can become public in GitHub history before a maintainer decides whether to add it to Zoo.
 
-可用「设置 → 分享 Zoo → 复制提示词」邀请朋友启动自己的本机 Zoo。只分享[公开入口](https://zoo.voce.chat/start)，不要分享本机地址或草稿。每次打开「领养动物」会检查最新公开目录，离线时用本地副本。链接笔记保持私密。不要替用户投稿。引导用户在「我的动物 → 想发布你的动物吗？」填写署名，检查完整作品并亲自确认提交。维护者决定是否收录之前，投稿就可能出现在 GitHub 的公开历史中。
+可用「设置 → 分享 Zoo → 复制提示词」邀请朋友启动自己的本机 Zoo。只分享[公开入口](https://zoo.voce.chat/start)，不要分享本机地址或草稿。链接笔记保持私密。不要替用户投稿。引导用户在「我的动物 → 想发布你的动物吗？」填写署名，检查完整作品并亲自确认提交。维护者决定是否收录之前，投稿就可能出现在 GitHub 的公开历史中。

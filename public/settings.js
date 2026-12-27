@@ -14,14 +14,19 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'library', name: () => L('Adopt an animal', '领养动物') },
     { key: 'mine', name: () => L('My character', '我的动物') },
     { key: 'feed', name: () => L('Zoo Feed', '动物园动态') },
+    { key: 'invite', name: () => L('Share Zoo', '分享 Zoo') },
+  ]
+  const dismiss = { key: 'close', name: () => L('Close', '关闭'), icon: () => 'cross' }
+  const controls = [
     toggleSound && {
       key: 'sound',
       name: () => (state.sound ? L('Turn sound off', '关闭叫声') : L('Turn sound on', '开启叫声')),
-      icon: () => (state.sound ? 'sound' : 'mute'),
+      icon: () => (state.sound ? 'volume' : 'muted'),
     },
-    { key: 'language', name: () => L('Language', '语言') },
-    { key: 'invite', name: () => L('Share Zoo', '分享 Zoo') },
+    { key: 'language', name: () => L('Language', '语言'), icon: () => 'globe' },
+    dismiss,
   ].filter(Boolean)
+  const headerButtons = () => (state.settings === 'language' ? [dismiss] : controls)
   const languages = [
     { key: 'en', name: () => 'English' },
     { key: 'zh', name: () => '中文' },
@@ -80,7 +85,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     } else {
       const keys = choices().map(({ key }) => key)
       keys.push(state.settings === 'language' ? 'back' : 'vocespace')
-      keys.push('close')
+      keys.push(...headerButtons().map(({ key }) => key))
       const i = keys.indexOf(state.focus)
       if (e.key === 'Escape') {
         if (state.settings === 'language') restore()
@@ -162,14 +167,20 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       const back = ui.hit('back', L('Back', '返回'), x - 10, centerY - 22, 44, 44, restore)
       ui.glyph('left', x + 10, centerY, 20, back ? spot : ink)
     }
-    const closing = state.settings && ui.hit('close', L('Close', '关闭'), r - 37, centerY - 21, 46, 42, close)
-    ui.label(title(), x + (nested ? 39 : 0), centerY, slim ? 26 : 30, { weight: 550 })
-    ui.glyph('cross', r - 12, centerY, 25, closing ? spot : ink)
+    const buttons = headerButtons()
+    const firstX = r - 12 - (buttons.length - 1) * 44
+    const titleX = x + (nested ? 39 : 0)
+    ui.label(title(), titleX, centerY, slim ? 26 : 30, { weight: 550, max: firstX - 30 - titleX })
+    buttons.forEach(({ key, name, icon }, i) => {
+      const cx = firstX + i * 44
+      const hot = state.settings && ui.hit(key, name(), cx - 22, centerY - 22, 44, 44, () => choose(key))
+      ui.glyph(icon(), cx, centerY, key === 'close' ? 25 : 23, hot ? spot : ink)
+    })
     ui.rule(x, top + header - 1, r, top + header - 1, ink)
     items.forEach((item, i) => {
       const y = top + header + i * row
       const active = state.settings && ui.hit(item.key, item.name(), left, y, pane, row, () => choose(item.key))
-      const icon = nested ? (item.key === language() ? 'check' : null) : (item.icon?.() ?? 'right')
+      const icon = nested ? (item.key === language() ? 'check' : null) : 'right'
       ui.drawerRow(item.name(), x, r, y, row, active, icon)
     })
     if (!nested) credit(x, top + height - footer + 24, r - x, leading)

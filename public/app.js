@@ -1,7 +1,8 @@
+import { startFrontend } from './updates.js'
 import { L, language } from './i18n.js'
 import { localChoices } from './origins.js'
 import { settings, layout } from './settings.js'
-import { companions, callAnimal } from './companion.js'
+import { companions, callAnimal, stopCall } from './companion.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
 import { typing } from './typing.js'
@@ -16,7 +17,7 @@ const startPage = Boolean(document.getElementById('start-guide'))
 const landing =
   !startPage && document.querySelector('main[data-landing]') ? (await import('./home.js')).landing : null
 
-new window.p5((p) => {
+const sketch = (p) => {
   const textEntry = typing()
   const { storage, sessionOnly } = localChoices()
   const state = {
@@ -275,15 +276,22 @@ new window.p5((p) => {
     if (pet.yours || (pet.mine && state.me.hasAnimal && pet.id === state.me.pet.id)) open('menu')
     else open('other', { pet })
   }
+  let importing = 0
   async function importFile(file) {
-    await net.importFile(file)
-    open()
+    importing++
+    try {
+      await net.importFile(file)
+      open()
+    } finally {
+      importing--
+    }
   }
   function sound() {
     state.sound = !state.sound
     voiceAt = performance.now() + 45000
     const animal = state.park?.animals[0]
     if (state.sound && animal) call(animal)
+    else if (audio) stopCall(audio)
   }
   let voiceAt = 0,
     voiceIndex = 0
@@ -582,4 +590,18 @@ new window.p5((p) => {
   }
   p.draw = render
   p.windowResized = () => p.resizeCanvas(innerWidth, innerHeight)
-}, document.querySelector('main'))
+  canUpdate = () =>
+    !sessionOnly &&
+    !state.loading &&
+    !state.page &&
+    !state.settings &&
+    !state.drag &&
+    !pressing &&
+    !textEntry.read() &&
+    !importing
+}
+let canUpdate = () => false
+startFrontend('viewer', () => {
+  new window.p5(sketch, document.querySelector('main'))
+  return () => canUpdate()
+})

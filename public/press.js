@@ -98,6 +98,9 @@ export function press(p, state) {
     const paths = {
       out: 'M5 19 L19 5 M5 5 H19 V19',
       cross: 'M4 4L20 20 M4 20L20 4',
+      globe: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M2 12H22 M12 2C6 7 6 17 12 22C18 17 18 7 12 2Z',
+      volume: 'M2 9H6L11 5V19L6 15H2Z M15 9C17 11 17 13 15 15 M18 5C23 9 23 15 18 19',
+      muted: 'M2 9H6L11 5V19L6 15H2Z M16 9L22 15 M16 15L22 9',
       check: 'M3 12L9 18L21 5',
       plus: 'M2 12H22 M12 2V22',
       minus: 'M2 12H22',
@@ -116,9 +119,9 @@ export function press(p, state) {
     c.lineWidth = 1.9
     c.lineCap = 'square'
     c.lineJoin = 'miter'
-    if (name === 'sound' || name === 'mute') {
+    if (name === 'sound') {
       for (let k = 0; k < 5; k++) {
-        const h = name === 'mute' ? 1 : 3.6 + Math.sin(p.millis() * 0.007 + k * 1.8) * 3
+        const h = 3.6 + Math.sin(p.millis() * 0.007 + k * 1.8) * 3
         rule(2 + 5 * k, 12 - h, 2 + 5 * k, 12 + h, ink, 2.1)
       }
     } else c.stroke(new Path2D(paths[name] || paths.right))

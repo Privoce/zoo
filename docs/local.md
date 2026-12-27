@@ -42,8 +42,18 @@ printf '%s' '{"color":"#b6a0ef"}' | node edit.mjs preview http://127.0.0.1:4328/
 
 Keep all pending edits in each preview until the user saves. Refreshing that tab restores the draft. Closing the preview discards it. The local guides in `AGENTS.md` and `CLAUDE.md` cover revisions and drawing limits. To stop a managed viewer, use `node launch.mjs --stop`.
 
-## 数据与更新
+## 叫声与更新 · Sound and updates
 
-每次发布都附带同一份公开动物和动态。网页版、单文件版和文件夹版每次打开「领养动物」都会用 HTTPS GET 请求最新审核通过的公开目录。请求不附带凭据、动物标识或个人数据。没有网络时继续使用本地副本。查看动态、领养或移除动物无需向 Zoo 发送个人选择。文件夹版把作品写入 `mine.js`，把领养记录写入 `subscriptions.js`。升级下载包前先备份个人文件，包括自定义的 `greeting.js` 和会话配置。
+叫声默认关闭。点「设置」右上角的扬声器图标后轻抚动物，猫会喵喵叫，狗会汪汪叫。每种动物的合成叫声都能离线播放。
+
+Zoo 打开并联网时，每 10 分钟检查一次新版本。发现新版后，Zoo 会在操作结束后自动刷新。本地版会验证并加载新版界面，离线时使用随附版本。各版本都会先验证目录更新再使用。每次打开「领养动物」也会立即检查最新审核通过的公开目录。离线时使用本地副本。更新检查不会上传凭据、存档、修改、领养记录、用户标识或使用统计，也不会在后台投稿。
+
+Sound is off by default. Choose the speaker at the top of **Settings** and stroke an animal to hear its call. Cats meow and dogs bark. Each species has its own synthesized sound that works offline.
+
+While open and online, Zoo checks for a new release every 10 minutes. Zoo applies updates after editing. Local editions verify and load the new interface in the browser. All editions validate catalog updates before using them. **Adopt an animal** also checks the catalog immediately. Updates never overwrite local files or submit animals. Update checks send no credentials, user identifiers or telemetry. Your saves, edits and adoptions stay on your device.
+
+## 本机文件与投稿
+
+更新不会覆盖本地文件。文件夹版把作品写入 `mine.js`，把领养记录写入 `subscriptions.js`。升级下载包前先备份个人文件，包括自定义的 `greeting.js` 和会话配置。
 
 网站和下载会请求公开文件。外部链接由目标网站处理，粘贴给 AI 的内容由相应服务处理。链接笔记保持私密。只有主动[投稿新动物](../animals/README.md)并确认公开后，Zoo 才通过 HTTPS 向 `/api/characters` 发送作品。收件只表示进入审核流程。无需轮询、查询凭据或重复提交。

@@ -45,25 +45,33 @@ The folder edition keeps saves in your Zoo folder. Web and single-file saves sta
 
 ## Animals · 领养
 
-Drag an animal to place it. Zoo remembers its position in this browser when you reload or open a profile’s **Meet** link at the same Zoo address. With **Settings → Turn sound on**, move the pointer back and forth over an animal to hear it. On a phone, hold for half a second or press firmly on a pressure-sensitive screen. A quick tap opens its details.
+Drag an animal to place it. Zoo remembers its position in this browser when you reload or open a profile’s **Meet** link at the same Zoo address. A quick tap opens its details.
 
-拖动动物就能调整位置。在同一浏览器、同一 Zoo 地址中，刷新页面或从作者主页返回 Zoo 都会保留位置。在「设置 → 开启叫声」后，来回轻抚动物就能听到叫声。手机上长按半秒，支持压力感应的屏幕也可以用力按。轻点则打开详情。
+拖动动物就能调整位置。在同一浏览器、同一 Zoo 地址中，刷新页面或从作者主页返回 Zoo 都会保留位置。轻点动物可查看详情。
+
+Use the globe at the top of **Settings** to switch languages. Sound is off by default. To hear cats meow and dogs bark, choose the speaker at the top of **Settings** and stroke an animal with the pointer. On a phone, hold for half a second or press firmly on a pressure-sensitive screen. Each species has its own synthesized call that works offline.
+
+点「设置」右上角的地球图标切换语言。点旁边的扬声器图标后，来回轻抚动物，猫会喵喵叫，狗会汪汪叫。手机上长按半秒，支持压力感应的屏幕也可以用力按。每种动物都有自己的合成叫声，离线也能听到。叫声默认关闭。
 
 **Settings → Adopt an animal** adds a published animal to your canvas. Han Su’s Capybara is the only default adoption. Select an animal to see its author and feed. Remove it locally at any time and adopt it again later.
 
 在「设置 → 领养动物」中挑选喜欢的动物。首次只默认领养 Han Su 的 Capybara。点动物查看作者和动态，随时可以从自己的动物园移除或再次领养。只有自己的动物可以编辑和投稿。
 
-Whenever you open **Adopt an animal**, Zoo checks the latest approved public catalog, even from a downloaded copy. Everyone requests the same file over HTTPS, without credentials or personal data. Offline, Zoo uses its local copy. Feeds come from the bundled snapshot. **Have something to share?** lets you enter a link and a note. **Copy link note** puts them on your clipboard with your animal’s name.
+Opening **Adopt an animal** immediately checks the latest approved public catalog. Offline, Zoo uses its local copy. **Have something to share?** lets you enter a link and a note. **Copy link note** puts them on your clipboard with your animal’s name.
 
-每次打开「领养动物」，包括在下载版中，Zoo 都会通过 HTTPS 获取最新审核通过的公开目录。所有用户请求相同的文件，不附带凭据或个人数据。离线时使用本地副本。动态来自随版本提供的快照。在「有什么想分享的吗？」填写链接和留言。点「复制分享内容」只会把动物名、留言和链接放到剪贴板。
+每次打开「领养动物」，Zoo 都会立即检查最新审核通过的公开目录。离线时使用本地副本。在「有什么想分享的吗？」填写链接和留言。点「复制分享内容」只会把动物名、留言和链接放到剪贴板。
 
 ## What leaves the device · 哪些内容会离开设备
 
-Zoo keeps your saves, edits and adoptions on your device. Opening the website or downloading a release requests public files. When you paste a prompt into an AI service or open an external link, that service receives what you share with it.
+While open and online, Zoo checks for a new release every 10 minutes. Zoo applies new versions automatically after you finish editing. The downloaded editions verify and load the latest interface in your browser. Offline, they use the bundled version. All editions validate catalog updates before using them. Updates never overwrite downloaded files.
+
+Everyone requests the same public files over HTTPS. Update checks send no credentials, user identifiers or telemetry. Your saves, edits and adoptions stay on your device. Zoo never submits a character in the background. When you paste a prompt into an AI service or open an external link, that service receives what you share with it.
 
 **Submitting a new character is optional.** Choose **My character → Ready to publish?**, enter a public author name and choose **Review**. Check the character name, species, color and any drawing code, including comments. Only **Submit for review** sends the card to Zoo. A public GitHub pull request can expose the artwork and its history even if declined. A maintainer decides what joins the Library.
 
-存档、修改和领养都保存在本机。打开网页或下载时会请求公开文件。粘贴给 AI 的内容和主动访问的外部链接由相应服务处理。
+Zoo 打开并联网时，每 10 分钟检查一次新版本。发现新版后，Zoo 会在操作结束后自动刷新。本地版会验证并加载新版界面，离线时使用随附版本。各版本都会先验证目录更新再使用，不会覆盖已下载的本地文件。
+
+所有用户通过 HTTPS 请求相同的公开文件。更新检查不会上传凭据、存档、修改、领养记录、用户标识或使用统计。Zoo 不会在后台投稿。粘贴给 AI 的内容和主动访问的外部链接由相应服务处理。
 
 只有主动投稿新动物才会把作品发送给 Zoo。在「我的动物 → 想发布你的动物吗？」填写公开署名，预览名字、物种、颜色和可选绘图代码，确认后再提交审核。GitHub 上的投稿和历史记录可能在审核前就已公开。由维护者决定是否收录。无需 GitHub 账号。
 

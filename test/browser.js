@@ -46,6 +46,7 @@ function observePaint() {
       x: rect.left + (center.x * rect.width) / this.canvas.width,
       y: rect.top + (center.y * rect.height) / this.canvas.height,
       width: (w * transform.a * rect.width) / this.canvas.width,
+      height: (h * transform.d * rect.height) / this.canvas.height,
     }
   }
   const paint = proto.fillText
@@ -195,8 +196,8 @@ async function openSettings(page) {
   const { text } = await label(page, /^(Settings|设置)$/)
   const entries =
     text === 'Settings'
-      ? ['Adopt an animal', 'My character', 'Language', 'Share Zoo']
-      : ['领养动物', '我的动物', '语言', '分享 Zoo']
+      ? ['Adopt an animal', 'My character', 'Zoo Feed', 'Share Zoo']
+      : ['领养动物', '我的动物', '动物园动态', '分享 Zoo']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const item of [...entries, 'VoceSpace'])
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
@@ -209,11 +210,6 @@ async function openSettings(page) {
   const source = await label(page, text === 'Settings' ? ' · Open source' : ' 开源')
   assert.ok(Math.abs(source.y - credit.y) < 3, 'credit and source share one line')
   assert.equal(await page.locator('canvas').getAttribute('aria-description'), privacy)
-  assert.ok(
-    await page.evaluate(() =>
-      window.paintedText.every((item) => !/^(Library|动物库|ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
-    ),
-  )
   // Wait for the moving rows to reach their resting positions.
   await page.waitForFunction((name) => {
     const row = window.paintedText.find((item) => item.text === name)
@@ -221,6 +217,31 @@ async function openSettings(page) {
     const inset = innerWidth < 680 ? 21 : 31
     return row && Math.abs(row.x - row.w / 2 - left - inset) < 5
   }, entries[0])
+  const rows = await page.evaluate(() => window.paintedText.map((item) => item.text).join('\n'))
+  assert.doesNotMatch(rows, /^(Library|动物库|ChatGPT setup|连接 ChatGPT)$/m)
+  assert.doesNotMatch(rows, /^(Language|语言|Turn sound (on|off)|开启叫声|关闭叫声)$/m, 'Icons have no text rows')
+}
+
+// Use keyboard focus rings to locate the icon-only touch targets.
+async function focusSettingsIcon(page, target) {
+  const field = page.locator('canvas')
+  await field.focus()
+  const title = await label(page, /^(Settings|设置)$/)
+  const names = title.text === 'Settings' ? ['Close', 'Language', 'Turn sound on'] : ['关闭', '语言', '开启叫声']
+  let right = page.viewportSize().width
+  for (const [index, item] of ['close', 'language', 'sound'].entries()) {
+    await page.keyboard.press('Shift+Tab')
+    await nextPaint(page)
+    assert.equal(await field.getAttribute('aria-label'), names[index])
+    const hit = await page.evaluate(() => window.focusCenter)
+    assert.ok(hit.width >= 43 && hit.height >= 43 && Math.abs(hit.y - title.y) < 6, item + ' in header')
+    const gap = right - hit.x - hit.width / 2
+    assert.ok(gap >= -1 && gap <= 24, item + ' fits at the right without overlap')
+    right = hit.x - hit.width / 2
+    assert.ok(right > title.x + title.w / 2, item + ' clears the title')
+    if (item === target) return hit
+  }
+  assert.fail('Unknown settings icon: ' + target)
 }
 
 async function openLibrary(page) {
@@ -730,7 +751,7 @@ async function languages() {
   }
   const switchTo = async (text) => {
     await openSettings(page)
-    await click(page, /^(Language|语言)$/)
+    await tap(page, await focusSettingsIcon(page, 'language'))
     await click(page, text)
     await label(page, text === 'English' ? 'Language' : '语言')
     await page.keyboard.press('Escape')
@@ -777,6 +798,17 @@ async function languages() {
   await photo(page, 'locale-profile-zh')
   await page.goto(base + '/viewer.html')
   await check('zh', '设置', null)
+  await openSettings(page)
+  await photo(page, 'settings-zh')
+  await focusSettingsIcon(page, 'sound')
+  await page.keyboard.press('Enter')
+  await nextPaint(page)
+  assert.equal(await page.locator('canvas').getAttribute('aria-label'), '关闭叫声')
+  await page.keyboard.press('Space')
+  await nextPaint(page)
+  assert.equal(await page.locator('canvas').getAttribute('aria-label'), '开启叫声')
+  await page.keyboard.press('Escape')
+  await home(page)
   await openLibrary(page)
   await label(page, '你的动物')
   await click(page, 'Yuzu')
@@ -970,14 +1002,16 @@ async function narrowKeyboard() {
   const field = page.locator('canvas')
   assert.match(await field.getAttribute('aria-label'), /Milo \(yours\)/)
   await openSettings(page)
-  await click(page, 'Turn sound on')
-  await click(page, 'Turn sound off')
-  await label(page, 'Turn sound on')
-  for (const item of ['Close', 'VoceSpace']) {
-    await page.keyboard.press('Shift+Tab')
-    await nextPaint(page)
-    assert.equal(await field.getAttribute('aria-label'), item)
-  }
+  await photo(page, 'settings-320')
+  const sound = await focusSettingsIcon(page, 'sound')
+  await page.keyboard.press('Enter')
+  await nextPaint(page)
+  assert.equal(await field.getAttribute('aria-label'), 'Turn sound off')
+  await tap(page, sound)
+  await focusSettingsIcon(page, 'sound')
+  await page.keyboard.press('Shift+Tab')
+  await nextPaint(page)
+  assert.equal(await field.getAttribute('aria-label'), 'VoceSpace')
   await page.keyboard.press('Enter')
   assert.equal(await page.evaluate(() => window.draft), 'https://vocespace.com/')
   await tap(page, { x: 288, y: 39 })
@@ -1320,7 +1354,8 @@ async function drawerPages() {
       ['Language', 'English'],
       ['Share Zoo', 'Copy prompt'],
     ]) {
-      await click(page, row)
+      if (row === 'Language') await tap(page, await focusSettingsIcon(page, 'language'))
+      else await click(page, row)
       await label(page, inside)
       if (row === 'My character') {
         await noManualEditor(page)
@@ -1404,14 +1439,25 @@ async function pettingSounds() {
   for (const mobile of [false, true]) {
     const page = mobile ? await canvas(390, 844) : await canvas(1200, 800)
     await page.addInitScript(() => {
-      window.notes = 0
-      const start = OscillatorNode.prototype.start
-      OscillatorNode.prototype.start = function (...args) {
-        window.notes++
-        return start.apply(this, args)
+      window.animalCalls = []
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        // Web Audio can detach the channel data when playback begins.
+        const samples = this.buffer?.getChannelData(0).slice()
+        start.apply(this, args)
+        window.animalCalls.push(samples)
       }
     })
-    const notes = () => page.evaluate(() => window.notes)
+    async function expectCalls(count, message, timeout = 4000) {
+      await page.waitForFunction((n) => window.animalCalls.length >= n, count, { timeout })
+      assert.equal(await page.evaluate(() => window.animalCalls.length), count, message)
+      assert.ok(
+        await page.evaluate(() =>
+          window.animalCalls.every((samples) => samples?.some((x) => Math.abs(x) > 0.001)),
+        ),
+        'Each animal call plays non-silent audio',
+      )
+    }
     await page.goto(base + '/viewer.html')
     await home(page)
     const { center } = await focusPet(page, 'Milo')
@@ -1420,19 +1466,27 @@ async function pettingSounds() {
     }
     if (!mobile) {
       await stroke(-35, 35, -35)
-      assert.equal(await notes(), 0, 'Petting respects mute')
+      await expectCalls(0, 'Petting respects mute')
     }
     await openSettings(page)
-    await click(page, 'Turn sound on')
+    await tap(page, await focusSettingsIcon(page, 'sound'))
     await page.keyboard.press('Escape')
     await home(page)
-    const call = await notes() // The sound toggle plays the resident’s call once.
-    assert.ok(call > 0)
+    await expectCalls(1, 'Enabling sound plays one call from the resident')
     if (!mobile) {
       await stroke(-35, -32, -35, 35)
-      assert.equal(await notes(), call, 'Jitter and a single pass are silent')
+      await expectCalls(1, 'Jitter and a single pass are silent')
       await stroke(0, -35)
-      assert.equal(await notes(), 2 * call, 'A return stroke plays one call')
+      await expectCalls(2, 'A return stroke plays one call')
+      await openPet(page, 'Capybara')
+      await expectCalls(3, 'Tapping Capybara plays one call')
+      assert.ok(
+        await page.evaluate(() => {
+          const [, milo, capybara] = window.animalCalls
+          return milo.length !== capybara.length || milo.some((x, i) => x !== capybara[i])
+        }),
+        'Milo and Capybara have different calls',
+      )
       continue
     }
 
@@ -1448,24 +1502,23 @@ async function pettingSounds() {
     await page.waitForTimeout(650) // Keep dragging past the long-press threshold.
     await touch('touchEnd')
     await home(page)
-    assert.equal(await notes(), call, 'Dragging cancels the hold')
+    await expectCalls(1, 'Dragging cancels the hold')
     const { center: moved } = await focusPet(page, 'Milo')
     assert.ok(moved.x > center.x + 65)
     await touch('touchStart', moved.x)
-    await page.waitForFunction((count) => window.notes > count, call, { timeout: 2500 })
+    await expectCalls(2, 'A long press plays one call before release')
     await touch('touchEnd')
     await home(page)
-    assert.equal(await notes(), 2 * call, 'A long press plays once before release and leaves Zoo open')
+    await expectCalls(2, 'Releasing a long press stays silent')
     await touch('touchStart', moved.x)
     await touch('touchMove', moved.x + 2, 0.9)
-    await nextPaint(page)
-    assert.equal(await notes(), 3 * call, 'Rising pressure triggers the call before release')
+    await expectCalls(3, 'Rising pressure plays before the 500 ms hold timer', 300)
     await touch('touchEnd')
     await home(page)
-    assert.equal(await notes(), 3 * call, 'Releasing a firm press stays silent')
+    await expectCalls(3, 'Releasing a firm press stays silent')
     await tap(page, moved)
     await label(page, 'Edit')
-    assert.equal(await notes(), 4 * call, 'A short tap still opens the animal and plays its call')
+    await expectCalls(4, 'A short tap still opens the animal and plays its call')
     await session.detach()
   }
 }

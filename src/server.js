@@ -4,7 +4,8 @@ import { loadCatalog } from './catalog.js'
 import { creatorFeed, directoryRss, rss } from './library.js'
 import { characterSubmission } from './character-submission.js'
 import { capiPack } from './capi.js'
-import { browserParser, browserSnapshot, capiAssets } from './capi-assets.js'
+import { browserParser, releaseSnapshot, capiAssets } from './capi-assets.js'
+import { releaseFiles } from '../scripts/releases.mjs'
 import { edition } from '../public/edition.js'
 import { legacySite, site } from '../public/origins.js'
 
@@ -44,13 +45,14 @@ export function staticFiles({ base, directory, feeds, pack }) {
     files.set('feed/' + id + '.js', edition([feed.author]))
   }
   files.set('api/catalog.json', JSON.stringify({ directory, feeds: xmlById }))
-  const snapshot = browserSnapshot(directory, xmlById)
+  const { script: snapshot, version } = releaseSnapshot(directory, xmlById)
   files.set('zoo-data.js', snapshot)
   for (const [name, bytes] of Object.entries(capiAssets(pack, snapshot))) {
     files.set(name === 'Zoo.html' ? name : 'capi/' + name, bytes)
   }
   files.set('p5.min.js', files.get('capi/p5.min.js'))
   files.set('acorn.js', browserParser())
+  for (const [path, bytes] of releaseFiles(files, version)) files.set(path, bytes)
   return files
 }
 
@@ -90,7 +92,11 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
       res.set('Access-Control-Allow-Origin', '*')
       next()
     })
-    app.get('/api/catalog.json', (_, res, next) => {
+    app.get('/runtime/:version/:file', (_, res, next) => {
+      res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=31536000, immutable' })
+      next()
+    })
+    app.get(['/api/catalog.json', '/version.json'], (_, res, next) => {
       res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' })
       next()
     })

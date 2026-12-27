@@ -32,6 +32,7 @@ const assets = new Set([
   'animals.js',
   'app.js',
   'author.js',
+  'calls.js',
   'client.js',
   'companion.js',
   'design.js',
@@ -48,6 +49,7 @@ const assets = new Set([
   'social.js',
   'starter.js',
   'typing.js',
+  'updates.js',
   'mine.js',
   'subscriptions.js',
   'greeting.js',
@@ -200,7 +202,7 @@ export const server = createServer(async (req, res) => {
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' ${site}/api/characters ${site}/api/catalog.json; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      'Content-Security-Policy': `default-src 'self'; script-src 'self' ${site}/runtime/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' ${site}/api/characters ${site}/api/catalog.json ${site}/version.json ${site}/runtime/; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
     })
     res.end(body)
   }

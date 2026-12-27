@@ -1,3 +1,4 @@
+import { startFrontend } from './updates.js'
 // Public creator pages read only the reviewed, static directory. Viewing a
 // profile does not register a visitor, poll the park, or contact a linked site.
 import { gazeFor, portrait, species } from './animals.js'
@@ -45,7 +46,7 @@ function call() {
   audio ??= new AudioContext()
   audio
     .resume()
-    .then(() => callAnimal(audio, record.animal))
+    .then(() => callAnimal(audio, { ...record.animal, author: record.author }))
     .catch(() => {})
 }
 
@@ -71,7 +72,7 @@ function wrap(text, max, size, weight = 500) {
   return lines
 }
 
-new window.p5((p) => {
+const sketch = (p) => {
   let cursor, layout, current, menu
   const where = (event) => {
     const rect = p.canvas.getBoundingClientRect()
@@ -280,4 +281,8 @@ new window.p5((p) => {
     p.canvas.style.cursor = current && current.key !== 'outside' ? 'pointer' : 'default'
     ui.finish(state.settings ? menu.title : layout?.description || message)
   }
+}
+startFrontend('profile', () => {
+  new window.p5(sketch)
+  return () => !state.settings
 })

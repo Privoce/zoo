@@ -34,7 +34,7 @@ export function standalone(files) {
   const policy =
     "default-src 'none'; script-src " +
     hashes.join(' ') +
-    `; connect-src ${site}/api/characters ${site}/api/catalog.json; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'`
+    ` ${site}/runtime/; connect-src ${site}/api/characters ${site}/api/catalog.json ${site}/version.json ${site}/runtime/; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'`
   return read('public/viewer.html')
     .replace(
       '<meta charset="utf-8" />',

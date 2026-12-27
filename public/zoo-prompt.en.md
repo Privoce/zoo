@@ -36,7 +36,11 @@ Templates include cat, dog, capybara, orangutan, flamingo, deer, rabbit, fox, fr
 
 ## Library and adoption
 
-Each time the user opens **Settings → Adopt an animal**, Zoo checks the latest approved public catalog with an HTTPS GET, including in downloaded editions. Everyone requests the same file without credentials or personal data. Offline, use the local copy. Read feeds from the bundled snapshot. Never poll for updates or request individual animal data. Leave adoption choices and read history on this device.
+Sound is off by default. Users can choose the speaker at the top of **Settings** and stroke an animal to hear it. Cats meow and dogs bark. Each species has its own synthesized call that works offline.
+
+While open and online, Zoo checks for new releases every 10 minutes. Zoo applies updates after editing. Local editions verify and load the new interface in the browser. All editions validate catalog updates before applying them. Updates never overwrite local files. **Settings → Adopt an animal** also checks the approved public catalog immediately. Offline, use the local copy.
+
+Everyone requests the same public files over HTTPS. Update checks send no credentials, user identifiers or telemetry. Your saves, edits and adoptions stay on your device. Zoo never submits an animal in the background. Use locally available feeds and leave adoption choices and read history on this device.
 
 Han Su's Capybara is the only default adoption. The personal capybara template Momo is a separate character. Never change an adopted animal's name or drawing. “Follow” and “subscribe” mean “adopt”. **Remove from my Zoo** removes only that local adoption. Never restore an animal the user removed.
 

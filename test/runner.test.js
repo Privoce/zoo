@@ -202,7 +202,7 @@ test('the default launcher serves the bundled library and never proxies refreshe
     assert.equal(response.status, 200)
     assert.match(
       response.headers.get('content-security-policy'),
-      /connect-src 'self' https:\/\/zoo\.voce\.chat\/api\/characters https:\/\/zoo\.voce\.chat\/api\/catalog\.json;/,
+      /connect-src 'self' https:\/\/zoo\.voce\.chat\/api\/characters https:\/\/zoo\.voce\.chat\/api\/catalog\.json https:\/\/zoo\.voce\.chat\/version\.json https:\/\/zoo\.voce\.chat\/runtime\/;/,
     )
     const html = await response.text()
     assert.match(html, /<script src="\/?zoo-data\.js"><\/script>\s*([\s\S]*?)<script type="module"/)

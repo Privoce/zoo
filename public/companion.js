@@ -1,3 +1,5 @@
+import { calls } from './calls.js'
+
 // Only these local events reach a companion. No conversation, URL, credential or tool
 // is ever passed to the model. Its sole output is a short line of inert canvas text.
 export async function speakLine(skill, language, model = globalThis.LanguageModel) {
@@ -149,37 +151,58 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
   }
 }
 
-// Species-specific motifs use tiny pitch envelopes, never microphone or audio files.
-const calls = {
-  capybara: [310, 420, 300],
-  cat: [540, 870, 440],
-  dog: [256, 164, 270, 154],
-  orangutan: [182, 152, 118],
-  flamingo: [750, 540, 620],
-  deer: [610, 850, 730],
-  frog: [220, 131, 207, 125],
-  penguin: [430, 680, 310],
-  rabbit: [845, 1060],
-  fox: [940, 650, 730],
-  panda: [170, 240, 170],
-  axolotl: [487, 731, 975],
+// Bunny's submitted drawing is an elephant built on the cat template.
+function soundFor(animal) {
+  if (
+    animal.sketch &&
+    (animal.author?.handle === 'zoo-af6133e827910407' || animal.id === 'creator_zoo-af6133e827910407')
+  )
+    return 'elephant'
+  return animal.species
 }
+
+const decoded = new Map()
+const playing = new WeakMap()
+
+// Expand the bundled mono mu-law samples only on the first call per species.
+// Web Audio resamples to the device rate without a network or codec dependency.
+function recording(audio, species) {
+  if (decoded.has(species)) return decoded.get(species)
+  const bytes = atob(calls[species])
+  const buffer = audio.createBuffer(1, bytes.length, 24000)
+  const channel = buffer.getChannelData(0)
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes.charCodeAt(i) ^ 255
+    const magnitude = (((b & 15) * 8 + 132) << ((b >> 4) & 7)) - 132
+    channel[i] = (b & 128 ? -magnitude : magnitude) / 32768
+  }
+  decoded.set(species, buffer)
+  return buffer
+}
+
+export function stopCall(audio) {
+  const current = playing.get(audio)
+  if (!current) return
+  current.gain.gain.setTargetAtTime(0, audio.currentTime, 0.005)
+  current.source.stop(audio.currentTime + 0.03)
+  playing.delete(audio)
+}
+
 export function callAnimal(audio, animal) {
-  const notes = calls[animal.species]
-  const shift = 0.94 + (animal.name.codePointAt(0) % 15) * 0.009
-  notes.forEach((freq, i) => {
-    const at = audio.currentTime + i * 0.112
-    const o = audio.createOscillator(),
-      g = audio.createGain()
-    o.type = freq < 300 ? 'triangle' : 'sine'
-    o.frequency.setValueAtTime(freq * shift, at)
-    o.frequency.exponentialRampToValueAtTime((notes[i + 1] || freq * 0.88) * shift, at + 0.116)
-    g.gain.setValueAtTime(0, at)
-    g.gain.linearRampToValueAtTime(0.046, at + 0.022)
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.195)
-    o.connect(g)
-    g.connect(audio.destination)
-    o.start(at)
-    o.stop(at + 0.2)
-  })
+  const species = soundFor(animal)
+  if (!Object.hasOwn(calls, species)) return
+  stopCall(audio)
+  const source = audio.createBufferSource()
+  const gain = audio.createGain()
+  source.buffer = recording(audio, species)
+  gain.gain.value = 0.44
+  source.connect(gain)
+  gain.connect(audio.destination)
+  source.onended = () => {
+    if (playing.get(audio)?.source === source) playing.delete(audio)
+    source.disconnect()
+    gain.disconnect()
+  }
+  playing.set(audio, { source, gain })
+  source.start()
 }
