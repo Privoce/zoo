@@ -1,18 +1,18 @@
 import { deviceLanguage } from '../public/i18n.js'
 import { gazeFor, portrait, species as speciesMap } from '../public/animals.js'
 import { isCreatorName } from '../public/author.js'
-import { starterAnimal } from '../public/starter.js'
+import { starterAnimal, upgradeStarter } from '../public/starter.js'
 
 // This function travels in capi.js. Keep it self-contained and pass the
 // renderer as an argument so a bundler can rename either function.
-function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaze) {
+function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaze, upgrade) {
   const lang = detectLanguage(p.navigator)
   if (p.document?.documentElement) p.document.documentElement.lang = lang
   Object.freeze(animal)
   // Older folders used 'follow' for Capybara and for RSS-only animals.
   const hasAnimal = (handle) => ['adopt', 'follow'].includes(p.zooSubscriptions?.['creator_' + handle])
   const hasCapybara = !p.zooSubscriptions || hasAnimal('suhan1996')
-  const other = p.zooPet
+  const other = upgrade(p.zooPet, starter)
   const valid =
     typeof other?.name === 'string' &&
     other.name.trim() &&
@@ -159,7 +159,7 @@ function install(p, animal, paint, kinds, reserved, starter, detectLanguage, gaz
 export function capiSketch({ name, species, color }) {
   const data = JSON.stringify({ name, species, color })
   return `// Zoo / Capybara / p5.js
-;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()}, ${gazeFor.toString()})
+;(${install.toString()})(window, ${data}, ${portrait.toString()}, ${JSON.stringify(Object.keys(speciesMap))}, ${isCreatorName.toString()}, ${JSON.stringify(starterAnimal)}, ${deviceLanguage.toString()}, ${gazeFor.toString()}, ${upgradeStarter.toString()})
 `
 }
 

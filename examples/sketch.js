@@ -91,6 +91,83 @@ function portrait(p, pet, x, y, D, t, gaze = {}, joy = 0, step = 0, amount = 1) 
       c.restore()
     }
   }
+  // Match the blue coat rather than the name so Milo can be renamed, exported
+  // and adopted without changing the appearance of other cats.
+  if (s === 'cat' && ink.toLowerCase() === '#8297b1') {
+    const breath = sin(q * 1.55)
+    const turn = (0.83 + 0.55 * gl) * (1 - attention) + gl * attention
+    const bounce = joy * sin(t * 12)
+    const size = (D / 100) * (1 + 0.012 * breath + 0.03 * joy)
+    c.save()
+    c.translate(x + D * 0.019 * gl, y + D * (0.016 * gt - 0.035 * lift - 0.025 * joy))
+    c.rotate(0.027 * beat + 0.055 * gl + 0.048 * bounce)
+    c.scale(size * (1 - 0.018 * bounce), size * (1 + 0.018 * bounce))
+
+    // One outline flows from the ear tips into the broad, rounded cheeks.
+    const crown = -39 + breath
+    const cheek = 49 + sin(q * 0.92)
+    const ear = (k) => -46 + 1.25 * sin(q * 1.4 + k) - joy * 2
+    const head = new Path2D(
+      `M0 ${crown}
+       Q12 ${crown} 21 -35
+       C26 -40 31 ${ear(1)} 33 ${ear(1)}
+       Q37 ${ear(1)} 39 -20
+       C46 -11 48 -2 47 6
+       C${cheek + 6} 23 38 38 0 38
+       C-38 38 ${-cheek - 6} 23 -47 6
+       C-48 -2 -46 -11 -39 -20
+       Q-37 ${ear(-1)} -33 ${ear(-1)}
+       C-31 ${ear(-1)} -26 -40 -21 -35
+       Q-12 ${crown} 0 ${crown}Z`,
+    )
+    c.fillStyle = ink
+    for (let i = amount ? 2 : 0; i > 0; i--) {
+      c.save()
+      const drift = 0.014 * sin(q + i * 2)
+      c.scale(1 + i * 0.085 + drift, 1 + i * 0.085 - drift)
+      c.globalAlpha *= i === 1 ? 0.16 : 0.08
+      c.fill(head)
+      c.restore()
+    }
+    c.fill(head)
+    const graphite = '#172339'
+    both((k) => {
+      c.fillStyle = '#5e7490'
+      c.fill(new Path2D(`M26 -33 Q31 ${ear(k) + 4} 33 ${ear(k) + 6} Q35 -35 35 -26 Q31 -31 26 -33Z`))
+    })
+
+    c.save()
+    c.translate(14 * turn, 5 + gt * 5)
+    const blink = Math.min(1, abs(((t + a) % 4.6) - 2.3) / 0.12)
+    const open = Math.max(0, Math.min(1, (attention - 0.18) * 4)) * Math.max(0, 1 - joy * 2) * blink
+    both((k) => {
+      c.translate(18 - 2 * k * turn, 0)
+      c.scale(1 - 0.17 * k * turn, 1)
+      if (open < 0.21) {
+        stroke('M-8 1 C-5 -4 4 -5 8 -1', 1.68, graphite)
+      } else {
+        disk(0, 0, 6.25, 6.4 * open, '#ffc064')
+        disk(k * gl * 2.15, gt * 2 * open, 4.35, 4.8 * open, graphite)
+        disk(k * (gl * 2.15 - 1.3), (gt * 2 - 1.8) * open, 0.94, 0.94 * open, '#fffdf3')
+      }
+    })
+    c.translate(3 * turn, 4.6)
+    c.fillStyle = graphite
+    c.fill(new Path2D('M-3.25 0 Q0 -1.1 3.25 0 C4.4 1.4 1.2 4.5 0 4.5 C-1.2 4.5 -4.4 1.4 -3.25 0Z'))
+    stroke('M-6 9 Q-1 11 0 7 Q2 10 4 7', 1.48, graphite)
+    c.restore()
+
+    // Two paws tucked under the cheeks. Petting lifts one before the other.
+    both((k) => {
+      c.translate(23 + 3 * k * turn, 35 + k * beat - joy * (4 + 3 * sin(10 * t + k)))
+      c.rotate(-0.18 - 0.14 * k * bounce)
+      disk(0, -0.7, 10.8, 9.1, '#627893')
+      disk(0, 0.8, 10.5, 8.8, '#a4b6ca')
+      stroke('M-2 -7.5 Q-3 -5.4 -2.5 -3.5', 1.15, '#627893')
+    })
+    c.restore()
+    return
+  }
   if (s === 'capybara') {
     // Privoce/avo · blob. Retain the name/variant seed, breathing, layered
     // p5 noise and gaze of an Avo. Sculpt the curve as a single closed form.

@@ -1,8 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { edition } from '../public/edition.js'
-import { adoptions, localAnimal, localSubscriptions, starterAnimal, templates } from '../public/starter.js'
+import {
+  adoptions,
+  localAnimal,
+  localSubscriptions,
+  starterAnimal,
+  templates,
+  upgradeStarter,
+} from '../public/starter.js'
 import { legacyOptOut, readAnimals } from '../public/client.js'
+
+test('only an untouched personal Milo gets the British blue coat', () => {
+  const old = Object.freeze({ name: 'Milo', species: 'cat', color: '#484bf4' })
+  assert.deepEqual(upgradeStarter(old, starterAnimal), starterAnimal)
+  assert.equal(upgradeStarter(starterAnimal, starterAnimal), starterAnimal)
+  for (const edit of [{ name: 'Echo' }, { species: 'dog' }, { color: '#ffa916' }, { sketch: 'custom' }]) {
+    const pet = { ...old, ...edit }
+    assert.equal(upgradeStarter(pet, starterAnimal), pet)
+  }
+})
 
 test('upgrading an older browser-only opt-out respects a changed user or existing folder subscriptions', () => {
   const old = { pet: starterAnimal, subscriptions: {} }

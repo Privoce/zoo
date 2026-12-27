@@ -9,6 +9,7 @@ import { createZoo } from '../src/server.js'
 import { creatorFeed, directoryRss, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
+import { starterAnimal } from '../public/starter.js'
 
 mkdirSync('test-results', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
@@ -359,7 +360,7 @@ async function publication(a, b) {
   const raw = draft.searchParams.get('value')
   assert.doesNotMatch(raw, /zoo_(web|mcp|hook)_/)
   const { animal, author } = validateCreator(JSON.parse(raw), 'zoo-demo')
-  assert.deepEqual(animal, { name: 'Maru', species: 'cat', color: '#484bf4' })
+  assert.deepEqual(animal, { ...starterAnimal, name: 'Maru' })
   assert.equal(author.name, 'Zoo Demo')
   assert.deepEqual(author.links, [{ title: 'Portfolio', url: 'https://example.org/art' }])
 }

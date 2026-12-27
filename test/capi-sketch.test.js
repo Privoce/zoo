@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { capiPage, capiSketch } from '../src/capi-sketch.js'
+import { starterAnimal } from '../public/starter.js'
 
 const { animal } = JSON.parse(readFileSync(new URL('../animals/suhan1996.json', import.meta.url)))
 
@@ -327,6 +328,19 @@ test('A bad local gesture cannot break later frames, and the standalone sketch w
   assert.equal(viewer.p.width, 375)
 })
 
+test('offline Milo rests with closed eyes and opens amber eyes near the cursor', () => {
+  const old = { name: 'Milo', species: 'cat', color: '#484bf4' }
+  const viewer = sketch('', undefined, old, {})
+  const rest = viewer.draw(500)
+  assert.deepEqual(rest, sketch('', undefined, starterAnimal, {}).draw(500))
+  assert.ok(!rest.colors.has('#ffc064'))
+  viewer.p.mouseX = 500
+  viewer.p.mouseY = 280
+  assert.ok(viewer.draw(500).colors.has('#ffc064'))
+  viewer.p.mouseX = 5
+  assert.deepEqual(viewer.draw(500), rest)
+})
+
 test('a local personal animal renders next to Capybara and never replaces the author', () => {
   const mine = { name: 'Milo', species: 'cat', color: '#484bf4' }
   const optedOut = sketch('#greet', undefined, mine, {}).draw(1200)
@@ -335,7 +349,8 @@ test('a local personal animal renders next to Capybara and never replaces the au
   for (const hash of ['', '#greet']) {
     const frame = sketch(hash, undefined, mine).draw(1300)
     assert.equal(frame.ariaLabel, 'Milo / Capybara')
-    assert.ok(frame.colors.has('#484bf4'))
+    assert.ok(frame.colors.has(starterAnimal.color))
+    assert.ok(!frame.colors.has('#484bf4'))
     assert.ok(frame.colors.has(animal.color))
   }
   for (const name of ['Capybara', 'Capi', 'Han Su'])

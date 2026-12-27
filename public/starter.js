@@ -3,6 +3,14 @@ import { species } from './animals.js'
 export const galleryIds = Object.freeze(['sumi', 'vela', 'yuzu'])
 export const galleryHandle = (id) => 'zoo-' + id
 export const starterAnimal = Object.freeze({ name: 'Milo', species: 'cat', color: species.cat[1] })
+
+// Also serialized into capi.js. Only the unedited personal starter gets a new coat.
+export function upgradeStarter(pet, starter) {
+  return pet?.name === starter.name && pet.species === starter.species && pet.color === '#484bf4' && !pet.sketch
+    ? { ...pet, color: starter.color }
+    : pet
+}
+
 export const templates = Object.entries(species).map(([species, [name, color, english]]) => ({
   species,
   name,

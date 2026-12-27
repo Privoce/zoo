@@ -59,7 +59,7 @@ export async function readAnimals(file) {
   return pets
 }
 
-import { adoptions, galleryHandle, galleryIds, starterAnimal } from './starter.js'
+import { adoptions, galleryHandle, galleryIds, starterAnimal, upgradeStarter } from './starter.js'
 import { isCreatorName } from './author.js'
 import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
@@ -184,8 +184,10 @@ export function client({ change, notify }) {
         !isCreatorName(stored.pet.name) &&
         stored.subscriptions &&
         Array.isArray(stored.imports)
-      )
+      ) {
         state = stored
+        if (!localFiles) state.pet = upgradeStarter(state.pet, starterAnimal)
+      }
     } catch {}
   }
   function render() {
@@ -363,7 +365,7 @@ export function client({ change, notify }) {
     // Migrate in memory. A local folder is written only when its owner makes a change.
     state.subscriptions = adoptions(state.subscriptions)
     if (localFiles && validShape(window.zooPet) && !isCreatorName(window.zooPet.name)) {
-      const { name, species, color, sketch } = window.zooPet
+      const { name, species, color, sketch } = upgradeStarter(window.zooPet, starterAnimal)
       state.pet = { name, species, color, ...(sketch ? { sketch } : {}) }
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
