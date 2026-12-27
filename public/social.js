@@ -166,7 +166,7 @@ export function socialPages({
         close()
       })
     }
-    return L('Library', '动物库')
+    return L('Adopt an animal', '领养动物')
   }
   const publishTitle = L('Ready to publish?', '想发布你的动物吗？')
   const shareTitle = L('Have something to share?', '有什么想分享的吗？')

@@ -42,7 +42,7 @@ Honor explicit language choices. Otherwise use the user’s current language and
 
 ## 动物库与领养
 
-用户想浏览动物库时，在本机 Zoo 地址后加 ?library，或用 manifest.personal.library 打开网页版。已合并并部署的动物在 manifest.directory 与 manifest.libraryRSS 中。只展示目录中的公开作品，不把待审 PR 或本机草稿当成已发布动物。网页选择保存在本浏览器，与下载的本地文件夹各自独立。
+用户想浏览动物库时，引导他们点「设置 → 领养动物」。也可以在本机 Zoo 地址后加 ?library，或用 manifest.personal.library 打开网页版。已合并并部署的动物在 manifest.directory 与 manifest.libraryRSS 中。只展示目录中的公开作品，不把待审 PR 或本机草稿当成已发布动物。网页选择保存在本浏览器，与下载的本地文件夹各自独立。
 
 用户仍在用默认的英短蓝猫 Milo 时，动物库会标注「你的动物」，不要重复领养。用户设计了自己的动物后，可以另行领养 Han Su 的原版 Milo（zoo-milo）。领养时保留用户自己的动物。
 

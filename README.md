@@ -28,7 +28,7 @@ https://zoo.voce.chat/mcp
 
 下载后只需 Node.js 24，无需安装依赖或登录 Zoo。`node run.mjs --offline` 可以离线预览和保存，`node run.mjs` 还会通过 RSS 获取更新。若 AI 使用云端模型，对话仍可能联网。[本地操作说明](docs/mcp.md#在-codex-里打开)
 
-点右上角的「设置」，可以浏览动物库、选择自己的动物、查看动态、开关叫声、切换语言或分享 Zoo。点设置底部的 [VoceSpace](https://vocespace.com/) 可前往官网。左箭头返回上一级，× 关闭面板。Zoo 默认跟随本机浏览器的语言，切换中英文只影响本地界面，切回本机语言就恢复自动选择。
+点右上角的「设置」，可以领养动物、选择自己的动物、查看动态、开关叫声、切换语言或分享 Zoo。点设置底部的 [VoceSpace](https://vocespace.com/) 可前往官网。左箭头返回上一级，× 关闭面板。Zoo 默认跟随本机浏览器的语言，切换中英文只影响本地界面，切回本机语言就恢复自动选择。
 
 **邀请朋友**　在[设置 → 分享 Zoo](https://zoo.voce.chat/viewer.html?invite)里点「分享…」或「复制提示词」。朋友把收到的内容粘贴到自己的 AI 对话，就能开始设置 Zoo。提示词只包含简短的设置请求和公开链接。
 
@@ -42,9 +42,9 @@ https://zoo.voce.chat/mcp
 
 **Capybara 是 [Han Su](https://zoo.voce.chat/@suhan1996) 的 Avo。** 首次打开 Zoo 时，Capybara 是唯一默认领养的动物。点它，再选「动态」，就能看到它的分享。启用本地问候后，间隔至少一小时再开新对话，AI 可以让 Capybara 在你的画布上向你问好。
 
-## 动物库
+## 领养动物
 
-[打开动物库](https://zoo.voce.chat/viewer.html?library)。所有人都能浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
+打开[设置 → 领养动物](https://zoo.voce.chat/viewer.html?library)，浏览已合并并部署的动物。点动物查看作品，点作者名字打开公开名片。
 
 如果你还在用默认的 Milo，动物库会标注「你的动物」，画布上只出现一只。换了自己的动物后，可以领养 [Han Su 的原版 Milo](https://zoo.voce.chat/@zoo-milo)，让它们一起生活。
 

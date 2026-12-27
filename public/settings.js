@@ -11,7 +11,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const title = () => (state.settings === 'language' ? L('Language', '语言') : L('Settings', '设置'))
   const root = [
-    { key: 'library', name: () => L('Library', '动物库') },
+    { key: 'library', name: () => L('Adopt an animal', '领养动物') },
     { key: 'mine', name: () => L('My character', '我的动物') },
     { key: 'feed', name: () => L('Zoo Feed', '动物园动态') },
     toggleSound && {

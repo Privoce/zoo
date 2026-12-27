@@ -127,12 +127,12 @@ async function adopt(base, name, viaSettings = false) {
   const page = await open(viaSettings ? base : base + '?library')
   if (viaSettings) {
     await page.waitForFunction(() => window.painted.has('Settings'))
-    assert.equal(await page.evaluate(() => window.painted.has('Library')), false)
+    assert.equal(await page.evaluate(() => window.painted.has('Adopt an animal')), false)
     await choose(page, 'Settings')
     await page.waitForFunction(() => window.painted.has('My character'))
-    await choose(page, 'Library')
+    await choose(page, 'Adopt an animal')
   }
-  await page.locator('canvas[aria-label="Library"]').waitFor()
+  await page.locator('canvas[aria-label="Adopt an animal"]').waitFor()
   await page.waitForFunction((name) => window.painted.has(name), name)
   await choose(page, name)
   await page.waitForFunction((name) => {

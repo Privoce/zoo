@@ -146,7 +146,7 @@ async function check(resource, view, { message, decline = false, legacy = false,
   const canvas = frame.locator('canvas[role=application]')
   const labelled = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
   const titles = {
-    library: chineseHost ? '动物库' : 'Library',
+    library: chineseHost ? '领养动物' : 'Adopt an animal',
     gallery: /Milo .*Capybara.*Yuzu/,
     zoo: 'Milo (yours), Capybara',
     design: 'My character',

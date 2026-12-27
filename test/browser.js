@@ -193,8 +193,8 @@ async function openSettings(page) {
   const { text } = await label(page, /^(Settings|设置)$/)
   const entries =
     text === 'Settings'
-      ? ['Library', 'My character', 'Language', 'Share Zoo']
-      : ['动物库', '我的动物', '语言', '分享 Zoo']
+      ? ['Adopt an animal', 'My character', 'Language', 'Share Zoo']
+      : ['领养动物', '我的动物', '语言', '分享 Zoo']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const item of [...entries, 'VoceSpace'])
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
@@ -211,20 +211,23 @@ async function openSettings(page) {
   )
   assert.ok(
     await page.evaluate(() =>
-      window.paintedText.every((item) => !/^(ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
+      window.paintedText.every((item) => !/^(Library|动物库|ChatGPT setup|连接 ChatGPT)$/.test(item.text)),
     ),
   )
   // Wait for the moving rows to reach their resting positions.
   await page.waitForFunction((name) => {
     const row = window.paintedText.find((item) => item.text === name)
     const left = innerWidth < 680 ? 0 : innerWidth - Math.min(innerWidth * 0.58, 476)
-    return row && row.x < left + (innerWidth < 680 ? 57 : 67)
+    const inset = innerWidth < 680 ? 21 : 31
+    return row && Math.abs(row.x - row.w / 2 - left - inset) < 5
   }, entries[0])
 }
 
 async function openLibrary(page) {
   await openSettings(page)
-  await click(page, /^(Library|动物库)$/)
+  const title = (await label(page, /^(Adopt an animal|领养动物)$/)).text
+  await click(page, title)
+  await label(page, title)
   const labels = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const action of ['Import .js', '导入 .js', 'p5.js gallery', 'p5.js 画廊'])
     assert.ok(!labels.includes(action), 'Library should hide ' + action)
@@ -411,6 +414,7 @@ async function personalPanel(page, screenshot) {
     'MCP',
     'Export .js',
     'Library',
+    'Adopt an animal',
     'Copy AI prompt',
     'Save',
   ])
@@ -607,7 +611,7 @@ async function landing(width, height, name) {
   assert.equal(page.url(), base + '/viewer.html')
   await home(page)
   await page.goto(base)
-  await settingsLink(page, 'Library', 'library')
+  await settingsLink(page, 'Adopt an animal', 'library')
   for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
   await surface(page)
   await photo(page, 'library-' + width)
@@ -644,7 +648,9 @@ async function languages() {
     await page.keyboard.press('Escape')
     await label(page, text === 'English' ? 'My character' : '我的动物')
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !window.paintedText.some((item) => /^(Library|动物库)$/.test(item.text)))
+    await page.waitForFunction(
+      () => !window.paintedText.some((item) => /^(Adopt an animal|领养动物)$/.test(item.text)),
+    )
   }
 
   const emptyYuzuFeed = async (zh) => {
@@ -983,7 +989,7 @@ async function narrowKeyboard() {
   await label(page, 'My character')
   await page.keyboard.press('ArrowDown')
   await nextPaint(page)
-  assert.equal(await field.getAttribute('aria-label'), 'Library')
+  assert.equal(await field.getAttribute('aria-label'), 'Adopt an animal')
   await page.keyboard.press('Tab')
   await nextPaint(page)
   assert.equal(await field.getAttribute('aria-label'), 'My character')
@@ -1007,7 +1013,9 @@ async function narrowKeyboard() {
     assert.equal(await field.getAttribute('aria-label'), target)
   }
   assert.ok(
-    await page.evaluate(() => window.paintedText.every((t) => !['Library', 'Copy AI prompt'].includes(t.text))),
+    await page.evaluate(() =>
+      window.paintedText.every((t) => !['Adopt an animal', 'Copy AI prompt'].includes(t.text)),
+    ),
   )
   await page.keyboard.press('Escape')
   await nextPaint(page)
@@ -1159,7 +1167,7 @@ async function drawerPages() {
     const x = left + (width < 680 ? 31 : 41)
     const y = width < 680 ? 39 : 46
     for (const [row, inside] of [
-      ['Library', 'Yuzu'],
+      ['Adopt an animal', 'Yuzu'],
       ['My character', shareLabel],
       ['Language', 'English'],
       ['Share Zoo', 'Copy prompt'],
@@ -1313,7 +1321,7 @@ async function adoption() {
   await label(a, shareLabel)
   await noManualEditor(a)
   await a.keyboard.press('Escape')
-  await label(a, 'Library')
+  await label(a, 'Adopt an animal')
   // The action at the end of a library row adopts without opening a profile.
   const yuzu = await label(a, 'Yuzu')
   const adopt = await a.evaluate(
@@ -1469,7 +1477,7 @@ async function lateArrival() {
   await home(page)
   await openLibrary(page)
   await label(page, 'Juniper')
-  await label(page, 'Library')
+  await label(page, 'Adopt an animal')
 }
 
 async function artists() {

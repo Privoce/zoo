@@ -55,7 +55,7 @@ If you [maintain your own card on GitHub](../animals/README.md#直接在-github-
 
 ## Adopt an animal
 
-In the [Library](https://zoo.voce.chat/viewer.html?library), **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
+Open [Settings → Adopt an animal](https://zoo.voce.chat/viewer.html?library) to browse. **Adopt** adds an animal to your canvas and brings in its artwork updates and shared links through RSS. **Remove from my Zoo** takes the animal off your canvas and stops those updates. Capybara is the only animal adopted by default. You can remove it and adopt it again at any time.
 
 If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo.voce.chat/@zoo-milo) alongside it.
 

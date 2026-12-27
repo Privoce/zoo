@@ -42,7 +42,7 @@ The user has one personal animal. Until they choose, Zoo shows Milo, a blue Brit
 
 ## Library and adoption
 
-To browse the Library, add `?library` to the local Zoo address or open `manifest.personal.library` on the web. Show only merged, deployed animals listed in `manifest.directory` and `manifest.libraryRSS`. Exclude pending pull requests and local drafts. Browser choices stay in that browser, separately from the downloaded folder.
+To browse the Library, open **Settings → Adopt an animal**. You can also add `?library` to the local Zoo address or open `manifest.personal.library` on the web. Show only merged, deployed animals listed in `manifest.directory` and `manifest.libraryRSS`. Exclude pending pull requests and local drafts. Browser choices stay in that browser, separately from the downloaded folder.
 
 While the original starter Milo is the user’s animal, the Library labels him **Yours**. Avoid a duplicate adoption. Once the user customizes their animal, they can adopt Han Su’s original Milo (`zoo-milo`) separately. Always keep the user’s own animal.
 

@@ -34,7 +34,7 @@ Use the same endpoint for English and Chinese. Ask “Show me my Zoo” or “�
 
 1. 在 [ChatGPT 网页版的 Plugins](https://chatgpt.com/plugins) 选择 **+ → Add custom MCP server**。名称填 Zoo，地址填上面的 `/mcp`，身份验证选 **No authentication**。查看权限后选择 **Create as a plugin**，再打开插件并点 **+** 安装。已有连接可以刷新工具列表。
 2. 新建对话。如果有 Chat 和 Work 两种选择，选 Work。输入 `@` 选中 Zoo，说「打开 Zoo」「展示动物库」或「打开 p5.js 画廊」。工具 `show_zoo` 直接显示 p5 画布。只看画布不会提交作品，也不用下载 ZIP。
-3. 拖动动物，或在「设置 → 动物库」里领养。选择保存在当前组件可用的浏览器存储中，与网页版和本地目录各自独立。若宿主禁用存储，选择仅在当前组件打开期间有效。组件会读取公开目录和已领养动物的动态，不会把领养列表发到对话中。
+3. 拖动动物，或点「设置 → 领养动物」浏览可领养的动物。选择保存在当前组件可用的浏览器存储中，与网页版和本地目录各自独立。若宿主禁用存储，选择仅在当前组件打开期间有效。组件会读取公开目录和已领养动物的动态，不会把领养列表发到对话中。
 
 插件能否添加取决于账号和工作区权限。参见 [OpenAI 连接指南](https://developers.openai.com/plugins/quickstart)和[权限说明](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)。没有插件入口时，可以[在浏览器里打开](https://zoo.voce.chat/viewer.html)。
 
@@ -64,7 +64,7 @@ codex mcp add zoo --url https://zoo.voce.chat/mcp
 
 ## 浏览和领养
 
-点本机画布右上角的「设置 → 动物库」，也可直接访问 [网页版动物库](https://zoo.voce.chat/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
+点本机画布右上角的「设置 → 领养动物」，也可直接打开[网页版领养页面](https://zoo.voce.chat/viewer.html?library)。两者使用同一份公开目录。网页版的选择只保存在当前浏览器，本地版在当前文件夹内保存。Zoo 服务器不接收领养名单，也不统计领养次数。读取公开的目录和动物 RSS 时不会附带领养状态。通过 MCP 可以读 `manifest.directory` 或 `creators.json` 资源，使用 `manifest.personal.library` 打开网页版。
 
 每次合并动物名片并部署后，已有用户通过目录 RSS 收到新条目。点「领养」，动物就会加入你的 p5 画布，你也会通过 RSS 收到它的动态。点「从我的动物园移除」，动物会离开画布，Zoo 也会停止接收它的动态。Capybara 是唯一默认领养的动物，同样可以取消领养或重新领养。
 
