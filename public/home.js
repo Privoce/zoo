@@ -1,4 +1,4 @@
-import { gazeFor, portrait, species } from './animals.js'
+import { field } from './field.js'
 import { starterAnimal } from './starter.js'
 import { press, paper } from './press.js'
 import { language, L } from './i18n.js'
@@ -25,15 +25,13 @@ if (language() === 'zh') {
 const action = label.textContent
 const guide = instruction.textContent
 let reset,
-  copying = false,
-  copiedAt = -Infinity
+  copying = false
 button.addEventListener('click', async () => {
   if (copying) return
   copying = true
   clearTimeout(reset)
   try {
     await navigator.clipboard.writeText(prompt.textContent)
-    copiedAt = performance.now()
     button.classList.add('copied')
     label.textContent = L('Copied', '已复制')
     instruction.textContent = L(
@@ -60,48 +58,86 @@ button.addEventListener('click', async () => {
 })
 button.disabled = false
 
-// The portraits react to the pointer and a successful copy. They never open
-// a profile, start the viewer or read the visitor's saved animals.
+// Fit a fresh two-animal Zoo into the space above the prompt. Use the
+// viewer's landscape layout even on mobile, without loading personal saves.
 const animals = document.getElementById('animals')
-const capybara = { name: 'Capybara', species: 'capybara', color: species.capybara[1] }
+const capybara = window.zooSnapshot?.directory?.find(({ author }) => author.handle === 'suhan1996')?.animal
 function preview(p) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let ui
+  const scene = { t: 0, dt: 0, mx: null, my: null }
+  let ui, garden, scale, left, top
   const height = () => animals.offsetTop + animals.offsetHeight
+  function hovered() {
+    if (scene.mx === null) return
+    for (const actor of garden.actors.values()) {
+      if (Math.hypot(scene.mx - actor.x, scene.my - actor.y) < actor.size / 2) return actor
+    }
+  }
+  function track(event) {
+    scene.mx = (event.offsetX - left) / scale
+    scene.my = (event.offsetY - top) / scale
+    if (still) p.redraw()
+  }
   p.setup = () => {
     p.pixelDensity(Math.min(2, devicePixelRatio))
     p.createCanvas(animals.clientWidth, height())
     ui = press(p, { theme: paper })
-    p.frameRate(30)
+    garden = field(p)
+    garden.update({
+      animals: [
+        { ...starterAnimal, id: 'mine', mine: true, slot: 0 },
+        { ...capybara, id: 'creator_suhan1996', slot: 1 },
+      ],
+    })
+    p.frameRate(45)
     if (still) p.noLoop()
     const resize = new ResizeObserver(() => {
       if (p.width !== animals.clientWidth || p.height !== height()) p.resizeCanvas(animals.clientWidth, height())
     })
     resize.observe(document.body)
     resize.observe(document.querySelector('main'))
+    animals.addEventListener('pointermove', track)
+    animals.addEventListener('pointerleave', () => {
+      scene.mx = scene.my = null
+      if (still) p.redraw()
+    })
+    animals.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      track(event)
+      const pet = hovered()
+      if (pet && !still) pet.joy = 1
+    })
   }
   p.draw = () => {
     p.clear()
     const w = p.width,
       h = animals.offsetHeight
     const margin = Math.min(52, w * 0.05, innerHeight * 0.06)
-    const now = performance.now()
-    const t = still ? 0 : now / 1000
-    ui.logo(margin, margin, Math.max(24, Math.min(48, w * 0.06, innerHeight * 0.06)), t)
-    const d = Math.min(h * 0.82, w * 0.34)
-    const center = p.height - h / 2
-    const joy = still ? 0 : Math.max(0, 1 - (now - copiedAt) / 900)
-    function draw(pet, x, y, size) {
-      const gaze = gazeFor(pet, still ? null : p.mouseX - x, still ? null : p.mouseY - y, size, t)
-      portrait(p, pet, x, y, size, t, gaze, joy)
-    }
-    draw(starterAnimal, w / 2 - d * 0.68, center - d * 0.07, d)
-    draw(capybara, w / 2 + d * 0.68, center + d * 0.035, d * 1.04)
+    scene.dt = still ? 0 : Math.min(p.deltaTime / 1000, 0.08)
+    scene.t += scene.dt
+    ui.logo(margin, margin, Math.max(24, Math.min(48, w * 0.06, innerHeight * 0.06)), scene.t)
+    // Crop the empty edges of a 1200 × 800 viewer and scale both axes together.
+    scale = Math.min(w / 800, (h - 16) / 380)
+    left = w / 2 - 600 * scale
+    top = (h - 16) / 2 - 400 * scale
+    p.push()
+    p.translate(left, animals.offsetTop + top)
+    p.scale(scale)
+    garden.draw(scene, 1200, 800)
+    p.pop()
+    const actor = hovered()
+    if (!actor) return
+    const { x, y, size, pet } = actor
+    ui.label(pet.name, left + x * scale, animals.offsetTop + top + (y + size * 0.58) * scale + 12, 13, {
+      mono: true,
+      align: 'center',
+      color: paper.muted,
+    })
   }
 }
 
 startFrontend('viewer', () => {
-  if (window.p5) new window.p5(preview, animals)
+  if (window.p5 && capybara) new window.p5(preview, animals)
   return () =>
     !copying && !button.classList.contains('copied') && !window.getSelection()?.containsNode(prompt, true)
 })

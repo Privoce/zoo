@@ -689,12 +689,16 @@ async function copyStarter(page, name, zh = false) {
   assert.equal(await page.getByRole('application').count(), 0)
   const text = await page.locator('body').innerText()
   assert.ok(text.includes(localNote(zh)))
-  assert.doesNotMatch(text, /Settings|设置|Get started|开始体验|Download Zoo.html|复制链接|Copy link/i)
   assert.match(text, zh ? /粘贴/ : /paste/i)
   const prompt = page.locator('#prompt')
   await prompt.waitFor()
   const displayed = await prompt.innerText()
   promptLaunch(displayed, zh)
+  // The Chinese prompt uses 设置 as a verb, not a navigation item.
+  assert.doesNotMatch(
+    text.replace(displayed, ''),
+    /Settings|设置|Get started|开始体验|Download Zoo.html|复制链接|Copy link/i,
+  )
   assert.ok(
     await prompt.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
     'The full starter prompt is visible without scrolling inside it',
@@ -706,6 +710,23 @@ async function copyStarter(page, name, zh = false) {
   assert.ok(preview.x >= 0 && preview.x + preview.width <= page.viewportSize().width && preview.y >= 0)
   assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height)
   await photo(page, name)
+  // The p5 pair can look back and react without entering a personal Zoo.
+  const art = await page.locator('#animals').boundingBox()
+  const offset = Math.min(art.width / 4, art.height / 2)
+  for (const [side, animal] of [
+    [-1, starterAnimal],
+    [1, founder.animal],
+  ]) {
+    const x = art.x + art.width / 2 + side * offset
+    const y = art.y + art.height * (0.45 + side * 0.1)
+    await page.mouse.move(x, y)
+    const caption = await label(page, animal.name)
+    assert.ok(caption.y > y && caption.y < instruction.y)
+    await page.mouse.click(x, y)
+    assert.equal(page.url(), base + '/')
+    assert.equal(await page.getByRole('application').count(), 0)
+  }
+  await page.mouse.move(1, 1)
   assert.equal(await page.evaluate(() => window.copied), undefined)
   if (page.viewportSize().width < 600) await button.tap()
   else {

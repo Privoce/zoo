@@ -13,10 +13,7 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 const launchGuide = (translate) => site + translate('/start.en.md', '/start.zh.md')
 
 export function setupPrompt(translate = L) {
-  const request = translate(
-    'Follow this guide to run my local Zoo in this app’s preview.',
-    '请按指南启动我的本地 Zoo，并在当前应用内预览。',
-  )
+  const request = translate('Help me set up my local Zoo:', '请帮我设置本地 Zoo：')
   return request + '\n' + launchGuide(translate)
 }
 

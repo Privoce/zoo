@@ -13,12 +13,12 @@ Paste either message into Codex, Cursor, Claude Code or another AI chat. The ass
 将下面任意一段粘贴到 Codex、Cursor、Claude Code 或其他 AI 对话中。助手会先检查电脑上是否已有 Node.js 24。没有或本机服务无法启动时，直接打开单文件版，无需安装任何软件。应用不支持内置预览时，点 AI 回复的链接即可。
 
 ```text
-Follow this guide to run my local Zoo in this app’s preview.
+Help me set up my local Zoo:
 https://zoo.voce.chat/start.en.md
 ```
 
 ```text
-请按指南启动我的本地 Zoo，并在当前应用内预览。
+请帮我设置本地 Zoo：
 https://zoo.voce.chat/start.zh.md
 ```
 

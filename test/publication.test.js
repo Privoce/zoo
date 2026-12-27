@@ -25,19 +25,15 @@ const zh = (_, text) => text
 
 test('both invitations use one local launch request and the matching guide URL', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.match(
-      request,
-      translate(
-        /^Follow this guide.*run my local Zoo.*this app’s preview\.$/,
-        /^请按指南启动我的本地 Zoo.*当前应用内预览。$/,
-      ),
-    )
+    assert.equal(request, translate('Help me set up my local Zoo:', '请帮我设置本地 Zoo：'))
     assert.doesNotMatch(request, /Node\.js|Zoo\.html|install|upgrade|安装|升级/)
     assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
     assert.ok(readme.includes('\n' + text + '\n'))
+    assert.ok(home.includes(text.replace('\n', '<br />')))
     assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private|viewer\.html|127\.0\.0\.1|localhost/i)
   }
 })
