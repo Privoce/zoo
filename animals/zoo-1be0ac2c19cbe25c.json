@@ -1,0 +1,14 @@
+{
+  "author": {
+    "handle": "zoo-1be0ac2c19cbe25c",
+    "name": "牛非牛",
+    "bio": "",
+    "links": []
+  },
+  "animal": {
+    "name": "非牛",
+    "species": "axolotl",
+    "color": "#c99b72",
+    "sketch": "function drawAnimal(p,z){const breath=p.sin(z.t*2.2);const y=breath*0.8-z.joy*2;const fringe=p.sin(z.t*2.8)*0.8+z.joy;const hover=p.sin(z.t*2)*1.3;const turn=z.t*2.4;p.noStroke();p.fill(191,231,255,42);p.beginShape();p.vertex(-8,-32+hover);p.vertex(8,-32+hover);p.vertex(36,42);p.vertex(-36,42);p.endShape();p.fill(216,243,255,46);p.beginShape();p.vertex(-4,-32+hover);p.vertex(4,-32+hover);p.vertex(24,41);p.vertex(-24,41);p.endShape();p.fill(207,233,255,77);p.ellipse(0,42,68,10);p.fill('#987052');p.ellipse(-13,35+y,13,9);p.ellipse(13,35+y,13,9);p.fill(z.color);p.ellipse(0,26+y,42,23);p.fill('#EEDCC0');p.beginShape();p.vertex(-17,2+y);p.bezierVertex(-29,4+y,-41,-4+y,-40,-16+y);p.bezierVertex(-35,-9+y,-28,-6+y,-17,-6+y);p.endShape();p.beginShape();p.vertex(17,2+y);p.bezierVertex(29,4+y,41,-4+y,40,-16+y);p.bezierVertex(35,-9+y,28,-6+y,17,-6+y);p.endShape();p.fill('#B2825D');p.ellipse(-27,9+y,16,10);p.ellipse(27,9+y,16,10);p.fill('#E5B49A');p.ellipse(-28,10+y,9,5);p.ellipse(28,10+y,9,5);p.fill(z.color);p.ellipse(0,12+y,55,38+breath);p.ellipse(-21,20+y,13,15);p.ellipse(21,20+y,13,15);p.fill('#DDB38B');p.beginShape();p.vertex(-27,10+y);p.bezierVertex(-29,-12+y,23,-16+y,27,6+y);p.bezierVertex(29,12+y,24,17+y,20,15+y);p.bezierVertex(16,14+y,16,7+y,12,6+y);p.bezierVertex(11,13+y,5,16+y+fringe,0,14+y+fringe);p.bezierVertex(-4,13+y,-3,9+y,-6,8+y);p.bezierVertex(-11,14+y,-17,15+y,-19,11+y);p.bezierVertex(-24,15+y,-28,13+y,-27,10+y);p.endShape();p.noFill();p.stroke('#EBC7A4');p.strokeWeight(2);p.bezier(-21,8+y,-19,1+y,-15,-4+y,-9,-5+y);p.bezier(-1,10+y,3,6+y,5,0+y,4,-5+y);p.bezier(21,10+y,20,3+y,17,-1+y,13,-4+y);p.noStroke();p.fill('#EBAE97');p.ellipse(-19,20+y,8,4.5);p.ellipse(19,20+y,8,4.5);const gazeX=z.gazeX*1.6;const gazeY=z.gazeY*0.9;p.fill('#513829');if(p.sin(z.t*1.5)>0.992){p.ellipse(-11+gazeX,15+y+gazeY,6.6,1.3);p.ellipse(11+gazeX,15+y+gazeY,6.6,1.3);}else{p.ellipse(-11+gazeX,15+y+gazeY,6.6,7.6);p.ellipse(11+gazeX,15+y+gazeY,6.6,7.6);p.fill('#FFF4E5');p.ellipse(-12+gazeX,13.6+y+gazeY,2.3,2.3);p.ellipse(10+gazeX,13.6+y+gazeY,2.3,2.3);}p.fill('#EED0B1');p.ellipse(0,24+y,29,15);p.fill('#AA7D65');p.ellipse(-6,22+y,3.5,2.5);p.ellipse(6,22+y,3.5,2.5);p.noFill();p.stroke('#8F5E49');p.strokeWeight(1.3);p.bezier(-4,26+y,-2,29+y+z.joy,2,29+y+z.joy,4,26+y);p.noStroke();p.fill('#455371');p.ellipse(0,-34+hover,37,10);p.fill('#AEBBD7');p.ellipse(0,-37+hover,40,10);p.fill('#D6E9F5');p.ellipse(0,-40+hover,19,12);p.fill('#F3FAFF');p.ellipse(-4,-42+hover,6,3);for(let i=0;i<5;i++){const angle=turn+i*1.2566;const orbit=p.sin(angle);if(orbit>0){p.fill(214,250,255,140+orbit*110);p.ellipse(17*p.cos(angle),-37+hover+orbit*3,2.8,2);}}p.fill(192,238,255,210);p.ellipse(0,-30+hover,14,3);}"
+  }
+}
