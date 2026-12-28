@@ -1,4 +1,4 @@
-import { site } from './origins.js'
+import { inChatPreview, site } from './origins.js'
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
 import { L as message, language } from './i18n.js'
@@ -219,6 +219,7 @@ export function cachedCatalog(storage) {
 export function client({ change, notify, storage = localStorage }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
+  const standalone = location.protocol === 'file:' || inChatPreview()
   const snapshot = window.zooSnapshot
   // Every visitor receives the same reviewed artwork and posts. Adoptions
   // only select entries in memory, including when the device is offline.
@@ -348,7 +349,7 @@ export function client({ change, notify, storage = localStorage }) {
   let lastRequest = 0
   async function refreshLibrary() {
     const request = ++lastRequest
-    const base = localFiles || location.protocol === 'file:' ? site : location.origin
+    const base = localFiles || standalone ? site : location.origin
     try {
       const response = await fetch(base + '/api/catalog.json', {
         method: 'GET',
@@ -532,7 +533,7 @@ export function client({ change, notify, storage = localStorage }) {
     download,
     importFile,
     gallery,
-    standalone: location.protocol === 'file:',
+    standalone,
     watchDraft,
     localFiles,
     get petRevision() {

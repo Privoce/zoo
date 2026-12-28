@@ -1,4 +1,4 @@
-import { site } from './origins.js'
+import { inChatPreview, site } from './origins.js'
 
 const interval = 10 * 60 * 1000
 const local =
@@ -98,7 +98,7 @@ export async function startFrontend(entry, start) {
           localStorage.setItem(lastCheck, String(checked))
         } catch {}
       }
-      const url = (local ? site : location.origin) + '/version.json'
+      const url = (local || inChatPreview() ? site : location.origin) + '/version.json'
       const response = await fetch(url, { ...options, cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (!response.ok) return
       const { version, viewer, profile } = await response.json()

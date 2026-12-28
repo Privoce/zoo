@@ -53,6 +53,12 @@ export function staticFiles({ base, directory, feeds, pack }) {
   files.set('p5.min.js', files.get('capi/p5.min.js'))
   files.set('acorn.js', browserParser())
   for (const [path, bytes] of releaseFiles(files, version)) files.set(path, bytes)
+  // One public module for sandboxed HTML previews. Reuse the regular p5
+  // runtime, reviewed catalog and viewer without framing the website.
+  files.set(
+    'chat.js',
+    Buffer.concat([files.get('p5.min.js'), Buffer.from('\n'), files.get('runtime/' + version + '/viewer.js')]),
+  )
   return files
 }
 

@@ -8,17 +8,21 @@ Your Zoo runs on your computer. Start it from your AI chat, or [download Zoo.htm
 
 ## Start in chat · 从对话开始
 
-Paste either message into Codex, Cursor, Claude Code or another AI chat. The assistant checks for Node.js 24 on your computer first. If it’s missing or the local server won’t start, the assistant opens the single-file Zoo without installing anything. If your app can’t preview Zoo, follow the link it sends.
+Paste either message into your AI chat. In ChatGPT Desktop, choose **Preview** if the response shows an HTML block. The interactive preview loads Zoo from zoo.voce.chat if permitted. It saves separately and can be temporary. If Preview is unavailable, your assistant should ask before suggesting an external browser.
 
-将下面任意一段粘贴到 Codex、Cursor、Claude Code 或其他 AI 对话中。助手会先检查电脑上是否已有 Node.js 24。没有或本机服务无法启动时，直接打开单文件版，无需安装任何软件。应用不支持内置预览时，点 AI 回复的链接即可。
+In Codex, Cursor or Claude Code with access to your computer, the assistant checks for Node.js 24 first. If it’s missing or the local server won’t start, the assistant uses the single-file Zoo without installing anything.
+
+将下面任意一段粘贴到 AI 对话中。使用桌面版 ChatGPT 时，如果回复显示 HTML 代码块，点「预览」。允许联网时会从 zoo.voce.chat 加载交互式 Zoo。预览单独保存，关闭后可能丢失。若不支持预览，助手会先询问是否改用外部浏览器。
+
+能操作本机的 Codex、Cursor 或 Claude Code 会先检查是否已有 Node.js 24。如果没有或本机服务无法启动，就使用单文件版，无需安装任何软件。
 
 ```text
-Help me set up my local Zoo:
+Set up my local Zoo in this app’s preview. No external browser.
 https://zoo.voce.chat/start.en.md
 ```
 
 ```text
-请帮我设置本地 Zoo：
+请在当前应用内预览我的本地 Zoo，不要打开外部浏览器。
 https://zoo.voce.chat/start.zh.md
 ```
 

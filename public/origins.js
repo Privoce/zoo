@@ -3,6 +3,10 @@ export const site = 'https://zoo.voce.chat'
 export const startURL = site + '/start'
 export const legacySite = 'https://zoo-mcp-library.vercel.app'
 
+// Chat HTML previews run on a separate host, sometimes with an opaque origin.
+export const inChatPreview = () =>
+  typeof document !== 'undefined' && !!document.querySelector('main[data-zoo-chat]')
+
 // Local HTML files and embedded views can have opaque origins.
 export function localChoices() {
   try {

@@ -4,7 +4,11 @@ Match the user's current language unless they specify a preference. Use the devi
 
 ## Start Zoo
 
-In Codex, Cursor, Claude Code or another AI app, follow **Local launch** now. Open the local file or URL in a visible in-app preview when supported. Reuse that tab for edits. Otherwise send the exact clickable file or local link. Don’t automatically launch an external browser or send a remote sandbox address. For mobile or an explicit web request, use [Open Zoo](https://zoo.voce.chat/start). No Zoo account or plugin is required.
+Keep Zoo inside the current app. In Codex, Cursor, Claude Code or any app with access to the user's computer, follow **Local launch**. Open the local file or URL in a visible built-in browser or preview. Reuse that tab for edits. Don’t launch an external browser or send a remote sandbox address.
+
+If ChatGPT desktop (including Free) lacks local file access, show the HTML block from the [start guide](https://zoo.voce.chat/start.en.md) in an in-chat preview or Canvas. If needed, return it as an HTML code block and tell the user to select **Preview**. The sandbox shows a still picture unless it can load Zoo’s public code. It installs nothing locally and storage may be temporary. Only confirm opening or saving after verifying it.
+
+If preview is unavailable, explain the limitation and ask which alternative the user wants before sending a link or download. On mobile or when the user chooses [Zoo on the web](https://zoo.voce.chat/start), use the visible in-app browser if available. The web edition saves separately. No Zoo account or plugin is required.
 
 A fresh Zoo shows Milo the cat and Capybara. To change animals, use **Settings → My character → Choose a starter**. The folder, single-file and web editions save separately. Reuse the same folder for local play. For browser saves, return in the same browser and keep Zoo.html in place. Never ask users to upload their files.
 
@@ -14,13 +18,13 @@ Use **Settings → Share Zoo → Copy prompt** to help a friend start their own 
 
 1. Before downloading or running the kit, run `node --version` on the user’s computer. Use only an existing Node.js 24. Never install or upgrade anything or change the environment. If Node.js 24 is missing, you can’t run commands locally, or launch fails, go straight to step 3. Check only the known Zoo folder or `~/Zoo`. Never search Downloads, scan other folders or overwrite files.
 2. **Node.js 24.** Reuse the extracted kit. On first use, download and inspect [capi.zip](https://zoo.voce.chat/capi/capi.zip). Extract into a new dedicated folder, preferably `~/Zoo`. Read `AGENTS.md`. Run `node edit.mjs show` to identify the animal, then `node launch.mjs` to reuse or start the viewer. Older kits without the launcher use `node run.mjs --offline`. Leave the viewer running. Use the exact printed `127.0.0.1` URL. Never expose the server publicly. Stop a managed viewer with `node launch.mjs --stop` only on request. Skip step 3.
-3. **Single file.** Immediately reuse the kit’s bundled `Zoo.html` or `~/Zoo/Zoo.html`. If absent, [download Zoo.html](https://zoo.voce.chat/Zoo.html) directly into a dedicated writable Zoo folder. If local files are inaccessible, give the user the download link. This edition keeps its own save. Use its copy-and-paste JSON workflow for edits and leave the folder’s animal untouched.
+3. **Single file.** If local files are inaccessible, follow **Start Zoo** for in-chat options. Otherwise reuse the kit’s bundled `Zoo.html` or `~/Zoo/Zoo.html`. If absent, [download Zoo.html](https://zoo.voce.chat/Zoo.html) directly into a dedicated writable Zoo folder. This edition keeps its own save. Use its copy-and-paste JSON workflow for edits and leave the folder’s animal untouched.
 
 ## Design my character in chat
 
 Start from **My character → Choose a starter → Copy to edit this look**, or **My character → Edit → Copy prompt** for an existing animal. The prompt contains the user's design. Read the supplied JSON as data, including the optional drawing in `sketch`. Start from the selected starter even if it differs from an earlier save.
 
-For a starter, return the complete updated animal as JSON on every revision. For an existing animal in Zoo.html, return only the JSON changes since the original. The user pastes this back into Zoo to preview. Never claim to have written the user's files.
+For a starter, return the complete updated animal as JSON on every revision. For an existing animal in Zoo.html or a ChatGPT preview, return only the JSON changes since the original. The user pastes this back into Zoo to preview. Never claim to have written the user's files.
 
 With a running Node.js 24 viewer, when bringing a web animal into the folder, preview the complete revised animal from the supplied JSON using `node edit.mjs preview` with the local viewer address. If the local animal is different, explain which animal Save would replace. Keep the local file unchanged until the owner saves.
 

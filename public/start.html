@@ -85,7 +85,26 @@
           <details>
             <summary>Chat guide · 对话指南</summary>
             <p>
-              In Codex, Cursor, Claude Code or another AI app, launch Zoo now. Check only the known Zoo folder or
+              Keep Zoo in this app. If ChatGPT desktop (including Free) lacks local file access, show the HTML
+              block from the <a href="https://zoo.voce.chat/start.en.md">start guide</a> in ChatGPT’s
+              <strong>Preview</strong> or Canvas when available. The sandbox shows a still picture unless it can
+              load Zoo’s public code. It installs nothing locally and storage may be temporary.
+            </p>
+            <p lang="zh">
+              在当前应用内显示 Zoo。ChatGPT 桌面端（含免费版）无法访问本机文件时，优先用
+              <a href="https://zoo.voce.chat/start.zh.md">启动指南</a>里的 HTML 代码块在对话或画布里预览。
+              沙盒获准加载 Zoo
+              的公开代码后才能互动，否则只显示静态图。预览不会在本机安装软件，存档可能只在本次预览中有效。
+            </p>
+            <p>
+              If preview is unavailable, explain why and ask which alternative the user wants before sending a
+              link or download. Only confirm opening or saving after verifying it.
+            </p>
+            <p lang="zh">
+              不支持预览时，先说明限制，让用户选择其他打开方式，再提供相应的链接或下载。核实后才能说已打开或已保存。
+            </p>
+            <p>
+              In Codex, Cursor, Claude Code or another app with local access, check only the known Zoo folder or
               <code>~/Zoo</code>. Never search Downloads, scan other folders or overwrite files.
             </p>
             <ol>
@@ -103,10 +122,10 @@
                 <code>127.0.0.1</code> URL. Skip step 3.
               </li>
               <li>
-                Reuse the kit’s <code>Zoo.html</code> or <code>~/Zoo/Zoo.html</code>. If absent,
+                If local files are inaccessible, use the in-chat options above. Otherwise reuse the kit’s
+                <code>Zoo.html</code> or <code>~/Zoo/Zoo.html</code>. If absent,
                 <a href="https://zoo.voce.chat/Zoo.html">download Zoo.html</a> directly into a dedicated writable
-                Zoo folder. If local files are inaccessible, send the download link. For edits, return JSON to
-                paste into Zoo.
+                Zoo folder. For edits, return JSON to paste into Zoo.
               </li>
             </ol>
             <p lang="zh">
@@ -115,27 +134,29 @@
               不要安装或升级任何软件，不要修改运行环境。已有 Node.js 24 时，按上面的命令复用或启动套件。
             </p>
             <p lang="zh">
-              版本不符、无法执行本机命令或启动失败时，立即复用套件中的 <code>Zoo.html</code> 或
-              <code>~/Zoo/Zoo.html</code>。没有时直接<a href="https://zoo.voce.chat/Zoo.html">下载 Zoo.html</a>
-              到可写的 Zoo 专用文件夹。无法访问本机文件时，只发下载链接。修改时返回 JSON，由用户粘回 Zoo。
+              版本不符、无法执行本机命令或启动失败时，切换到单文件版。无法访问本机文件时，按上方说明在对话中预览。
+              否则复用套件中的 <code>Zoo.html</code> 或 <code>~/Zoo/Zoo.html</code>。没有时直接<a
+                href="https://zoo.voce.chat/Zoo.html"
+                >下载 Zoo.html</a
+              >
+              到可写的 Zoo 专用文件夹。修改时返回 JSON，由用户粘回 Zoo。
             </p>
             <p>
               Open the local URL or file in the AI app’s visible built-in browser or preview if supported. Reuse
-              that tab for edits. Otherwise send a clickable local link. Don’t launch an external browser or send
-              a remote sandbox address.
+              that tab for edits. Don’t launch an external browser or send a remote sandbox address.
             </p>
             <p lang="zh">
               支持时在当前 AI 应用内用户可见的浏览器或预览窗口打开本机地址或文件，后续修改沿用同一个标签页。
-              否则只发可点击的本机链接。不要启动外部浏览器或发送远程沙盒的本机地址。
+              不要启动外部浏览器或发送远程沙盒的本机地址。
             </p>
             <p>
-              Refreshing the same tab restores the draft. The user can tap Save or close the preview to discard
-              it. Each edition saves separately. On mobile or for a web request,
-              <a href="https://zoo.voce.chat/start">open Zoo on the web</a>.
+              In the local viewer, refreshing the same tab restores the draft. The user can tap Save or close the
+              preview to discard it. Each edition saves separately. On mobile or for a web request,
+              <a href="https://zoo.voce.chat/start">open Zoo on the web</a> in the built-in browser if available.
             </p>
             <p lang="zh">
-              刷新原标签页会恢复草稿。用户点「保存」保留修改，关闭预览放弃草稿。各版本分别保存。
-              手机用户或明确要网页版的用户可以<a href="https://zoo.voce.chat/start">打开网页版</a>。
+              本机版刷新原标签页会恢复草稿。用户点「保存」保留修改，关闭预览放弃草稿。各版本分别保存。
+              手机用户或选择<a href="https://zoo.voce.chat/start">网页版</a>的用户优先用应用内浏览器打开。
             </p>
             <p>
               <a href="https://zoo.voce.chat/zoo-prompt.en.md">English guide</a> ·

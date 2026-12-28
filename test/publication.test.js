@@ -29,7 +29,13 @@ test('both invitations use one local launch request and the matching guide URL',
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.equal(request, translate('Help me set up my local Zoo:', '请帮我设置本地 Zoo：'))
+    assert.equal(
+      request,
+      translate(
+        'Set up my local Zoo in this app’s preview. No external browser.',
+        '请在当前应用内预览我的本地 Zoo，不要打开外部浏览器。',
+      ),
+    )
     assert.doesNotMatch(request, /Node\.js|Zoo\.html|install|upgrade|安装|升级/)
     assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
     assert.ok(readme.includes('\n' + text + '\n'))

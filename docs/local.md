@@ -2,13 +2,17 @@
 
 ## 在 AI 应用里启动
 
-将[启动提示词](../README.md#start-in-chat--从对话开始)粘贴到 Codex、Cursor、Claude Code 或其他 AI 应用。只使用已知的 Zoo 文件夹或 `~/Zoo`，不要搜索「下载」目录、扫描其他文件夹或覆盖文件。
+将[启动提示词](../README.md#start-in-chat--从对话开始)粘贴到当前 AI 应用。在 ChatGPT 桌面端（含免费版）无法访问本机文件时，助手可用[启动指南](https://zoo.voce.chat/start.zh.md)中的 HTML 代码块在对话或画布里显示 Zoo。若只看到代码，点「预览」。沙盒获准加载 Zoo 的公开代码后才能互动，否则只显示静态图。预览不会在本机安装软件，存档可能只在本次预览中有效。
+
+如果当前应用不支持预览，助手应先说明限制，等你选择网页版或本机文件后再发链接。手机用户或选择[网页版 Zoo](https://zoo.voce.chat/start)的用户优先用应用内浏览器打开。只有核实后，助手才能说 Zoo 已打开或已保存。
+
+在 Codex、Cursor、Claude Code 等能访问本机的应用中，只使用已知的 Zoo 文件夹或 `~/Zoo`，不要搜索「下载」目录、扫描其他文件夹或覆盖文件。
 
 1. 下载或运行套件前，在用户电脑上执行 `node --version`。只使用已有的 Node.js 24。不要安装或升级任何软件，不要修改运行环境。版本不符、无法执行本机命令或启动失败时，立即转到第 3 步。
 2. **已有 Node.js 24。** 复用原文件夹。首次使用时下载并检查 [capi.zip](https://zoo.voce.chat/capi/capi.zip)，解压到新建的专用文件夹，优先用 `~/Zoo`。阅读 `AGENTS.md`，运行 `node edit.mjs show` 检查当前动物，再运行 `node launch.mjs` 复用或启动本机服务。旧版没有启动器时，运行 `node run.mjs --offline` 并保持进程运行。使用实际输出的 `127.0.0.1` 地址，跳过第 3 步。需要停止由启动器管理的服务时，在原文件夹运行 `node launch.mjs --stop`。
-3. **单文件版。** 立即复用套件里的 `Zoo.html` 或 `~/Zoo/Zoo.html`。没有时直接[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 到可写的 Zoo 专用文件夹。无法访问本机文件时，发送下载链接。手机用户或想玩网页版的用户可以[打开 Zoo](https://zoo.voce.chat/start)。
+3. **单文件版。** 无法访问本机文件时，按上面的对话预览方式操作。否则复用套件里的 `Zoo.html` 或 `~/Zoo/Zoo.html`。没有时直接[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 到可写的 Zoo 专用文件夹。
 
-支持时在 AI 应用内用户可见的浏览器或预览窗口打开本机文件或地址，后续修改沿用同一个标签页。否则只发可点击的本机链接，不自动启动外部浏览器。不要发送远程沙盒的本机地址。
+支持时在 AI 应用内用户可见的浏览器或预览窗口打开本机文件或地址，后续修改沿用同一个标签页。不要启动外部浏览器或发送远程沙盒的本机地址。
 
 文件夹版、单文件版和网页版各自保存。单文件版和网页版使用原浏览器的存档。移动文件、切换浏览器或清理浏览器数据可能导致原来的存档无法读取。
 
@@ -21,11 +25,17 @@
 
 刷新原标签页会恢复尚未保存的预览。满意后自己点「保存」，关闭预览则放弃草稿。
 
+## Preview in ChatGPT
+
+If ChatGPT desktop (including Free) can’t access your local files, it can use the HTML block in the [start guide](https://zoo.voce.chat/start.en.md) in chats that support previews or Canvas. Select **Preview** if you see the code and that option is available. The sandbox shows a still picture unless it can load Zoo’s public code. It installs nothing on your computer and may keep saves only for this session.
+
+If a preview is unavailable, your assistant should explain the limitation and ask which alternative you prefer before sending a link or download. On mobile or if you choose [Zoo on the web](https://zoo.voce.chat/start), use the built-in browser when available. Web saves are separate. Your assistant should confirm opening or saving only after verifying it.
+
 ## Local commands
 
 Before downloading or running the kit, run `node --version` on the user’s computer. Use only an existing Node.js 24. Never install or upgrade anything or change the environment. Check only the known Zoo folder or `~/Zoo`. Never search Downloads, scan other folders or overwrite files.
 
-If Node.js 24 is unavailable, local commands are impossible or launch fails, immediately reuse the kit’s `Zoo.html` or `~/Zoo/Zoo.html`. If missing, [download Zoo.html](https://zoo.voce.chat/Zoo.html) into a dedicated writable folder. Send the download link if local files are inaccessible. Use the in-app preview if supported, or send a clickable file link. Paste JSON edits back into this file. It saves separately.
+If Node.js 24 is unavailable, local commands are impossible or launch fails, immediately reuse the kit’s `Zoo.html` or `~/Zoo/Zoo.html`. If missing, [download Zoo.html](https://zoo.voce.chat/Zoo.html) into a dedicated writable folder. Open it in the in-app preview. Paste JSON edits back into this file. It saves separately.
 
 With Node.js 24, reuse your extracted kit or inspect and extract [capi.zip](https://zoo.voce.chat/capi/capi.zip) into a new `~/Zoo` folder. Run these commands in the folder. Leave the viewer running. Older kits without the launcher use `node run.mjs --offline`.
 
@@ -34,7 +44,7 @@ node edit.mjs show
 node launch.mjs
 ```
 
-Open the printed address in the AI app’s visible preview. Reuse that tab for edits. If the app lacks a built-in preview, send the exact clickable local link without opening an external browser. Use the actual port for edits. For example, if the viewer printed `http://127.0.0.1:4328/`, run the following command.
+Open the printed address in the AI app’s visible preview. Reuse that tab for edits. Don’t launch an external browser or send a remote sandbox address. Use the actual port for edits. For example, if the viewer printed `http://127.0.0.1:4328/`, run the following command.
 
 ```sh
 printf '%s' '{"color":"#b6a0ef"}' | node edit.mjs preview http://127.0.0.1:4328/

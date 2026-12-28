@@ -253,6 +253,12 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
     assert.ok(guide.includes(lang === 'zh-CN' ? '打开 Zoo' : 'Start Zoo'))
     const zh = lang === 'zh-CN'
     checkLaunch(guide)
+    assert.ok(guide.indexOf('ChatGPT') >= 0 && guide.indexOf('ChatGPT') < guide.indexOf('node --version'))
+    assert.ok(guide.includes(zh ? '预览' : 'Preview'))
+    assert.ok(guide.includes(zh ? '先询问用户' : 'Ask before'))
+    const preview = guide.match(/```html\n([\s\S]*?)\n```/)?.[1]
+    assert.ok(preview?.includes('https://zoo.voce.chat/chat.js'))
+    assert.doesNotMatch(preview, /<(?:a\s|iframe)|window\.open|location\./i)
     const direct = await get(zh ? '/start.zh.md' : '/start.en.md')
     assert.match(direct.headers.get('content-type'), /text\/markdown/)
     assert.equal(await direct.text(), guide)
@@ -270,6 +276,11 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
   checkLaunch(html)
   assert.match(html, /built-in browser or preview/)
   assert.match(html, /不要启动外部浏览器/)
+  const module = await get('/chat.js', { headers: { origin: 'null' } })
+  assert.equal(module.status, 200)
+  assert.match(module.headers.get('content-type'), /javascript/)
+  assert.equal(module.headers.get('access-control-allow-origin'), '*')
+  assert.equal(module.headers.get('set-cookie'), null)
   assert.match(await (await get('/robots.txt')).text(), /Allow: \//)
 })
 
