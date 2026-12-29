@@ -1,3 +1,4 @@
+import { abilityPanel, savePanel } from './agent-panel.js'
 import { socialPages } from './social.js'
 import { gazeFor, portrait, species } from './animals.js'
 import { sameAppearance } from './starter.js'
@@ -32,13 +33,39 @@ export function panels({
     }
   }
   const ask = (message, fn) => open('confirm', { message, fn })
-  const ability = async (pet) => {
+  const ability = async (pet, onboarding = false, run = false) => {
     const reader = s.me.pet.id
     const view = s.data
     const owner = pet.id === reader
     const definition = await net.api('ability' + (owner ? '' : '?target=' + encodeURIComponent(pet.id)))
     if (reader !== s.me?.pet.id || view !== s.data) return
-    open('ability', { pet, definition, revision: definition.revision })
+    const current = s.library.animals.find((a) => a.id === pet.id)
+    if (!current || current.revision !== definition.revision) return
+    const options = local.options(current)
+    const data = {
+      pet: current,
+      definition,
+      revision: definition.revision,
+      onboarding,
+      trigger: options.trigger ?? definition.trigger,
+      allowHost: !!options.allowHost,
+      memory: options.memory || '',
+      schedule: options.schedule || '',
+    }
+    open('ability', data)
+    if (run) await runAbility(data)
+  }
+  async function runAbility(data) {
+    if (s.data !== data || data.busy) return
+    data.busy = true
+    try {
+      const result = await local.runOnce(data.pet, data.definition, { allowHost: data.allowHost })
+      if (s.data !== data) return
+      data.result = result
+      s.scroll = 0
+    } finally {
+      data.busy = false
+    }
   }
   const set = async (path, payload = {}) => {
     const r = await net.api(path, payload)
@@ -149,23 +176,32 @@ export function panels({
       })
       y += 57
     }
-    function input(key, title, value, change, { max = 68, type = 'text', placeholder = '' } = {}) {
+    function input(
+      key,
+      title,
+      value,
+      change,
+      { max = 68, type = 'text', placeholder = '', privateText = false, readOnly = false } = {},
+    ) {
       const row = y,
         baseline = row + 42
       const edit = textEntry.read()
       const focus = edit?.id === key
       const start = focus ? edit.start : value.length
-      const caret = width(value.slice(0, start), 16)
+      // Never paint, measure or scan a potentially large private save on
+      // each frame. The native selection still contains the complete JSON.
+      const caret = privateText ? 0 : width(value.slice(0, start), 16)
       const offset = focus ? Math.min(0, l - 7 - caret) : 0
       function begin(tx) {
         const selection = textEntry.read()
-        if (selection?.id !== key)
+        if (selection?.id !== key) {
           textEntry.begin({
             id: key,
             label: title,
             value,
             max,
             type,
+            readOnly,
             x,
             y: baseline,
             onChange: (val) => {
@@ -176,6 +212,8 @@ export function panels({
             onEscape: () => textEntry.end(),
             onTab: (reverse) => moveFocus(key, reverse, true),
           })
+          if (privateText) textEntry.selectAll()
+        } else if (privateText) textEntry.selectAll()
         else {
           let ix = 0
           while (ix < value.length && width(value.slice(0, ix + 1), 16) < tx - x - offset + 3) ix++
@@ -184,6 +222,14 @@ export function panels({
       }
       hit(key, title, x, row, l, 62, begin, { input: true })
       label(title, x, row + 10, 12, { mono: true, color: focus ? spot : muted })
+      if (privateText) {
+        const summary = value ? L('Private save', '个人存档') + ' · ' + value.length : placeholder
+        if (focus && start !== edit.end) box(x, baseline - 12, width(summary, 16), 24, '#a7a3fa')
+        label(summary, x, baseline, 16, { color: value ? ink : muted, max: l })
+        rule(x, row + 62, r, row + 62, focus ? spot : ink, focus ? 1.7 : 0.84)
+        y += 79
+        return
+      }
       c.save()
       c.beginPath()
       c.rect(x, row + 20, l, 40)
@@ -224,7 +270,7 @@ export function panels({
       const fits = (font) => actions.reduce((sum, a) => sum + width(a.title, font, 550) + 26, 24) <= l
       let font = l < 310 ? 15 : 17
       while (pair && font > 15 && !fits(font)) font--
-      const stacked = pair && !fits(font)
+      const stacked = actions.length > 2 || (pair && !fits(font))
       if (stacked) font = 17
       const row = personal
         ? clamp(h * 0.14, 44, 66)
@@ -280,7 +326,7 @@ export function panels({
         if (room > available) y = barY + bar
         return
       }
-      if (stacked) rule(x, barY + row, r, barY + row, line, 0.8)
+      if (stacked) for (let i = 1; i < actions.length; i++) rule(x, barY + row * i, r, barY + row * i, line, 0.8)
       actions.forEach(({ title, icon, run }, index) => {
         const y = barY + (stacked ? index * row : 0)
         const middle = y + Math.min(row / 2, 37)
@@ -470,7 +516,6 @@ export function panels({
         'publish',
         'post',
         'excerpt',
-        'ability',
         'link',
         'connect',
         'review',
@@ -513,11 +558,40 @@ export function panels({
         local,
       })
     }
+    if (page === 'ability' || page === 'agentOptions' || page === 'agentEdit') {
+      title = abilityPanel({
+        s,
+        local,
+        block,
+        caption,
+        gap,
+        button,
+        group,
+        input,
+        drawPreview,
+        open,
+        back,
+        close,
+        set,
+        clipboard,
+        notify,
+        L,
+        theme,
+        x,
+        l,
+        ui,
+        getY: () => y,
+        runAbility,
+      })
+    }
+    if (page === 'portable') {
+      title = savePanel({ s, net, block, gap, button, ask, close, clipboard, notify, input, L, theme })
+    }
     if (page === 'confirm') {
-      title = L('Confirm', '请确认')
+      title = L('Restore Zoo?', '恢复动物园？')
       block(d.message, { color: ink, size: 17 })
-      button(L('Confirm', '确认'), d.fn, { primary: true })
-      button(L('Cancel', '取消'), close)
+      button(L('Restore Zoo', '恢复动物园'), d.fn, { primary: true })
+      button(L('Cancel', '取消'), back)
     }
     c.restore()
     s.limit = Math.max(0, y + s.scroll + 28 - h)

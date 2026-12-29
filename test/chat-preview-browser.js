@@ -86,11 +86,11 @@ try {
     const requests = []
     page.on('request', (request) => requests.push(request.url()))
     const frame = page.frames()[1]
-    async function show(source, name) {
+    async function show(source, name, label = name + ' (yours), Capybara') {
       await page.locator('iframe').evaluate((el, text) => {
         el.srcdoc = text
       }, source)
-      const canvas = frame.getByRole('application', { name: name + ' (yours), Capybara', exact: true })
+      const canvas = frame.getByRole('application', { name: label, exact: true })
       await canvas.waitFor()
       assert.equal(await canvas.evaluate((el) => el.tagName), 'CANVAS')
       assert.equal(await frame.locator('canvas').count(), 1)
@@ -119,6 +119,42 @@ try {
       }, page.viewportSize())
       await page.setViewportSize(viewport)
     }
+    // Each new sandbox has an opaque origin. A private sidecar should restore
+    // the latest pet over the official seed, even when localStorage is denied.
+    const save = {
+      version: 1,
+      pet: {
+        name: '南瓜',
+        species: 'cat',
+        color: '#f424c5',
+        sketch: 'function drawAnimal(p,z){p.fill(z.color);p.circle(0,0,56);p.fill(8,201,193);p.circle(0,0,18)}',
+      },
+      subscriptions: {},
+      imports: [],
+      preferences: { language: 'zh', sound: false },
+      positions: { mine: { x: 0.65, y: 0.5, order: 10 } },
+      agents: {},
+    }
+    const withSave = (value) =>
+      artifact.replace(
+        '<main ',
+        () =>
+          '<script type="application/json" id="zoo-state">' +
+          JSON.stringify(value).replaceAll('<', '\\u003c') +
+          '</script><main ',
+      )
+    await show(withSave(save), save.pet.name, save.pet.name + '（你的动物）')
+    assert.equal(await frame.locator('html').getAttribute('lang'), 'zh')
+    // Verify the restored position, coat and custom sketch on the actual canvas.
+    await frame.waitForFunction(() => {
+      const canvas = document.querySelector('canvas')
+      const ctx = canvas.getContext('2d')
+      const pixel = (offset) => ctx.getImageData(canvas.width * 0.65 + offset, canvas.height / 2, 1, 1).data
+      return pixel(0).join() === '8,201,193,255' && pixel(31).join() === '244,36,197,255'
+    })
+    const unsafe = { ...save.pet, sketch: 'function drawAnimal(p,z){fetch("https://example.invalid/")}' }
+    await show(withSave({ ...save, pet: unsafe }), 'Milo')
+    assert.equal(await frame.locator('html').getAttribute('lang'), 'en')
     assert.deepEqual(requests, [])
     // A size-limited host can load the same script once. Use the built asset
     // as the response so this test never needs access to the live site.
@@ -140,7 +176,7 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Zoo.html and the interactive chat app passed offline animation, drag, tap and edit checks.')
+  console.log('Zoo.html and the interactive chat app passed offline animation, drag, tap, edit and save checks.')
 } finally {
   await browser.close()
 }

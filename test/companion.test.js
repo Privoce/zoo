@@ -5,6 +5,7 @@ import { companions, speakLine } from '../public/companion.js'
 const pet = { id: 'pet', revision: 'grant-1' }
 const newer = { ...pet, revision: 'grant-2' }
 const skill = { revision: pet.revision, trigger: 'arrival', prompt: '轻声问候', line: '你好！' }
+const projected = { prompt: skill.prompt, line: skill.line, trigger: skill.trigger }
 const fallback = { text: skill.line, generated: false }
 
 function snapshot(animals = [pet], posts = [], id = 'reader') {
@@ -138,8 +139,8 @@ test('A subscription alone cannot load or run an ability, and stale panels canno
   await local.tryNow(pet)
   local.set(pet, null, false)
   await local.tryNow(pet)
-  assert.deepEqual(calls, [{ definition: skill, language: 'zh' }])
-  assert.deepEqual(lines, [{ animal: pet, result: fallback }])
+  assert.deepEqual(calls, [{ definition: { ...projected, trigger: 'manual' }, language: 'zh' }])
+  assert.deepEqual(lines, [{ animal: pet, result: { ...fallback, source: 'fallback' } }])
   assert.equal(local.enabled(pet), false)
 })
 
@@ -252,7 +253,7 @@ test('A later poll can finish arrival once while an older poll is in flight', as
   gate.resolve({ ...skill, revision: newer.revision })
   await pending
   assert.equal(next.enabled(pet), true)
-  assert.deepEqual(calls, [{ definition: skill, language: 'zh' }])
+  assert.deepEqual(calls, [{ definition: projected, language: 'zh' }])
 })
 
 test('Disabling on a second tab suppresses generation already in flight', async () => {

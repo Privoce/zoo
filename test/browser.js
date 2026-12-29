@@ -204,8 +204,8 @@ async function openSettings(page) {
   const { text } = await label(page, /^(Settings|设置)$/)
   const entries =
     text === 'Settings'
-      ? ['Adopt an animal', 'My character', 'Zoo Feed', 'Share Zoo']
-      : ['领养动物', '我的动物', '动物园动态', '分享 Zoo']
+      ? ['Adopt an animal', 'My character', 'Zoo Feed', 'Share Zoo', 'Save Zoo']
+      : ['领养动物', '我的动物', '动物园动态', '分享 Zoo', '保存动物园']
   const before = await page.evaluate(() => window.paintedText.map((item) => item.text))
   for (const item of [...entries, 'VoceSpace', 'Open source', '开源'])
     assert.ok(!before.includes(item), 'Settings item visible before opening: ' + item)
@@ -254,6 +254,14 @@ async function focusSettingsIcon(page, target) {
     if (item === target) return hit
   }
   assert.fail('Unknown settings icon: ' + target)
+}
+
+async function lastRows(page) {
+  // More community animals can push the built-in gallery below the fold.
+  const { width, height } = page.viewportSize()
+  await page.mouse.move(width - 50, height - 50)
+  await page.mouse.wheel(0, 10000)
+  await nextPaint(page)
 }
 
 async function openLibrary(page) {
@@ -369,6 +377,7 @@ async function readopt(a, b) {
   await openLibrary(a)
   await click(a, 'Capybara')
   await click(a, 'Adopt')
+  await click(a, 'Just adopt')
   await label(a, 'Remove from my Zoo')
   await label(a, 'Feed')
   await a.reload()
@@ -884,9 +893,16 @@ async function landing(width, height, name) {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Pip')
   await page.goto(base + '/@' + founder.author.handle)
   await settingsLink(page, 'Adopt an animal', 'library')
-  for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
+  await label(page, 'Capybara')
+  await lastRows(page)
+  for (const name of ['Milo', 'Vela', 'Yuzu']) await label(page, name)
   await surface(page)
   await photo(page, 'library-' + width)
+  await page.goto(base + '/@' + founder.author.handle)
+  await settingsLink(page, 'Save Zoo', 'portable')
+  await label(page, 'Export Zoo-state.json')
+  await page.keyboard.press('Escape')
+  await page.waitForURL(base + '/viewer.html')
   await page.goto(base + '/@' + founder.author.handle)
   await settingsLink(page, 'Share Zoo', 'invite')
   await invite(page, width < 600)
@@ -958,11 +974,14 @@ async function languages() {
   await home(page)
   await openLibrary(page)
   await label(page, '你的动物')
+  await lastRows(page)
   await click(page, 'Yuzu')
   await label(page, '作者')
   await singleAdoptionChoice(page)
   await label(page, 'Han Su')
   await click(page, '领养')
+  await label(page, '认识 Yuzu')
+  await click(page, '仅领养')
   await label(page, '从我的动物园移除')
   assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== '编辑')))
   await singleAdoptionChoice(page)
@@ -1500,7 +1519,8 @@ async function drawerPages() {
     const x = left + (width < 680 ? 31 : 41)
     const y = width < 680 ? 39 : 46
     for (const [row, inside] of [
-      ['Adopt an animal', 'Yuzu'],
+      ['Adopt an animal', 'Capybara'],
+      ['Save Zoo', 'Export Zoo-state.json'],
       ['My character', shareLabel],
       ['Language', 'English'],
       ['Share Zoo', 'Copy prompt'],
@@ -1776,7 +1796,9 @@ async function adoption() {
   await home(b)
   await openLibrary(b)
   for (const page of [a, b]) {
-    for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
+    await label(page, 'Capybara')
+    await lastRows(page)
+    for (const name of ['Milo', 'Vela', 'Yuzu']) await label(page, name)
     await label(page, 'Yours')
     assert.ok(await page.evaluate(() => window.paintedText.every((t) => t.text !== 'Sumi')))
     await surface(page)
@@ -1798,6 +1820,11 @@ async function adoption() {
     yuzu.y,
   )
   await a.mouse.click(adopt.x, adopt.y)
+  await label(a, 'Meet Yuzu')
+  await label(a, 'Enable')
+  await label(a, 'Run once')
+  await photo(a, 'meet-yuzu')
+  await click(a, 'Just adopt')
   await a.waitForFunction(
     (row) => window.paintedText.some((t) => t.text === 'Adopted' && Math.abs(t.y - row) < 25),
     yuzu.y,
@@ -1810,6 +1837,7 @@ async function adoption() {
   await click(b, 'Vela')
   await singleAdoptionChoice(b)
   await click(b, 'Adopt')
+  await click(b, 'Just adopt')
   await label(b, 'Remove from my Zoo')
   for (let i = 0; i < 2; i++) {
     await b.keyboard.press('Escape')
@@ -1830,10 +1858,12 @@ async function adoption() {
   await openPet(a, 'Milo')
   await label(a, 'Han Su')
   await click(a, 'Adopt')
+  await click(a, 'Just adopt')
   await label(a, 'Remove from my Zoo')
   await a.keyboard.press('Escape')
   await home(a, ['Capybara', 'Pip', 'Milo', 'Vela', 'Yuzu'])
   await openLibrary(a)
+  await lastRows(a)
   await click(a, 'Leave gallery')
   await home(a, ['Capybara', 'Pip', 'Milo', 'Yuzu'])
   await openPet(a, 'Yuzu')
@@ -1906,8 +1936,10 @@ async function legacyAdoption() {
   await page.reload()
   await home(page, ['Pip'])
   await openLibrary(page)
+  await lastRows(page)
   await click(page, 'Yuzu')
   await click(page, 'Adopt')
+  await click(page, 'Just adopt')
   await label(page, 'Feed')
   await click(page, '•••')
   await click(page, 'Local ability')
@@ -1943,6 +1975,7 @@ async function lateArrival() {
   await click(page, 'Local ability')
   await label(page, 'Adopt this animal first.')
   await click(page, 'Adopt')
+  await click(page, 'Just adopt')
   await label(page, 'Remove from my Zoo')
   await page.keyboard.press('Escape')
   await label(page, 'Adopt an animal')
@@ -2046,6 +2079,7 @@ async function artists() {
   await click(reader, 'Vela')
   await label(reader, 'Artist')
   await click(reader, 'Adopt')
+  await click(reader, 'Just adopt')
   await label(reader, 'Remove from my Zoo')
   for (let k = 0; k < 2; k++) {
     await reader.keyboard.press('Escape')

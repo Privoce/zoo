@@ -7,7 +7,14 @@ export function layout(w) {
   return { pane, slim, left: w - pane }
 }
 
-export function settings(p, ui, state, visit = (key) => location.assign('/viewer.html?' + key), toggleSound) {
+export function settings(
+  p,
+  ui,
+  state,
+  visit = (key) => location.assign('/viewer.html?' + key),
+  toggleSound,
+  refresh,
+) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const title = () => (state.settings === 'language' ? L('Language', '语言') : L('Settings', '设置'))
   const root = [
@@ -16,6 +23,9 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
     { key: 'feed', name: () => L('Zoo Feed', '动物园动态') },
     { key: 'invite', name: () => L('Share Zoo', '分享 Zoo') },
   ]
+  // The hosted creator page has no access to a user's private Zoo. Its
+  // viewer link goes to the setup page, unlike a local folder's viewer.
+  if (!state.publicProfile) root.push({ key: 'portable', name: () => L('Save Zoo', '保存动物园') })
   const dismiss = { key: 'close', name: () => L('Close', '关闭'), icon: () => 'cross' }
   const controls = [
     toggleSound && {
@@ -84,6 +94,7 @@ export function settings(p, ui, state, visit = (key) => location.assign('/viewer
       state.focus = null
       setLanguage(key)
       state.language = language()
+      refresh?.()
       return
     }
     start = 0

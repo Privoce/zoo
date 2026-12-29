@@ -100,6 +100,7 @@ export function socialPages({
     try {
       await set('adoption', { target: a.id, adopted })
       if (!adopted) local.set(a, null, false)
+      else if (s.data === d) await ability(a, true)
     } finally {
       d.busy = false
     }
@@ -181,6 +182,9 @@ export function socialPages({
   if (page === 'menu') {
     const pet = me.pet
     const actions = [
+      ...(local.enabled(pet)
+        ? [{ title: L('Run ability', '使用能力'), run: () => ability(pet, false, true) }]
+        : []),
       {
         title: L('Choose a starter', '选择初始动物'),
         run: () => open('starters', { original: pet, choices: starterChoices(pet) }),
@@ -203,6 +207,8 @@ export function socialPages({
       actions.push({ title: L('Remove', '移除'), icon: 'minus', run: remove })
     } else if (a.listed) {
       if (a.adopted) {
+        if (local.enabled(a))
+          actions.push({ title: L('Run ability', '使用能力'), icon: 'right', run: () => ability(a, false, true) })
         actions.push(
           { title: L('Remove from my Zoo', '从我的动物园移除'), icon: 'minus', run: () => setAdopted(a, false) },
           { title: L('Feed', '动态'), icon: 'right', run: () => open('journal', { author: a.id }) },
@@ -269,54 +275,6 @@ export function socialPages({
     button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
     button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
     return feedTitle(post?.author)
-  }
-  if (page === 'ability') {
-    const owner = d.pet.id === me.pet.id
-    const a = find(d.pet.id)
-    const v = d.definition
-    const title = abilityTitle
-    if (!a || (!owner && (!a.revision || a.revision !== d.revision))) {
-      block(L('Ability changed. Reopen this animal.', '能力已更改，请重新打开。'))
-      return title
-    }
-    if (a.id === 'creator_suhan1996') {
-      block(
-        L(
-          'After an hour without a new conversation, Capybara greets you in the next one.',
-          '当用户一小时没有新对话，出现新对话时，向他问好！',
-        ),
-      )
-      return title
-    }
-    const triggers = [
-      ['idle', L('After 1 h', '间隔一小时')],
-      ['post', L('New post', '新动态')],
-      ['arrival', L('Open Zoo', '打开 Zoo')],
-    ]
-    if (owner) {
-      group(triggers, v.trigger, (t) => (v.trigger = t))
-      input('prompt', L('Prompt', '提示词'), v.prompt, (text) => (v.prompt = text), { max: 320 })
-      input('line', L('Default line', '默认台词'), v.line, (text) => (v.line = text), { max: 80 })
-      button(
-        L('Save', '保存'),
-        async () => {
-          await set('ability', { trigger: v.trigger, prompt: v.prompt, line: v.line })
-          close()
-        },
-        { primary: true },
-      )
-    } else {
-      caption(a.name + '   /   ' + triggers.find(([t]) => t === v.trigger)?.[1])
-      block(v.prompt, { shade: true, color: ink, size: 16 })
-      caption(L('Default line', '默认台词'))
-      block(v.line, { color: ink })
-      const on = local.enabled(a)
-      if (!on) block(L('Allow local AI to write a line for this animal?', '允许本机 AI 为这只动物生成一句台词？'))
-      button(on ? L('Disable here', '本机停用') : L('Enable here', '本机启用'), () => local.set(a, v, !on), {
-        primary: true,
-      })
-    }
-    return title
   }
   if (page === 'invite') {
     const title = L('Share Zoo', '分享 Zoo')

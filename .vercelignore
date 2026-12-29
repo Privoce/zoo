@@ -8,6 +8,7 @@ node_modules/
 examples/sketch.js
 *.zip
 Zoo.html
+Zoo-state*.json
 .Zoo.*
 .env*
 *.sqlite*

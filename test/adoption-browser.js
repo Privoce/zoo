@@ -159,6 +159,8 @@ async function adopt(base, name, viaSettings = false) {
     choose(page, 'Adopt'),
   ])
   assert.equal(saved.status(), 204)
+  await page.waitForFunction(() => window.painted.has('Just adopt'))
+  await choose(page, 'Just adopt')
   await page.waitForFunction(() => window.painted.has('Remove from my Zoo'))
   assert.equal(requests, 1, 'adoption must not send another request')
   await page.close()
@@ -196,6 +198,8 @@ async function refreshPicker() {
   await choose(page, 'Tern')
   await page.waitForFunction(() => window.painted.has('Adopt'))
   await choose(page, 'Adopt')
+  await page.waitForFunction(() => window.painted.has('Just adopt'))
+  await choose(page, 'Just adopt')
   await page.waitForFunction(() => window.painted.has('Remove from my Zoo'))
   assert.equal(requests, 2)
   assert.equal(await cache(), good)

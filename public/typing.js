@@ -16,6 +16,7 @@ export function typing() {
     value = '',
     max = 80,
     type = 'text',
+    readOnly = false,
     x = 0,
     y = 0,
     onChange,
@@ -27,6 +28,7 @@ export function typing() {
     const field = document.createElement('input')
     // Keep type=text for selectionStart/End even with a numeric or email keyboard.
     field.type = 'text'
+    field.readOnly = readOnly
     field.inputMode = type
     field.enterKeyHint = 'done'
     field.autocomplete = 'off'
@@ -91,5 +93,5 @@ export function typing() {
     field.setSelectionRange(at, at)
   }
 
-  return { begin, end, read, caret }
+  return { begin, end, read, caret, selectAll: () => active?.field.select() }
 }

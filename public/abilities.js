@@ -17,8 +17,30 @@ export function template(pet, language = 'zh') {
   return {
     trigger: 'idle',
     prompt: en
-      ? 'Greet me in the next conversation after an hour without a new one.'
+      ? pet.id === 'creator_suhan1996'
+        ? 'After an hour without a new conversation, Capybara greets you in the next one.'
+        : 'Greet me in the next conversation after an hour without a new one.'
       : '当用户一小时没有新对话，出现新对话时，向他问好！',
     line: en ? 'Welcome back!' : '好久不见，欢迎回来！',
   }
+}
+
+// A personal animal has no public feed to watch. Give it something useful
+// to do on request, even before its owner writes a custom prompt.
+export function personalTemplate(language = 'zh') {
+  return language === 'en'
+    ? {
+        trigger: 'manual',
+        personality: 'Curious',
+        capability: 'Creative exercises',
+        prompt: 'Suggest one small drawing exercise I can try today.',
+        line: 'Draw a sleeping animal without lifting your pen.',
+      }
+    : {
+        trigger: 'manual',
+        personality: '好奇',
+        capability: '创作练习',
+        prompt: '给我一个今天就能尝试的绘画小练习。',
+        line: '试试一笔画出一只睡着的动物。',
+      }
 }

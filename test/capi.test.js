@@ -78,6 +78,8 @@ test('the public start link, static manifest and offline download agree on the b
   for (const file of ['AGENTS.md', 'zoo-prompt.en.md', 'zoo-prompt.md']) {
     const instructions = Buffer.from(files[file]).toString()
     assert.ok(instructions.includes('~/Zoo/Zoo.html'), file)
+    assert.ok(instructions.includes('Zoo-state.json'), file)
+    assert.match(instructions, /Just adopt|仅领养/)
     assert.ok(instructions.includes('https://zoo.voce.chat/Zoo.html'), file)
     assert.doesNotMatch(instructions, /node (?:--version|\w+\.mjs)|127\.0\.0\.1|localhost|capi\.zip/i, file)
   }

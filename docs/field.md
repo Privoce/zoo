@@ -8,7 +8,7 @@ Capybara 是 [Han Su 的 Avo](../animals/suhan1996.json)，也是唯一默认领
 
 [Privoce Avo 的 blob 模式](https://github.com/Privoce/avo/blob/c4afaaa1a5b3d837bdf5196de5fec36a172dd89d/js/avo.js) 用名字和变体决定比例、眼距和眼睛大小。Zoo 采用同样的种子算法，为 Capybara 选用变体 61。轮廓是一条闭合曲线，圆耳朵和脸颊连成一体。三层轮廓各自采样 p5 的噪声，随呼吸产生细小的相位差。黑色眼睛上方各有一道倾斜的白色高光。光标靠近时，视线会跟着移动。休息时眼睛轻轻合上，问好时向上弯起。没有摄像头或麦克风输入。
 
-[绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。公开目录包含名字、物种和颜色等数据，动画由本地代码逐帧绘制。可以让 AI 直接修改 `Zoo.html` 里的动物，然后在应用内刷新同一份文件的预览。旧版文件夹用户可以[迁移自己的动物和领养记录](local.md)。
+[绘图函数](../public/animals.js) 同时用于官网、[本地画布](../public/field.js) 和独立草图。公开目录包含名字、物种和颜色等数据，动画由本地代码逐帧绘制。可以让 AI 修改私人存档 `Zoo-state.json` 中自己的动物，然后在应用内预览。旧版文件夹用户可以[迁移自己的动物和领养记录](local.md)。
 
 ## 作品参考
 

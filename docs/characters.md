@@ -31,7 +31,7 @@ function drawAnimal(p, z) {
 
 ## Edit in Zoo.html
 
-Ask your assistant to edit the animal directly and reload `Zoo.html` in the same app or return the revised attachment. Near the top of the file, find `<script type="application/json" id="zoo-data">`. Change only the requested fields in `pet`, preserve `subscriptions` and all other data, and escape every `<` inside the JSON as `\u003c`. Keep the surrounding code intact.
+Ask your assistant to edit `pet` in your latest private [Zoo-state.json](agents.md) and return the revised save for import. If you only have `Zoo.html`, make a working copy and keep the original. In the copy, find `<script type="application/json" id="zoo-data">`. Change only the requested fields in `pet`, preserve `subscriptions` and all other data, and escape every `<` inside the JSON as `\u003c`. Keep the surrounding code intact.
 
 To start from the animal you see, choose **My character → Edit → Copy prompt** and paste it into chat. For a preview without changing the file, put the assistant’s JSON into **Paste reply** and choose **Preview**. Include earlier unsaved changes. After a rename and recolor, the reply might be `{"name":"Iris","color":"#9025ce"}`. Leave out unchanged fields to preserve a custom sketch.
 

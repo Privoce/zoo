@@ -277,6 +277,18 @@ test('the homepage and setup link deliver the same local-only guide to chat read
     assert.ok(guide.includes(zh ? '不要启动外部浏览器' : 'Don’t launch an external browser'))
     assert.ok(guide.includes(zh ? '远程沙盒' : 'remote sandbox'))
     assert.ok(guide.includes(zh ? '恢复草稿' : 'restores the draft'))
+    for (const requirement of [
+      'Zoo-state.json',
+      '<script type="application/json" id="zoo-state">',
+      '\\u003c',
+      zh ? '导出 Zoo-state.json' : 'Export Zoo-state.json',
+      zh ? '导入 Zoo-state.json' : 'Import Zoo-state.json',
+      zh ? '已有本地存档优先' : 'Existing local saves take precedence',
+      zh ? '仅领养' : 'Just adopt',
+      zh ? '复制到对话' : 'Copy for chat',
+      zh ? '复制定时任务请求' : 'Copy schedule request',
+    ])
+      assert.ok(guide.includes(requirement), requirement)
     assert.doesNotMatch(guide, /greeting|session\.mjs|hook|submit|问好/i)
   }
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })

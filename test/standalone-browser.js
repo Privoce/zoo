@@ -90,6 +90,7 @@ try {
     await click('Yuzu')
     await painted('by')
     await click('Adopt')
+    await click('Just adopt')
     await painted('Remove from my Zoo')
   }
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
@@ -250,6 +251,16 @@ try {
   edit(defaults)
   await page.reload()
   await roster('Milo (yours), Capybara')
+  // Replacing a customized file with a different official release must
+  // not behave like deliberately reverting the JSON in the same release.
+  edit(seed)
+  await page.reload()
+  await roster('小米 (yours), Yuzu')
+  await page.evaluate(() => localStorage.setItem('zoo:file-release:v1', 'previous-version'))
+  edit(defaults)
+  await page.reload()
+  await roster('小米 (yours), Yuzu')
+  assert.deepEqual(await saved(), imported)
   // A previous single-file version did not keep any file metadata.
   await page.evaluate((data) => {
     localStorage.removeItem('zoo:file:v1')

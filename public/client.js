@@ -62,11 +62,14 @@ export async function readAnimals(file) {
 
 import { adoptions, galleryHandle, galleryIds, sameAppearance, starterAnimal, upgradeStarter } from './starter.js'
 import { isCreatorName, publicEmail, publicLink } from './author.js'
-import { template } from './abilities.js'
+import { personalTemplate, template } from './abilities.js'
+import { validateAbility } from './companion.js'
+import { createPortable, embeddedPortable, restorePortable } from './portable.js'
 import { edition, playerMarker } from './edition.js'
 
 const key = 'zoo:local:v1'
 const sourceKey = 'zoo:file:v1'
+const sourceVersion = 'zoo:file-release:v1'
 const founder = 'creator_suhan1996'
 const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
@@ -170,16 +173,7 @@ export function readFeed(xml, id) {
     if (posts.size === 60) break
   }
   const meta = doc.getElementsByTagNameNS('urn:zoo:animal', 'ability')[0]
-  const skill = meta ? JSON.parse(meta.textContent) : null
-  const ability =
-    skill &&
-    ['idle', 'arrival', 'post'].includes(skill.trigger) &&
-    typeof skill.prompt === 'string' &&
-    skill.prompt.length <= 320 &&
-    typeof skill.line === 'string' &&
-    skill.line.length <= 80
-      ? { trigger: skill.trigger, prompt: skill.prompt, line: skill.line }
-      : undefined
+  const ability = meta ? validateAbility(JSON.parse(meta.textContent)) : undefined
   return { animal: validShape(animal) ? animal : null, posts: [...posts.values()], ability }
 }
 
@@ -242,7 +236,7 @@ export function cachedCatalog(storage) {
   }
 }
 
-export function client({ change, notify, storage = localStorage }) {
+export function client({ change, notify, storage = localStorage, onRestore = () => {} }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
   const chatPreview = inChatPreview()
@@ -312,6 +306,7 @@ export function client({ change, notify, storage = localStorage }) {
   }
   function render() {
     const pet = { id: 'mine', ...state.pet }
+    pet.revision = JSON.stringify(['mine', state.ability || personalTemplate()])
     const animals = [{ ...pet, kind: 'resident', mine: true, slot: 0 }]
     const posts = []
     cards = directory.map(({ author, animal }) => {
@@ -431,9 +426,17 @@ export function client({ change, notify, storage = localStorage }) {
         // one section on disk leaves in-app changes to the other intact.
         const previous = saved === 'loaded' && standaloneData(storage.getItem(sourceKey))
         const baseline = previous || fresh()
-        if (!sameAppearance(source.pet, baseline.pet)) state.pet = source.pet
+        // An official replacement contains the starter seed again. Never
+        // mistake a fresh release for a request to reset a personal Zoo.
+        const originalSeed =
+          storage.getItem(sourceVersion) !== window.zooBaseRelease &&
+          sameAppearance(source.pet, starterAnimal) &&
+          Object.keys(source.subscriptions).length === 1 &&
+          source.subscriptions[founder] === 'adopt'
+        if (!originalSeed && !sameAppearance(source.pet, baseline.pet)) state.pet = source.pet
         const ids = (entries) => Object.keys(entries).sort().join(',')
-        if (ids(source.subscriptions) !== ids(baseline.subscriptions)) state.subscriptions = source.subscriptions
+        if (!originalSeed && ids(source.subscriptions) !== ids(baseline.subscriptions))
+          state.subscriptions = source.subscriptions
       } else if (block) {
         notify(message('Check the zoo-data JSON in Zoo.html.', '请检查 Zoo.html 中的 zoo-data JSON。'))
       }
@@ -447,6 +450,21 @@ export function client({ change, notify, storage = localStorage }) {
         state.subscriptions = { ...stored }
       }
       state.folderSubscriptions = true
+    }
+    // An isolated host can supply a private sidecar. A stale embedded
+    // snapshot must never overwrite changes already made in this preview.
+    if (chatPreview && saved === 'empty') {
+      try {
+        const seed = embeddedPortable(document)
+        if (seed) restore(seed, false)
+      } catch {
+        notify(
+          message(
+            'Couldn’t load Zoo-state.json. Check your private save.',
+            '无法读取 Zoo-state.json，请检查存档。',
+          ),
+        )
+      }
     }
     // Migrate in memory. A local folder is written only when its owner makes a change.
     state.subscriptions = adoptions(state.subscriptions)
@@ -464,12 +482,19 @@ export function client({ change, notify, storage = localStorage }) {
       if (source) {
         try {
           save(sourceKey, source)
+          if (window.zooBaseRelease) storage.setItem(sourceVersion, window.zooBaseRelease)
         } catch {
           notify(message('Couldn’t remember this file version.', '无法保存此文件版本。'))
         }
       }
     }
     render()
+  }
+  function restore(data, redraw = true) {
+    if (localFiles) throw Error(message('Import this save in Zoo.html.', '请在 Zoo.html 中导入存档。'))
+    state = restorePortable(data, { storage, previous: state })
+    onRestore(data.preferences)
+    if (redraw) render()
   }
   async function persist(name, value) {
     if (!localFiles) return
@@ -491,7 +516,11 @@ export function client({ change, notify, storage = localStorage }) {
   async function api(path, data) {
     if (path.startsWith('ability') && !data) {
       const id = new URLSearchParams(path.split('?')[1]).get('target')
-      if (!id) return state.ability || template(state.pet, language())
+      if (!id || id === 'mine')
+        return {
+          ...(state.ability || personalTemplate(language())),
+          revision: JSON.stringify(['mine', state.ability || personalTemplate()]),
+        }
       const item = cards.find((c) => c.id === id && c.adopted)
       if (!item) throw Error(message('Adopt this animal first.', '请先领养这只动物。'))
       return { ...(feeds.get(id)?.ability || template(item, language())), revision: item.revision }
@@ -518,7 +547,7 @@ export function client({ change, notify, storage = localStorage }) {
       state.subscriptions = next
       if (!adopted && showingGallery) hiddenPreviews.add(target)
     } else if (path === 'ability') {
-      state.ability = { trigger: data.trigger, prompt: data.prompt, line: data.line }
+      state.ability = validateAbility(data)
     } else if (path === 'remove') {
       if (galleryFiles.has(data.target)) hiddenPreviews.add(data.target)
       state.imports = state.imports.filter((p) => p.id !== data.target)
@@ -583,6 +612,8 @@ export function client({ change, notify, storage = localStorage }) {
   })
   return {
     start,
+    portable: (sound) => createPortable({ state, storage, language: language(), sound }),
+    restore,
     refresh: render,
     refreshLibrary,
     api,

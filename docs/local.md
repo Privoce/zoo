@@ -6,15 +6,15 @@
 
 1. **在对话里直接玩。** 首次使用时，助手会从 `https://zoo.voce.chat/Zoo.html` 下载官方最新版，尝试在第一次回复中展示互动预览。点按蓝猫 Milo 或水豚 Capybara 查看详情，拖动它们调整位置。
 2. **保留原文件。** 助手会将下载的文件原样保存到 `~/Zoo/Zoo.html`，或作为附件发到对话里，方便后续编辑。已有的副本会保留。使用过旧版文件夹时，请参考下方迁移说明。
-3. **预览受限时。** 如果附件预览无法运行 JavaScript，助手会尝试用官方代码的副本适配对话内的互动预览。网络受限时，联网功能会关闭。无法持久存储时，预览中的改动仅在本次会话中有效。如果无法下载或运行 Zoo，助手应简短说明原因，并保留已获取的完整文件。
+3. **预览受限时。** 如果附件预览无法运行 JavaScript，助手会尝试用官方代码的副本适配对话内的互动预览。网络受限时，联网功能会关闭。无法持久存储时，请在退出预览前保留一份存档。如果无法下载或运行 Zoo，助手应简短说明原因，并保留已获取的完整文件。
 
 ## 在对话里编辑
 
 使用完整的 `Zoo.html` 时，直接告诉助手想改哪里，例如「把 Milo 变成淡紫色」。也可以在「我的动物 → 编辑 → 复制提示词」复制当前动物的提示词。想换动物时，选择初始动物后点「复制提示词，修改造型」。只粘贴愿意让 AI 服务看到的内容。使用云端 AI 需要联网。
 
-助手可以直接修改文件中的动物数据，在应用内刷新原文件，或返回修改后的附件。只想预览时，或对话不能修改文件时，把 JSON 回复放进「粘贴回复」，如有「预览」按钮就点它。存储可用时，刷新原标签页会恢复草稿。
+助手可以修改最新私人存档中的动物，在新预览中载入存档，或返回修改后的存档供你导入。只想预览时，或对话不能修改文件时，把 JSON 回复放进「粘贴回复」，如有「预览」按钮就点它。存储可用时，刷新原标签页会恢复草稿。
 
-存储可用时，「保存」会在当前应用的浏览器用户配置中单独存档。下次请用同一应用和用户配置打开原文件。移动文件、切换应用或清理浏览器数据可能导致存档无法读取。助手直接修改文件中的动物后，刷新即可看到改动。
+存储可用时，「保存」会在当前应用的浏览器用户配置中单独存档。下次请用同一应用和用户配置打开原文件。移动文件、切换应用或清理浏览器数据可能导致存档无法读取。切换对话或安装新版前请导出存档。
 
 ## Open Zoo in your AI app
 
@@ -22,21 +22,33 @@ Paste the [starting prompt](../README.md#start-in-chat--从对话开始) into yo
 
 1. **Play in chat.** Your assistant downloads the latest official file from `https://zoo.voce.chat/Zoo.html` and tries to show an interactive preview in the first reply. Tap Milo the blue cat or Capybara to see details. Drag them to move them around.
 2. **Keep the original.** Your assistant saves the unchanged download as `~/Zoo/Zoo.html` or attaches it in chat for future edits. Existing copies stay intact. For older folders, see the migration notes below.
-3. **Preview limits.** If the attachment viewer blocks JavaScript, your assistant can adapt a copy of the official code for an interactive preview in chat. Online features may be unavailable. If storage is blocked, changes in the preview last only for this session. If the download or preview fails, your assistant should explain why and keep any complete file it obtained.
+3. **Preview limits.** If the attachment viewer blocks JavaScript, your assistant can adapt a copy of the official code for an interactive preview in chat. Online features may be unavailable. If storage is blocked, export a save before leaving the preview. If the download or preview fails, your assistant should explain why and keep any complete file it obtained.
 
 ## Edit in chat
 
 With the full `Zoo.html`, describe your change, for example “Give Milo a lavender coat.” You can also choose **My character → Edit → Copy prompt**. To try a different animal, select a starter and choose **Copy to edit this look**. Share only what you want that AI service to see. Cloud AI services need an internet connection.
 
-Your assistant can edit the animal directly in your file and reload it in the same app, or return a revised attachment. For a preview-only request or a chat without file tools, use **Paste reply** to enter the JSON and choose **Preview** when shown. Refreshing that tab restores the draft when storage is available.
+Your assistant can update your animal in the latest private save and display it in a fresh preview or return the save for import. For a preview-only request or a chat without file tools, use **Paste reply** to enter the JSON and choose **Preview** when shown. Refreshing that tab restores the draft when storage is available.
 
-When storage is available, **Save** stores a separate copy in the app’s browser profile. Reopen the same file in the same app and profile. Moving it, switching apps or clearing browser data can make those saves unavailable. Reloading picks up the assistant’s direct changes to the animal in the file.
+When storage is available, **Save** stores a separate copy in the app’s browser profile. Reopen the same file in the same app and profile. Moving it, switching apps or clearing browser data can make those saves unavailable. Export your save before switching chats or upgrading Zoo.
+
+## 保存与恢复 · Save and restore
+
+点「设置 → 保存动物园 → 导出 Zoo-state.json」保留自己的动物、领养、位置、偏好、能力、记忆、近期回复和任务编号。存档属于私人数据。点「导入 Zoo-state.json」并确认后，原来的 Zoo 会被替换。受限预览中可以使用「复制存档文本」和「粘贴存档文本」。如需保留当前进度，请先导出。导入后，对话 AI 的访问权限需重新授予。
+
+**Settings → Save Zoo → Export Zoo-state.json** keeps your animals, adoptions, positions, preferences, abilities, notes, recent messages and task references. Keep this file private. **Import Zoo-state.json** replaces the current Zoo after confirmation. Export first to preserve your current progress. Restricted previews can use **Copy save text** and **Paste save text**. Grant host access again after importing.
+
+## 动物能力 · Animal abilities
+
+领养后，可以选择「试用一次」「仅领养」，或选择触发时机后「启用」。点动物的「••• → 本地能力」可再次设置。优先使用设备端模型。当前应用支持且你允许后，才会直接调用对话 AI。也可以点「复制到对话」，将请求粘贴给 AI。「记忆与任务」中的备注只供设备端模型使用。每项定时任务都需要在支持该功能的应用中单独确认、管理或取消。保存任务编号不会运行任务。
+
+After adoption choose **Run once**, **Just adopt**, or pick a trigger and choose **Enable**. Revisit **••• → Local ability** to change your choice. Zoo tries the device model first. When available, a host model needs your permission. **Copy for chat** lets you ask your AI yourself. Only the device model uses the note in **Memory & tasks**. Authorize, manage and cancel each scheduled task in the host app. Saving its reference cannot run it. See [Animal abilities and private saves](agents.md).
 
 ## 文件格式 · File format
 
-在文件开头附近找到 `<script type="application/json" id="zoo-data">`。用户要求修改造型时，只按要求修改其中 JSON 的 `pet`，保留 `subscriptions`、其他字段、标签和程序代码。将 JSON 中所有的 `<` 转义为 `\u003c`。编辑不会自动投稿。
+优先仅修改 `Zoo-state.json` 中的 `pet`，保留其他数据和标识。如果只有 `Zoo.html`，先制作工作副本，再修改其中 `<script type="application/json" id="zoo-data">` 的 `pet`。将嵌入 HTML 的 JSON 中所有的 `<` 转义为 `\u003c`。保留原文件、`subscriptions`、其他字段、标签和程序代码。编辑不会自动投稿。
 
-Near the top of `Zoo.html`, the `<script type="application/json" id="zoo-data">` block contains plain JSON. For a requested appearance edit, change only the relevant fields in `pet`. Keep `subscriptions`, all other data, markup and code intact. Escape every `<` in the JSON as `\u003c`. Editing does not publish your animal.
+Edit only the requested fields of `pet` in `Zoo-state.json`. If only `Zoo.html` is available, edit a working copy’s `<script type="application/json" id="zoo-data">` block. Escape every `<` in embedded JSON as `\u003c`. Preserve the original, `subscriptions`, other fields, markup and code. Editing does not publish your animal.
 
 ## 导出网页存档 · Export a browser save
 
@@ -48,19 +60,9 @@ If you saved a Zoo on the old website, [export your previous Zoo](https://zoo.vo
 
 已有 `Zoo.html` 时直接打开，启动时不要覆盖或改写。如果看不到原来的动物，把 `mine.js` 中 `window.zooPet =` 后面的 JSON 放入「我的动物 → 编辑 → 粘贴回复」，确认预览后点「保存」。
 
-仅在旧版文件夹里首次打开新下载的文件前，助手可以同时迁移动物和领养记录。布局和草稿留在原浏览器中。
+迁移旧版文件夹时，只读取相邻的 `mine.js` 和 `subscriptions.js` 中 `window.zooPet =` 和 `window.zooSubscriptions =` 后面的 JSON，不要执行文件。将这两份数据分别作为 `pet` 和 `subscriptions` 写入单独的无版本号存档，再在新版 `Zoo.html` 中导入。核对恢复的内容并导出新版存档。保留旧版文件，布局和草稿仍在原浏览器中。
 
-1. 在新文件旁的 `mine.js` 和 `subscriptions.js` 中，分别只读取 `window.zooPet =` 和 `window.zooSubscriptions =` 后面的 JSON。不要执行文件。缺少文件、数据无效或标签不匹配时，保留原文件并说明无法迁移。
-2. 将新下载的文件另存一份副本。将两份数据分别写入副本的 `zoo-data` 中的 `pet` 和 `subscriptions`。按上文说明转义 JSON。保留其他内容。
-3. 在应用内打开副本，核对动物和领养记录。不要上传或分享含有个人数据的文件。旧版文件留在原处。
-
-Open an existing `Zoo.html` unchanged during setup. If the original animal is missing, use **My character → Edit → Paste reply** with only the JSON after `window.zooPet =` in `mine.js`. Check the preview and choose **Save**.
-
-Only before opening a **new download** in an older Zoo folder, your assistant can bring over the saved animal and adoptions. Layouts and drafts stay in the original browser.
-
-1. Read only the JSON after `window.zooPet =` in the adjacent `mine.js` and `window.zooSubscriptions =` in `subscriptions.js`. Never execute either file. If a file is missing, the data is invalid or the expected tag is absent, leave the files alone and report that migration was skipped.
-2. Make a working copy of the new download. Put the two values in `pet` and `subscriptions` respectively in the working copy’s `zoo-data` block. Escape the JSON as described above. Preserve the rest of the file.
-3. Open the working copy in the app and check the animal and adoptions. Keep the file private because it now contains personal data. Preserve the original folder files.
+To migrate an older folder, read only the JSON after `window.zooPet =` in `mine.js` and `window.zooSubscriptions =` in `subscriptions.js`. Never execute the files. Use those values as `pet` and `subscriptions` in a separate unversioned JSON save. Import it in the new `Zoo.html`, verify the result and export a current save. Keep the original files. Layouts and drafts stay in the old browser profile.
 
 ## 叫声与更新 · Sound and updates
 

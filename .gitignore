@@ -7,6 +7,7 @@ test-results/
 
 /Zoo-v*.zip
 /Zoo.html
+Zoo-state*.json
 /.Zoo.*
 
 /references/

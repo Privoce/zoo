@@ -42,6 +42,8 @@ const assets = new Set([
   'i18n.js',
   'origins.js',
   'panels.js',
+  'portable.js',
+  'agent-panel.js',
   'press.js',
   'preview.js',
   'profile.js',

@@ -23,7 +23,7 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('first-time invitations request a playable reply even when attachments block scripts', () => {
+test('invitations restore available saves and request a playable reply even when attachments block scripts', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
@@ -32,15 +32,19 @@ test('first-time invitations request a playable reply even when attachments bloc
     assert.match(
       request,
       translate(
-        /first Zoo.*Download.*this reply.*interactive JavaScript preview/,
-        /第一个 Zoo.*下载.*第一次回复.*JavaScript.*可互动/,
+        /Download.*my Zoo.*this reply.*interactive JavaScript preview/,
+        /下载.*第一次回复.*JavaScript.*可互动/,
       ),
     )
     assert.match(
       request,
-      translate(/attachments block scripts.*adapt a copy.*in-chat app/, /附件不能运行脚本.*副本.*互动预览/),
+      translate(/attachments block scripts.*adapt a copy in chat/, /附件不能运行脚本.*副本.*互动预览/),
     )
-    assert.match(request, translate(/Keep the original for edits/, /保留原文件供后续编辑/))
+    assert.match(request, translate(/Keep the original intact/, /保留原文件/))
+    assert.match(
+      request,
+      translate(/Restore my Zoo-state\.json if available/, /有 Zoo-state\.json 时请恢复我的存档/),
+    )
     assert.match(
       request,
       translate(/No server, external browser or mockups/, /不要启动服务、打开外部浏览器或仿制动物/),

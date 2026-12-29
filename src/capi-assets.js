@@ -71,6 +71,8 @@ export function capiAssets(pack, snapshotScript) {
     'i18n.js',
     'origins.js',
     'panels.js',
+    'portable.js',
+    'agent-panel.js',
     'press.js',
     'preview.js',
     'profile.html',

@@ -6,7 +6,7 @@ import { callAnimal } from './companion.js'
 import { press, paper } from './press.js'
 import { mailHref } from './author.js'
 import { language, L } from './i18n.js'
-import { localChoices, site } from './origins.js'
+import { legacySite, localChoices, site } from './origins.js'
 import { cachedCatalog } from './client.js'
 import { settings } from './settings.js'
 
@@ -15,7 +15,7 @@ document.documentElement.lang = language()
 document.title = L('Zoo · Creator', 'Zoo · 作者主页')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const { ink, muted, spot } = paper
-const state = { theme: paper }
+const state = { theme: paper, publicProfile: [site, legacySite].includes(location.origin) }
 let ui,
   audio,
   lastCall = -2000,

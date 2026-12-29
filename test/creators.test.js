@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadCreators, validateCreator } from '../src/creators.js'
+import { creatorFeed, rss } from '../src/library.js'
 
 function profile(handle = 'zoo-1') {
   return {
@@ -48,6 +49,32 @@ test('filename matches the handle and every level rejects unknown fields', () =>
       (error) => !error.message.includes('secret'),
     )
   }
+})
+
+test('reviewed abilities reach the public feed without any grants, task IDs or private records', () => {
+  const ability = {
+    trigger: 'manual',
+    prompt: 'Find an example of interactive art.',
+    line: 'Try a line drawing.',
+    personality: 'Curious',
+    capability: 'Art & research',
+    permissions: ['web_search', 'schedule'],
+  }
+  const validate = (patch) => validateCreator({ ...profile(), ability: { ...ability, ...patch } }, 'zoo-1')
+  const card = validate()
+  const feed = creatorFeed({ ...card.animal, author: card.author, id: 'creator_zoo-1', ability: card.ability })
+  assert.deepEqual(feed.ability, ability)
+  assert.match(rss(feed), /<zoo:ability>.*Art &amp; research.*<\/zoo:ability>/)
+  for (const patch of [
+    { allowHost: true },
+    { memory: 'private' },
+    { schedule: 'private-task' },
+    { trigger: 'background' },
+    { permissions: ['unknown'] },
+    { permissions: ['web_search', 'web_search'] },
+    { capability: 'a'.repeat(121) },
+  ])
+    assert.throws(() => validate(patch), /ability/)
 })
 
 test('artist source must fit the UTF-8 budget and the bounded drawing API', () => {

@@ -1,5 +1,5 @@
 import { startFrontend } from './updates.js'
-import { L, language } from './i18n.js'
+import { L, language, setLanguage } from './i18n.js'
 import { localChoices } from './origins.js'
 import { settings, layout } from './settings.js'
 import { companions, callAnimal, stopCall } from './companion.js'
@@ -14,6 +14,7 @@ import { designPreview, readDesign, readReply, validateDesign } from './design.j
 import { previewDrafts } from './draft.js'
 
 const startPage = Boolean(document.getElementById('start-guide'))
+const drawerKeys = ['library', 'mine', 'feed', 'invite', 'chatgpt', 'portable']
 
 const sketch = (p) => {
   const textEntry = typing()
@@ -26,7 +27,7 @@ const sketch = (p) => {
     hover: null,
     focus: null,
     language: language(),
-    sound: false,
+    sound: storage.getItem('zoo:sound') === 'on',
     theme: paper,
     speed: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1,
     scroll: 0,
@@ -46,7 +47,7 @@ const sketch = (p) => {
     toast,
     pressing,
     lastTime = 0
-  const net = client({ change, notify, storage })
+  const net = client({ change, notify, storage, onRestore })
   const drafts = previewDrafts(window)
   function call(pet) {
     if (!state.sound) return
@@ -59,9 +60,20 @@ const sketch = (p) => {
   const local = companions({
     storage,
     show(pet, line) {
-      notify(pet.name + '   ' + line.text)
+      if (state.page === 'ability' && state.data.pet.id === pet.id) return
+      const label = line.source === 'fallback' ? L(' · Default line', ' · 默认台词') : ''
+      notify(pet.name + label + '   ' + line.text)
     },
   })
+  function onRestore(preferences) {
+    local.reset()
+    drafts.clear()
+    setLanguage(preferences.language)
+    state.language = language()
+    state.sound = preferences.sound
+    if (!state.sound && audio) stopCall(audio)
+    garden.sync(null)
+  }
   function newConversation() {
     if (!state.me) return
     if (location.hash === '#greet' && typeof window.capiGreeting === 'function') {
@@ -72,9 +84,12 @@ const sketch = (p) => {
     }
     if (location.hash !== '#new-chat') return
     history.replaceState(null, '', location.pathname + location.search)
-    local.conversation()
+    return local.conversation()
   }
-  window.addEventListener('hashchange', newConversation)
+  window.addEventListener('hashchange', () => use(newConversation))
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.me) use(() => local.conversation())
+  })
   let pendingCreator
   function change(data) {
     Object.assign(state, data)
@@ -157,6 +172,7 @@ const sketch = (p) => {
     if (key === 'chatgpt') open('connect')
     else if (key === 'feed') open('journal')
     else if (key === 'invite') open('invite')
+    else if (key === 'portable') open('portable')
     else open(key === 'mine' ? 'menu' : 'library')
   }
   async function start() {
@@ -166,9 +182,9 @@ const sketch = (p) => {
       // different starter is available later from My character.
       await net.start({ deferSave: startPage })
       if (sessionOnly)
-        notify(L('Storage off. Changes last until you close Zoo.', '存储已关闭，更改只保留到关闭 Zoo。'))
+        notify(L('Temporary preview. Use Save Zoo before closing.', '临时预览。关闭前请点「保存动物园」。'))
       const query = new URLSearchParams(location.search)
-      const entry = ['library', 'mine', 'feed', 'invite', 'chatgpt'].find((key) => query.has(key))
+      const entry = drawerKeys.find((key) => query.has(key))
       if (entry) drawerPage(entry)
       // Resume before processing a new link, which may only change one field.
       if ((!entry || entry === 'mine') && (!location.hash || location.hash.startsWith('#design='))) {
@@ -218,13 +234,7 @@ const sketch = (p) => {
     }
     {
       const url = new URL(location.href)
-      if (!page) {
-        url.searchParams.delete('library')
-        url.searchParams.delete('mine')
-        url.searchParams.delete('feed')
-        url.searchParams.delete('chatgpt')
-        url.searchParams.delete('invite')
-      }
+      if (!page) for (const key of drawerKeys) url.searchParams.delete(key)
       if (!page && url.hash.startsWith('#creator=')) url.hash = ''
       if (url.href !== location.href) history.replaceState(null, '', url)
     }
@@ -278,6 +288,11 @@ const sketch = (p) => {
   }
   function sound() {
     state.sound = !state.sound
+    try {
+      storage.setItem('zoo:sound', state.sound ? 'on' : 'off')
+    } catch {
+      notify(L('Sound preference lasts for this visit.', '叫声偏好仅本次有效。'))
+    }
     const animal = state.park?.animals[0]
     if (state.sound && animal) call(animal)
     else if (audio) stopCall(audio)
@@ -508,7 +523,7 @@ const sketch = (p) => {
     p.frameRate(fieldFrameRate)
     c = p.drawingContext
     ui = press(p, state)
-    menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined)
+    menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined, net.refresh)
     garden = field(p, storage)
     drawPanel = panels({
       startEditing,

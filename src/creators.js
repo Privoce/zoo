@@ -110,9 +110,16 @@ export const creatorSchema = z.strictObject({
   }),
   ability: z
     .strictObject({
-      trigger: z.enum(['idle', 'arrival', 'post']),
+      trigger: z.enum(['manual', 'idle', 'arrival', 'post']),
       prompt: singleLine.min(1).max(320),
       line: singleLine.min(1).max(80),
+      personality: singleLine.min(1).max(120).optional(),
+      capability: singleLine.min(1).max(120).optional(),
+      permissions: z
+        .array(z.enum(['web_search', 'private_data', 'external_action', 'schedule']))
+        .max(4)
+        .refine((list) => new Set(list).size === list.length)
+        .optional(),
     })
     .optional(),
   posts: z

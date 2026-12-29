@@ -71,11 +71,30 @@ test('both file edits target the open Zoo tab without copying its path or starti
   for (const prompt of [offlinePrompt(starterAnimal), starterPrompt(starterAnimal)]) {
     assert.match(prompt, /open Zoo\.html tab/)
     assert.match(prompt, /id="zoo-data"/)
-    assert.match(prompt, /Replace only pet/)
+    assert.match(prompt, /Replace only pet in my latest Zoo-state\.json/)
+    assert.match(prompt, /working copy/)
+    assert.match(prompt, /Keep the original/)
     assert.ok(prompt.includes('\\u003c'))
     assert.match(prompt, /#design=1/)
     assert.match(prompt, /JSON for me to paste/)
     assert.doesNotMatch(prompt, /private-path|file:|https?:|localhost|node |127\.0\.0\.1/i)
+    assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)), starterAnimal)
+  }
+})
+
+test('compact in-chat previews retain the private save without copying it into an edit prompt', (t) => {
+  globalThis.document = { querySelector: (selector) => selector === 'main[data-zoo-chat]' }
+  t.after(() => delete globalThis.document)
+  const pet = {
+    ...starterAnimal,
+    ability: { prompt: 'private words' },
+    subscriptions: { creator_hidden: 'adopt' },
+  }
+  for (const prompt of [offlinePrompt(pet), starterPrompt(pet)]) {
+    assert.match(prompt, /only pet in my latest Zoo-state\.json/)
+    assert.match(prompt, /fresh interactive preview/)
+    assert.match(prompt, /JSON for me to paste/)
+    assert.doesNotMatch(prompt, /creator_hidden|private words|subscriptions|http:/)
     assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)), starterAnimal)
   }
 })
