@@ -1,5 +1,5 @@
 import { standaloneData } from './client.js'
-import { L } from './i18n.js'
+import { language, L } from './i18n.js'
 import { sameAppearance, starterAnimal } from './starter.js'
 
 function previousZoo() {
@@ -67,4 +67,16 @@ export function exportSave(container) {
     }
   })
   container.append(button, note)
+}
+
+const container = globalThis.document?.getElementById('old-save')
+if (container) {
+  document.documentElement.lang = language()
+  document.title = document.querySelector('h1').textContent = L('Export a previous Zoo', '导出原来的 Zoo')
+  exportSave(container)
+  if (!container.childElementCount)
+    container.textContent = L(
+      'No custom Zoo found. Use the browser and profile where you saved it.',
+      '未找到自定义的 Zoo。请使用之前保存 Zoo 时的浏览器和个人资料。',
+    )
 }

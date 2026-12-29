@@ -80,53 +80,6 @@
         overflow-wrap: anywhere;
         text-wrap: pretty;
       }
-      #prompt:empty {
-        display: none;
-      }
-      #old-save p {
-        color: #656561;
-        font-size: 14px;
-      }
-      #old-save button {
-        margin: 8px 0 0;
-        color: #005fe8;
-        background: transparent;
-        min-height: 36px;
-        width: auto;
-        font-size: 15px;
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-      details {
-        margin: 10px auto 0;
-        max-width: min(90vw, 440px);
-        color: #656561;
-        font-size: 15px;
-      }
-      summary {
-        cursor: pointer;
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-      details p {
-        margin: 12px 0;
-      }
-      details a {
-        color: inherit;
-      }
-      details pre {
-        text-align: left;
-        max-height: 160px;
-        overflow: auto;
-        padding: 10px;
-        font-size: 13px;
-        background: #fffef9;
-      }
-      details button {
-        margin: 0;
-        min-height: 44px;
-        font-size: 16px;
-      }
       button {
         display: inline-flex;
         align-items: center;
@@ -162,26 +115,6 @@
       button.copied #copy,
       button:not(.copied) #check {
         display: none;
-      }
-      #apps,
-      footer {
-        color: #656561;
-        font-size: 15px;
-      }
-      footer {
-        font-size: 14px;
-        padding-bottom: max(22px, env(safe-area-inset-bottom));
-      }
-      footer p {
-        line-height: 1.5;
-      }
-      footer a {
-        color: inherit;
-        text-underline-offset: 3px;
-        text-decoration-thickness: 1px;
-      }
-      footer a:hover {
-        color: #005fe8;
       }
       @media (max-height: 660px), (max-width: 560px) and (max-height: 720px) {
         main {
@@ -238,6 +171,20 @@
       <p id="instruction" role="status">Copy the prompt, paste it into your AI chat, and send it.</p>
       <!-- prettier-ignore -->
       <p id="prompt" tabindex="-1">Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.<br />Guide https://zoo.voce.chat/start</p>
+      <noscript>
+        <style>
+          button,
+          #animals {
+            display: none;
+          }
+        </style>
+        <p lang="zh">复制下面的提示词，粘贴到 AI 对话中并发送。</p>
+        <p lang="zh">
+          请将 https://zoo.voce.chat/Zoo.html
+          保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。<br />指南
+          https://zoo.voce.chat/start
+        </p>
+      </noscript>
       <button type="button" disabled>
         <svg
           aria-hidden="true"
@@ -253,55 +200,6 @@
         </svg>
         <span>Copy prompt</span>
       </button>
-      <p id="apps">Try ChatGPT, Codex, Cursor, or Claude Code.</p>
-      <div id="old-save"></div>
-      <details hidden>
-        <summary>Can’t open the file in chat?</summary>
-        <p id="file-help">
-          Use one editable Zoo.html file in your AI app. Reuse your copy or have your AI fetch
-          <a href="https://zoo.voce.chat/Zoo.html">Zoo.html</a> as a file and preview it here. No server, external
-          browser or pasted Markdown is needed.
-        </p>
-        <p>
-          <a id="read-guide" href="https://zoo.voce.chat/start">Setup guide</a> ·
-          <a href="https://zoo.voce.chat/start.en.md">English Markdown</a> ·
-          <a href="https://zoo.voce.chat/start.zh.md">中文 Markdown</a>
-        </p>
-        <p id="preview-help">
-          If ChatGPT can’t read links, paste this offline HTML into chat and select Preview if available. This
-          small preview lets you change the cat’s name and color.
-        </p>
-        <button type="button" id="copy-preview">Copy offline preview</button>
-        <pre tabindex="-1"><code id="preview"><!-- preview --></code></pre>
-      </details>
-      <noscript>
-        <style>
-          details[hidden] {
-            display: block;
-          }
-          button,
-          #animals,
-          #apps {
-            display: none;
-          }
-        </style>
-        <p lang="zh">复制下面的提示词，粘贴到 AI 对话中并发送。</p>
-        <p lang="zh">
-          请将 https://zoo.voce.chat/Zoo.html
-          保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。<br />指南
-          https://zoo.voce.chat/start
-        </p>
-      </noscript>
     </main>
-    <footer>
-      <p>
-        <span id="by">Zoo by </span
-        ><a href="https://vocespace.com/" target="_blank" rel="noopener noreferrer">VoceSpace</a> ·
-        <a id="source" href="https://github.com/Privoce/zoo" target="_blank" rel="noopener noreferrer"
-          >Open source</a
-        >
-      </p>
-      <p id="local">Your Zoo code is run by your own AI locally, not by us.</p>
-    </footer>
   </body>
 </html>

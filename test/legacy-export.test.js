@@ -45,7 +45,7 @@ function browser(t) {
   return ui
 }
 
-test('new, default or unreadable saves leave the landing page untouched', (t) => {
+test('new, default or unreadable saves do not offer an export', (t) => {
   const ui = browser(t)
   for (const save of [
     null,

@@ -270,10 +270,9 @@ test('the homepage and setup link deliver the same local-only guide to chat read
   assert.match(html, /&lt;script type="application\/json" id="zoo-data"/)
   assert.match(html, /ChatGPT on iPhone/)
   const homepage = await (await get('/')).text()
-  for (const body of [html, homepage]) {
-    assert.ok(body.includes('start.en.md') && body.includes('start.zh.md'))
-    assert.ok(body.includes('id="preview"') && body.includes('&lt;svg'))
-  }
+  for (const body of [html, homepage]) assert.ok(body.includes('start.en.md') && body.includes('start.zh.md'))
+  assert.ok(html.includes('id="preview"') && html.includes('&lt;svg'))
+  assert.doesNotMatch(homepage, /id="(?:preview|old-save|apps)"|&lt;svg|<details|<footer|<a\s/i)
   checkLaunch(html)
   assert.match(html, /built-in browser/)
   assert.match(html, /不要启动外部浏览器/)

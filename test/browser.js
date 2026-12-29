@@ -674,6 +674,15 @@ async function invite(page, native, zh = false) {
 }
 
 const landingSource = new URL('../public/index.html', import.meta.url).href
+async function simpleLanding(page) {
+  assert.equal(await page.getByRole('button').count(), 1)
+  assert.equal(await page.locator('a, details, footer, #apps, #old-save, #preview').count(), 0)
+  const items = await page.locator('h1, #instruction, #prompt, button').allInnerTexts()
+  assert.equal(items.length, 4)
+  const normalize = (value) => value.trim().replace(/\s+/g, ' ')
+  assert.equal(normalize(await page.locator('body').innerText()), normalize(items.join(' ')))
+}
+
 async function copyStarter(page, name, zh = false, address = base + '/') {
   await page.goto(address)
   const button = page.getByRole('button', { name: zh ? '复制提示词' : 'Copy prompt', exact: true })
@@ -686,17 +695,10 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
     polling: 200,
   })
   await frame.dispose()
-  assert.ok(await page.locator('details').isHidden())
+  await simpleLanding(page)
   assert.equal(await page.locator('html').getAttribute('lang'), zh ? 'zh' : 'en')
-  assert.equal(await page.getByRole('button').count(), 1)
-  assert.equal(await page.getByRole('link').count(), 2)
-  for (const [label, href] of credits) {
-    const name = zh && label === 'Open source' ? '开源' : label
-    assert.equal(await page.getByRole('link', { name, exact: true }).getAttribute('href'), href)
-  }
   assert.equal(await page.getByRole('application').count(), 0)
   const text = await page.locator('body').innerText()
-  assert.ok(text.includes(localNote(zh)))
   assert.match(text, zh ? /粘贴/ : /paste/i)
   const prompt = page.locator('#prompt')
   await prompt.waitFor()
@@ -781,17 +783,7 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
 
-  // The build inserts the offline example into the source template.
-  if (address === landingSource) {
-    assert.ok(await page.locator('details').isHidden())
-    return
-  }
-  assert.ok(await page.locator('details').isVisible())
-  await page.locator('summary').click()
-  await page.locator('#copy-preview').click()
-  const offline = await page.evaluate(() => window.copied)
-  assert.ok(offline.includes(readFileSync('examples/chat-preview.html', 'utf8').trim()))
-  assert.doesNotMatch(offline, /https?:|localhost|127\.0\.0\.1/)
+  await simpleLanding(page)
 
   // Browsers that block clipboard access still allow copying the exact same text by hand.
   await page.reload()
@@ -805,6 +797,7 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
   await page.waitForFunction(() => !window.getSelection().isCollapsed)
   assert.equal(await page.evaluate(() => window.getSelection().toString()), displayed)
   assert.equal(await prompt.innerText(), displayed)
+  await simpleLanding(page)
   await page.waitForFunction(
     () =>
       document.querySelector('canvas').getBoundingClientRect().bottom <=
@@ -879,6 +872,15 @@ async function landing(width, height, name) {
   await home(page, ['Capybara', 'Pip'])
   await page.reload()
   await home(page, ['Capybara', 'Pip'])
+  // A returning visitor sees the same single action and keeps their customized save.
+  const saved = await page.evaluate(() => localStorage.getItem('zoo:local:v1'))
+  await page.goto(base)
+  await page.locator('#animals canvas').waitFor()
+  await simpleLanding(page)
+  await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
+  await page.getByRole('button', { name: 'Copied', exact: true }).waitFor()
+  await simpleLanding(page)
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), saved)
   await page.goto(base + '/mcp')
   assert.equal(page.url(), base + '/start')
   await page.locator('#start-guide').waitFor()

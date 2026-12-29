@@ -38,6 +38,12 @@ Your assistant can edit the animal directly in your file and reload it in the sa
 
 Near the top of `Zoo.html`, the `<script type="application/json" id="zoo-data">` block contains plain JSON. For a requested appearance edit, change only the relevant fields in `pet`. Keep `subscriptions`, all other data, markup and code intact. Escape every `<` in the JSON as `\u003c`. Editing does not publish your animal.
 
+## 导出网页存档 · Export a browser save
+
+如果你在旧版网站上保存过 Zoo，请用当时的浏览器和个人资料[导出原来的 Zoo](https://zoo.voce.chat/export.html)。导出的文件包含自己的动物和领养记录。
+
+If you saved a Zoo on the old website, [export your previous Zoo](https://zoo.voce.chat/export.html) in the same browser and profile. The file includes your animal and adoptions.
+
 ## 迁移旧版文件夹 · Bring over an older Zoo
 
 已有 `Zoo.html` 时直接打开，启动时不要覆盖或改写。如果看不到原来的动物，把 `mine.js` 中 `window.zooPet =` 后面的 JSON 放入「我的动物 → 编辑 → 粘贴回复」，确认预览后点「保存」。

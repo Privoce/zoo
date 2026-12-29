@@ -31,8 +31,6 @@ export function launchPages() {
     .replace('<!-- preview -->', () => example)
   // The source preview reads the build next door. Served and built pages
   // have the same scripts alongside index.html.
-  const home = read('index.html')
-    .replaceAll('src="../dist/', 'src="./')
-    .replace('<!-- preview -->', () => example)
+  const home = read('index.html').replaceAll('src="../dist/', 'src="./')
   return { guide, home }
 }
