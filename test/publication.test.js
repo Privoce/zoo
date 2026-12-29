@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { submissionDraft, submitCharacter, setupPrompt, setupSummary } from '../public/design.js'
+import { submissionDraft, submitCharacter, setupPrompt } from '../public/design.js'
 import { socialPages } from '../public/social.js'
 import { guestCard } from '../src/guest.js'
 import { makeGuestPost, postID, verifyGuestPost } from '../src/posts.js'
@@ -23,53 +23,41 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('both setup prompts carry the complete iPhone preview plan without sending the inviter’s Zoo', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
-  const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+test('the shared two-line prompt points to the full private setup instructions in either language', () => {
+  const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+  const readme = read('README.md')
+  const home = read('public/index.html')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
-    const [summary, request, preview, save] = text.split('\n\n')
-    assert.equal(summary, setupSummary(translate))
-    assert.equal(summary.split('\n')[1], 'https://zoo.voce.chat/start')
-    assert.match(
-      request,
-      translate(/directly in your first reply.*interactive JavaScript app/, /第一次回复.*JavaScript 互动应用/),
-    )
-    assert.match(
-      request,
-      translate(/ChatGPT.*iPhone.*skip the HTML attachment viewer/, /ChatGPT.*iPhone.*跳过 HTML 附件预览/),
-    )
-    assert.match(request, translate(/unchanged copy/, /保留原文件/))
-    assert.match(request, translate(/coding apps.*built-in preview/, /编程工具.*内置预览/))
-    assert.ok(request.includes('https://zoo.voce.chat/Zoo.html'))
+    assert.deepEqual(text.split('\n'), [
+      translate('Make my Zoo playable in this chat.', '帮我搭建 Zoo，让我直接在这里玩。'),
+      'https://zoo.voce.chat/start',
+    ])
+    assert.ok(readme.includes('\n' + text + '\n' + '```'))
+    assert.ok(home.includes(text.replace('\n', '<br />') + '</p>'))
+    const guide = read('public/start.' + translate('en', 'zh') + '.md')
     for (const required of [
+      translate('playable Zoo directly in your first reply', '第一次回复就直接在对话里展示可玩的 Zoo'),
+      translate('private interactive app', '私人互动应用'),
+      'ChatGPT',
+      'iPhone',
+      'JavaScript',
+      translate('skip the HTML attachment viewer', '跳过普通 HTML 附件预览'),
+      translate('built-in browser', '内置浏览器'),
+      translate('keep the original intact', '保留原文件'),
+      'https://zoo.voce.chat/Zoo.html',
       '<main data-zoo-chat></main>',
       'https://zoo.voce.chat/chat.js',
       'p5.js',
-      translate('mobile layout', '手机屏幕'),
-      translate('inline the full bundle', '内嵌'),
-      translate('animations, tap and drag', '动画、点按和拖动'),
-      translate('live updates and publishing off', '关闭在线更新与发布'),
+      translate('phone screen', '手机屏幕'),
+      translate('inline classic script', '内嵌'),
+      translate('taps and drags', '点按和拖动'),
+      translate('Live updates and publishing are disabled', '关闭在线更新和投稿'),
+      'Zoo-state.json',
+      translate('session memory', '内存保存本次会话'),
+      translate('export before closing', '关闭前导出存档'),
     ])
-      assert.ok(preview.includes(required), required)
-    assert.match(save, translate(/Restore.*Zoo-state\.json.*private preview/, /私人预览.*恢复.*Zoo-state\.json/))
-    assert.match(save, translate(/session memory.*export before closing/, /会话内存.*关闭前导出/))
-    assert.match(
-      save,
-      translate(/No server, external browser or mockups/, /不要启动服务、打开外部浏览器或仿制动物/),
-    )
-    assert.ok(readme.includes('\n' + text + '\n'))
-    const escaped = text
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('\n', '<br />')
-    assert.ok(home.includes(escaped))
-    assert.ok(!home.includes('<main data-zoo-chat>'))
-    assert.doesNotMatch(
-      text,
-      /mcp|token|creator_|zoo_feed_|private\.example|viewer\.html|127\.0\.0\.1|localhost|Node\.js|install|upgrade|安装|升级/i,
-    )
+      assert.ok(guide.includes(required), required)
   }
 })
 

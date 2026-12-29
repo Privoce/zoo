@@ -11,7 +11,6 @@ import {
   submitCharacter,
   readReply,
   setupPrompt,
-  setupSummary,
 } from './design.js'
 import { preview as summarize, previewText } from './preview.js'
 
@@ -290,19 +289,11 @@ export function socialPages({
         // The copy action remains available without a native share sheet.
       }
     }
-    block(L('Paste the full prompt into an AI chat.', '把完整提示词粘贴到 AI 对话里。'), {
+    block(L('Paste this into your AI chat.', '把这段话粘贴到 AI 对话里。'), {
       color: ink,
       size: 17,
     })
-    const y = getY()
-    const reveal = L('Show full prompt', '展开完整提示词')
-    const fold = L('Hide full prompt', '收起完整提示词')
-    block(d.expanded ? text : setupSummary(L), { shade: true, size: 15, color: ink })
-    const hot = hit('prompt', d.expanded ? fold : reveal, x, y, l, getY() - y - 14, () => {
-      d.expanded = !d.expanded
-      s.scroll = 0
-    })
-    glyph(d.expanded ? 'minus' : 'plus', r - 16, y + 14, 12, hot ? spot : muted)
+    block(text, { shade: true, size: 15, color: ink })
     if (d.native)
       button(
         L('Share…', '分享…'),

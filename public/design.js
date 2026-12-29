@@ -8,26 +8,9 @@ import { L } from './i18n.js'
 const fields = ['name', 'species', 'color', 'sketch']
 const invalid = (translate = L) => Error(translate('Ask for a new animal preview.', '请让 AI 重新生成动物预览。'))
 
-export function setupSummary(translate = L) {
-  return translate('Make my Zoo playable in this chat.', '帮我搭建 Zoo，让我直接在这里玩。') + '\n' + startURL
-}
-
-// Include the working preview instructions even if the assistant can't read
-// /start. Never include the sender's save, private paths or permissions.
+// The full instructions live at /start, including for assistants that cannot run scripts.
 export function setupPrompt(translate = L) {
-  const instructions = translate(
-    'Show Zoo directly in your first reply as a private interactive JavaScript app. In ChatGPT, including on iPhone, skip the HTML attachment viewer. Download https://zoo.voce.chat/Zoo.html and keep an unchanged copy for edits. In coding apps, open it in the built-in preview.',
-    '第一次回复就以 JavaScript 互动应用的形式在对话里直接展示可玩的 Zoo。在 ChatGPT（含 iPhone）中跳过 HTML 附件预览。下载 https://zoo.voce.chat/Zoo.html 并保留原文件供日后编辑。在编程工具中用内置预览打开它。',
-  )
-  const preview = translate(
-    'For the in-chat app, use the linked guide’s mobile layout. Load https://zoo.voce.chat/chat.js after <main data-zoo-chat></main>. If external scripts are blocked, inline the full bundle. It includes p5.js. Preserve the official animals, animations, tap and drag. Leave live updates and publishing off.',
-    '对话内应用按上方指南适配手机屏幕，在 <main data-zoo-chat></main> 后加载 https://zoo.voce.chat/chat.js 中的官方脚本。外部脚本受限时，内嵌已包含 p5.js 的完整脚本。保留原版动物、动画、点按和拖动，关闭在线更新与发布。',
-  )
-  const save = translate(
-    'Restore my latest available Zoo-state.json only in my private preview. If storage is temporary, use session memory and show me how to export before closing. No server, external browser or mockups.',
-    '仅在我的私人预览里恢复已有的最新 Zoo-state.json。无法持久保存时，用会话内存并告诉我如何在关闭前导出。不要启动服务、打开外部浏览器或仿制动物。',
-  )
-  return [setupSummary(translate), instructions, preview, save].join('\n\n')
+  return translate('Make my Zoo playable in this chat.', '帮我搭建 Zoo，让我直接在这里玩。') + '\n' + startURL
 }
 
 const templates = Object.keys(species).join(', ')

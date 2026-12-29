@@ -8,30 +8,18 @@ Zoo runs from a single HTML file. Ask your AI to open it in the app or [download
 
 ## Start in chat · 从对话开始
 
-Use **Copy full prompt** on [Zoo](https://zoo.voce.chat/) or paste either prompt below into your AI chat. It asks your assistant to open an interactive app in the first reply. Tap Milo or Capybara to see their details, or drag them around. Keep the original `Zoo.html` and your personal save separately.
+Choose **Copy prompt** on [Zoo](https://zoo.voce.chat/) and paste the two lines into your AI chat. Your assistant can read the [full setup instructions](https://zoo.voce.chat/start) at the link. If it can’t open links, paste the instructions directly.
 
-在 [Zoo 官网](https://zoo.voce.chat/) 点「复制完整提示词」，或将下面任意一段提示词粘贴到 AI 对话里，让助手第一次回复就展示可玩的 Zoo。点按 Milo 或 Capybara 查看详情，拖动可以调整位置。将官方原文件 `Zoo.html` 和私人存档分开保存。
+在 [Zoo 官网](https://zoo.voce.chat/) 点「复制提示词」，把这两行粘贴到 AI 对话里。AI 可以通过链接读取[完整提示词](https://zoo.voce.chat/start#zh)。如果它无法打开链接，直接把完整提示词粘贴到对话里即可。
 
 ```text
 Make my Zoo playable in this chat.
 https://zoo.voce.chat/start
-
-Show Zoo directly in your first reply as a private interactive JavaScript app. In ChatGPT, including on iPhone, skip the HTML attachment viewer. Download https://zoo.voce.chat/Zoo.html and keep an unchanged copy for edits. In coding apps, open it in the built-in preview.
-
-For the in-chat app, use the linked guide’s mobile layout. Load https://zoo.voce.chat/chat.js after <main data-zoo-chat></main>. If external scripts are blocked, inline the full bundle. It includes p5.js. Preserve the official animals, animations, tap and drag. Leave live updates and publishing off.
-
-Restore my latest available Zoo-state.json only in my private preview. If storage is temporary, use session memory and show me how to export before closing. No server, external browser or mockups.
 ```
 
 ```text
 帮我搭建 Zoo，让我直接在这里玩。
 https://zoo.voce.chat/start
-
-第一次回复就以 JavaScript 互动应用的形式在对话里直接展示可玩的 Zoo。在 ChatGPT（含 iPhone）中跳过 HTML 附件预览。下载 https://zoo.voce.chat/Zoo.html 并保留原文件供日后编辑。在编程工具中用内置预览打开它。
-
-对话内应用按上方指南适配手机屏幕，在 <main data-zoo-chat></main> 后加载 https://zoo.voce.chat/chat.js 中的官方脚本。外部脚本受限时，内嵌已包含 p5.js 的完整脚本。保留原版动物、动画、点按和拖动，关闭在线更新与发布。
-
-仅在我的私人预览里恢复已有的最新 Zoo-state.json。无法持久保存时，用会话内存并告诉我如何在关闭前导出。不要启动服务、打开外部浏览器或仿制动物。
 ```
 
 On iPhone, play in the interactive app inside ChatGPT. Keep the HTML attachment for editing. The in-chat app uses the official animals and p5.js with live updates and publishing switched off. If the preview uses temporary storage, export your changes before closing.

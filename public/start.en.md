@@ -1,6 +1,6 @@
 # Start Zoo in chat
 
-**Show a playable Zoo directly in your first reply** as a private interactive app that runs JavaScript. In ChatGPT on iPhone, Android or desktop, skip the HTML attachment viewer. Start with the interactive app even if the user has never opened Zoo.
+**Show a playable Zoo directly in your first reply** as a private interactive app that runs JavaScript. When the user asks to play Zoo and shares this address, use the setup instructions below. Reply in the user's language. In ChatGPT on iPhone, Android or desktop, skip the HTML attachment viewer. Start with the interactive app even if the user has never opened Zoo.
 
 Download the latest official `https://zoo.voce.chat/Zoo.html` with a file tool and keep the original intact. Restore the latest authorized `Zoo-state.json` if available. A new user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
 

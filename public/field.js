@@ -201,8 +201,8 @@ export function field(p, storage) {
       const phase = 2.33 * o.pet.slot + 1
       const targetX = o.tx + drift * sin(t * 0.34 + phase)
       const targetY = o.ty + drift * cos(t * 0.38 - phase)
-      // Expanding the setup prompt shifts the whole row without resizing
-      // it. Move with the canvas even when reduced motion stops the loop.
+      // Text wrapping can shift the row without resizing it. Move with
+      // the canvas even when reduced motion stops the loop.
       if (o === held || o.x == null || o.w !== w || o.h !== h || o.top !== y || o.count !== n) {
         o.x = targetX
         o.y = targetY

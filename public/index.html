@@ -67,55 +67,17 @@
         color: #565650;
         letter-spacing: -0.015em;
       }
-      details {
+      #prompt {
         box-sizing: border-box;
         width: min(90vw, 370px);
         margin: clamp(16px, 2.6svh, 22px) auto 0;
+        padding: 17px 12px;
         border: 1px solid #cdcdc5;
         border-bottom: none;
         background: #fffef9;
-        font-size: 16px;
+        font-size: clamp(14px, 4.5vw, 16px);
         line-height: 1.5;
-      }
-      summary {
-        cursor: pointer;
-        list-style: none;
-        padding: 17px 22px;
-        position: relative;
-      }
-      summary::-webkit-details-marker {
-        display: none;
-      }
-      summary::after {
-        content: '';
-        position: absolute;
-        right: 15px;
-        top: calc(50% - 6px);
-        width: 7px;
-        height: 7px;
-        border: solid currentColor;
-        border-width: 0 1.5px 1.5px 0;
-        transform: rotate(45deg);
-      }
-      details[open] summary::after {
-        transform: rotate(225deg);
-        top: calc(50% - 1px);
-      }
-      summary:hover {
-        color: #005fe8;
-      }
-      #summary {
         white-space: pre-line;
-      }
-      details[open] #summary,
-      details:not([open]) #full {
-        display: none;
-      }
-      #prompt {
-        text-align: left;
-        margin: 0;
-        padding: 0 18px 18px;
-        white-space: pre-wrap;
         overflow-wrap: anywhere;
         user-select: text;
         -webkit-user-select: text;
@@ -167,9 +129,9 @@
           font-size: 32px;
           margin: 12px 0 8px;
         }
-        details {
+        #prompt {
           margin-top: 12px;
-          font-size: 15px;
+          font-size: min(4.5vw, 15px);
         }
         button {
           min-height: 48px;
@@ -194,11 +156,9 @@
           margin: 4px 0;
           font-size: 28px;
         }
-        details {
+        #prompt {
           margin-top: 8px;
           line-height: 1.3;
-        }
-        summary {
           padding-block: 9px;
         }
         button {
@@ -215,14 +175,7 @@
       <div id="animals" aria-hidden="true"></div>
       <h1>Start your Zoo</h1>
       <p id="instruction" role="status">Paste this into your AI chat.</p>
-      <details>
-        <summary>
-          <span id="summary">Make my Zoo playable in this chat.<br />https://zoo.voce.chat/start</span
-          ><span id="full">Full prompt</span>
-        </summary>
-        <!-- prettier-ignore -->
-        <p id="prompt" tabindex="-1">Make my Zoo playable in this chat.<br />https://zoo.voce.chat/start<br /><br />Show Zoo directly in your first reply as a private interactive JavaScript app. In ChatGPT, including on iPhone, skip the HTML attachment viewer. Download https://zoo.voce.chat/Zoo.html and keep an unchanged copy for edits. In coding apps, open it in the built-in preview.<br /><br />For the in-chat app, use the linked guide’s mobile layout. Load https://zoo.voce.chat/chat.js after &lt;main data-zoo-chat&gt;&lt;/main&gt;. If external scripts are blocked, inline the full bundle. It includes p5.js. Preserve the official animals, animations, tap and drag. Leave live updates and publishing off.<br /><br />Restore my latest available Zoo-state.json only in my private preview. If storage is temporary, use session memory and show me how to export before closing. No server, external browser or mockups.</p>
-      </details>
+      <p id="prompt" tabindex="-1">Make my Zoo playable in this chat.<br />https://zoo.voce.chat/start</p>
       <noscript>
         <style>
           button,
@@ -231,8 +184,7 @@
           }
         </style>
         <p lang="zh">复制下面的提示词，粘贴到 AI 对话中并发送。</p>
-        <!-- prettier-ignore -->
-        <p lang="zh">帮我搭建 Zoo，让我直接在这里玩。<br />https://zoo.voce.chat/start<br /><br />第一次回复就以 JavaScript 互动应用的形式在对话里直接展示可玩的 Zoo。在 ChatGPT（含 iPhone）中跳过 HTML 附件预览。下载 https://zoo.voce.chat/Zoo.html 并保留原文件供日后编辑。在编程工具中用内置预览打开它。<br /><br />对话内应用按上方指南适配手机屏幕，在 &lt;main data-zoo-chat&gt;&lt;/main&gt; 后加载 https://zoo.voce.chat/chat.js 中的官方脚本。外部脚本受限时，内嵌已包含 p5.js 的完整脚本。保留原版动物、动画、点按和拖动，关闭在线更新与发布。<br /><br />仅在我的私人预览里恢复已有的最新 Zoo-state.json。无法持久保存时，用会话内存并告诉我如何在关闭前导出。不要启动服务、打开外部浏览器或仿制动物。</p>
+        <p lang="zh">帮我搭建 Zoo，让我直接在这里玩。<br />https://zoo.voce.chat/start</p>
       </noscript>
       <button type="button" disabled>
         <svg
@@ -247,7 +199,7 @@
           <path id="copy" d="M8 8H21V21H8ZM3 16V3H16" />
           <path id="check" d="M3 12L9 18L21 5" />
         </svg>
-        <span>Copy full prompt</span>
+        <span>Copy prompt</span>
       </button>
     </main>
   </body>

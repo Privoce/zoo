@@ -56,11 +56,12 @@ const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chr
 try {
   for (const mobile of [false, true]) {
     const prompt = setupPrompt((en, zh) => (mobile ? zh : en))
+    const [, guide] = prompt.split('\n')
+    assert.equal(guide, 'https://zoo.voce.chat/start')
+    const markdown = read(new URL(guide).pathname.slice(1) + (mobile ? '.zh.md' : '.en.md'))
     const file = 'https://zoo.voce.chat/Zoo.html'
-    assert.ok(prompt.includes(file))
-    assert.ok(prompt.includes(bundle))
-    assert.ok(prompt.includes('https://zoo.voce.chat/start'))
-    const markdown = read(mobile ? 'start.zh.md' : 'start.en.md')
+    assert.ok(markdown.includes(file))
+    assert.ok(markdown.includes(bundle))
     const compact = markdown.match(/`(<meta name="viewport"[^\n]+<\/script>)`/)[1]
     const html = read(new URL(file).pathname.slice(1))
     assert.ok(!/id="starter-preview"|<figcaption>|<svg\s+viewBox="-60/.test(html))
