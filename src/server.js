@@ -5,7 +5,7 @@ import { creatorFeed, directoryRss, rss } from './library.js'
 import { characterSubmission } from './character-submission.js'
 import { capiPack } from './capi.js'
 import { browserParser, releaseSnapshot, capiAssets } from './capi-assets.js'
-import { releaseFiles } from '../scripts/releases.mjs'
+import { landingScript, releaseFiles } from '../scripts/releases.mjs'
 import { edition } from '../public/edition.js'
 import { legacySite, site } from '../public/origins.js'
 import { launchPages } from './start-guide.js'
@@ -36,6 +36,7 @@ export function staticFiles({ base, directory, feeds, pack }) {
   const { guide, home } = launchPages()
   const files = new Map([
     ['index.html', home],
+    ['landing.js', landingScript()],
     ['start.html', guide],
     ['creators.json', JSON.stringify(directory)],
     ['feed/library.xml', directoryRss(directory, base)],

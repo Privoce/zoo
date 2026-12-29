@@ -4,6 +4,23 @@ import { createRequire } from 'node:module'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// A file: preview cannot import the homepage's ES modules. Use the same
+// deferred classic script for that preview and the web, including the p5 field.
+export function landingScript() {
+  const { buildSync } = createRequire(import.meta.url)('esbuild')
+  const license = readFileSync(new URL('../node_modules/acorn/LICENSE', import.meta.url), 'utf8')
+  const { outputFiles } = buildSync({
+    entryPoints: [fileURLToPath(new URL('../public/home.js', import.meta.url))],
+    bundle: true,
+    format: 'iife',
+    target: 'es2022',
+    write: false,
+    define: { 'import.meta.url': 'document.currentScript.src' },
+    banner: { js: '/* Acorn\n' + license + '*/' },
+  })
+  return Buffer.from(outputFiles[0].contents)
+}
+
 // Each update is a single integrity-checked browser module. The host provides
 // p5 and any personal data, while the module supplies its own public catalog.
 export function releaseFiles(files, version) {

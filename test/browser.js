@@ -673,11 +673,20 @@ async function invite(page, native, zh = false) {
   assert.equal(await page.evaluate(() => window.draft), undefined)
 }
 
-async function copyStarter(page, name, zh = false) {
-  await page.goto(base)
+const landingSource = new URL('../public/index.html', import.meta.url).href
+async function copyStarter(page, name, zh = false, address = base + '/') {
+  await page.goto(address)
   const button = page.getByRole('button', { name: zh ? '复制提示词' : 'Copy prompt', exact: true })
   await button.waitFor()
-  await page.locator('canvas').waitFor()
+  const canvas = page.locator('#animals canvas')
+  await canvas.waitFor()
+  // With motion enabled, the pair should move even before the first interaction.
+  const frame = await canvas.evaluateHandle((el) => el.toDataURL())
+  await page.waitForFunction((first) => document.querySelector('#animals canvas').toDataURL() !== first, frame, {
+    polling: 200,
+  })
+  await frame.dispose()
+  assert.ok(await page.locator('details').isHidden())
   assert.equal(await page.locator('html').getAttribute('lang'), zh ? 'zh' : 'en')
   assert.equal(await page.getByRole('button').count(), 1)
   assert.equal(await page.getByRole('link').count(), 2)
@@ -712,7 +721,7 @@ async function copyStarter(page, name, zh = false) {
   // The p5 pair can look back and react without entering a personal Zoo.
   const art = await page.locator('#animals').boundingBox()
   // Locate the real coat pixels so tests follow the same responsive grid as Zoo.
-  const coats = await page.locator('canvas').evaluate(
+  const coats = await canvas.evaluate(
     (canvas, colors) => {
       const { width, height } = canvas
       const scale = canvas.clientWidth / width
@@ -747,7 +756,7 @@ async function copyStarter(page, name, zh = false) {
     assert.ok(caption.y > y && caption.y + caption.h / 2 <= art.y + art.height)
     captions.push(caption)
     await page.mouse.click(x, y)
-    assert.equal(page.url(), base + '/')
+    assert.equal(page.url(), address)
     assert.equal(await page.getByRole('application').count(), 0)
   }
   // Allow the same gentle Capybara drift as on the local canvas.
@@ -768,10 +777,16 @@ async function copyStarter(page, name, zh = false) {
     .waitFor()
   assert.equal(await page.evaluate(() => window.copied), displayed)
   assert.equal(await prompt.innerText(), displayed)
-  assert.equal(page.url(), base + '/')
+  assert.equal(page.url(), address)
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
 
+  // The build inserts the offline example into the source template.
+  if (address === landingSource) {
+    assert.ok(await page.locator('details').isHidden())
+    return
+  }
+  assert.ok(await page.locator('details').isVisible())
   await page.locator('summary').click()
   await page.locator('#copy-preview').click()
   const offline = await page.evaluate(() => window.copied)
@@ -795,7 +810,23 @@ async function copyStarter(page, name, zh = false) {
       document.querySelector('canvas').getBoundingClientRect().bottom <=
       document.querySelector('h1').getBoundingClientRect().top,
   )
-  assert.equal(page.url(), base + '/')
+  assert.equal(page.url(), address)
+}
+
+async function offlineLanding() {
+  const dist = new URL('../dist/', import.meta.url)
+  const assets = ['p5.min.js', 'zoo-data.js', 'landing.js'].map((file) => new URL(file, dist).href)
+  for (const address of [landingSource, new URL('index.html', dist).href]) {
+    const page = await canvas(727, 900)
+    await page.context().setOffline(true)
+    await page.route(
+      (url) => url.href === address || assets.includes(url.href),
+      (route) => route.continue(),
+    )
+    await mockClipboard(page)
+    await copyStarter(page, address === landingSource ? 'homepage-source' : 'homepage-dist', false, address)
+    await page.close()
+  }
 }
 
 async function landing(width, height, name) {
@@ -2041,6 +2072,7 @@ async function artists() {
 try {
   assert.equal(founder.animal.name, 'Capybara')
   assert.equal(founder.animal.species, 'capybara')
+  await offlineLanding()
   await renameDrawing()
   const desktop = await start(1440, 900, 'desktop')
   const mobile = await start(390, 844, 'mobile')

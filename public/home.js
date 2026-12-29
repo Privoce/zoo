@@ -11,6 +11,7 @@ const instruction = document.getElementById('instruction')
 const prompt = document.getElementById('prompt')
 const copyPreview = document.getElementById('copy-preview')
 const example = document.getElementById('preview')
+const fromDisk = location.protocol === 'file:'
 // A shared creator link can preview an animal inside the local file.
 const handle = new URLSearchParams(location.hash.slice(1)).get('creator')
 const creator = window.zooSnapshot?.directory?.find((entry) => entry.author.handle === handle)
@@ -72,11 +73,12 @@ button.addEventListener('click', async () => {
     prompt.focus()
     window.getSelection().selectAllChildren(prompt)
   } finally {
+    if (example.textContent.trim()) example.closest('details').hidden = false
     copying = false
   }
 })
 button.disabled = false
-exportSave(document.getElementById('old-save'))
+if (!fromDisk) exportSave(document.getElementById('old-save'))
 
 // Include the example in the copied text so even a chat without browsing
 // can render the two animals. Keep it separate from the full file workflow.
@@ -174,8 +176,12 @@ function preview(p) {
   }
 }
 
-startFrontend('viewer', () => {
+function startLanding() {
   if (window.p5 && pair.every(Boolean)) new window.p5(preview, animals)
   return () =>
     !copying && !button.classList.contains('copied') && !window.getSelection()?.containsNode(prompt, true)
-})
+}
+
+// A file preview of the landing page must never pick up a personal viewer update.
+if (fromDisk) startLanding()
+else startFrontend('viewer', startLanding)
