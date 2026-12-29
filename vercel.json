@@ -9,21 +9,16 @@
       "maxDuration": 30
     }
   },
-  "redirects": [{ "source": "/viewer.html", "destination": "/", "permanent": false }],
-  "rewrites": [
-    {
-      "source": "/",
-      "has": [
-        { "type": "header", "key": "accept", "value": "text/markdown(.*)" },
-        { "type": "header", "key": "accept-language", "value": "zh(.*)" }
-      ],
-      "destination": "/start.zh.md"
-    },
+  "redirects": [
+    { "source": "/viewer.html", "destination": "/", "permanent": false },
     {
       "source": "/",
       "has": [{ "type": "header", "key": "accept", "value": "text/markdown(.*)" }],
-      "destination": "/start.en.md"
-    },
+      "destination": "/start",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
     {
       "source": "/start",
       "has": [
