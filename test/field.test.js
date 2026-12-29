@@ -39,6 +39,16 @@ function scene(count, storage) {
   return { pets, place: zoo.place, advance, canvas, zoo, animals }
 }
 
+test('opening and closing the complete prompt keeps both animals visible with reduced motion', () => {
+  const { zoo } = scene(2)
+  const env = { t: 0, dt: 0, still: true }
+  for (const top of [220, 46, 220]) {
+    const row = { count: 8, top, height: 172 }
+    const pets = zoo.draw(env, 390, 844, row)
+    for (const pet of pets) assert.ok(Math.abs(pet.y - (top + row.height / 2)) < 6)
+  }
+})
+
 test('the homepage row uses the local grid size, spacing, drift and gaze', () => {
   const { zoo, animals } = scene(2)
   const full = scene(2).zoo

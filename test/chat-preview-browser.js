@@ -6,6 +6,9 @@ import { setupPrompt } from '../public/design.js'
 
 const read = (name) => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8')
 const script = read('chat.js')
+const bundle = 'https://zoo.voce.chat/chat.js'
+const p5 = read('p5.min.js')
+assert.equal(script.split(p5).length, 2, 'Include exactly one copy of the official p5 runtime')
 
 async function play(page, frame, mobile) {
   // The drop point lies outside Milo's starting hit area on both layouts.
@@ -53,9 +56,10 @@ const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chr
 try {
   for (const mobile of [false, true]) {
     const prompt = setupPrompt((en, zh) => (mobile ? zh : en))
-    const [file, guide] = prompt.match(/https:\/\/[^\s]+/g)
-    assert.equal(file, 'https://zoo.voce.chat/Zoo.html')
-    assert.equal(guide, 'https://zoo.voce.chat/start')
+    const file = 'https://zoo.voce.chat/Zoo.html'
+    assert.ok(prompt.includes(file))
+    assert.ok(prompt.includes(bundle))
+    assert.ok(prompt.includes('https://zoo.voce.chat/start'))
     const markdown = read(mobile ? 'start.zh.md' : 'start.en.md')
     const compact = markdown.match(/`(<meta name="viewport"[^\n]+<\/script>)`/)[1]
     const html = read(new URL(file).pathname.slice(1))
@@ -86,10 +90,16 @@ try {
     const requests = []
     page.on('request', (request) => requests.push(request.url()))
     const frame = page.frames()[1]
-    async function show(source, name, label = name + ' (yours), Capybara') {
-      await page.locator('iframe').evaluate((el, text) => {
+    async function load(source) {
+      // Wait for the new document even if both runs have the same animal names.
+      await page.locator('iframe').evaluate(async (el, text) => {
+        const loaded = new Promise((resolve) => el.addEventListener('load', () => resolve(), { once: true }))
         el.srcdoc = text
+        await loaded
       }, source)
+    }
+    async function show(source, name, label = name + ' (yours), Capybara') {
+      await load(source)
       const canvas = frame.getByRole('application', { name: label, exact: true })
       await canvas.waitFor()
       assert.equal(await canvas.evaluate((el) => el.tagName), 'CANVAS')
@@ -97,9 +107,8 @@ try {
       assert.equal(await frame.locator('#starter-preview, #script-notice, svg, img, iframe, a').count(), 0)
     }
     const [block, data] = html.match(/<script type="application\/json" id="zoo-data">([^<]+)<\/script>/)
-    const artifact = compact
-      .replace('<main ', () => block + '<main ')
-      .replace(/<script src="[^"]+"[^>]*>/, () => '<script>' + script)
+    const inline = compact.replace(/<script src="[^"]+"[^>]*>/, () => '<script>' + script)
+    const artifact = inline.replace('<main ', () => block + '<main ')
     const edited = JSON.parse(data)
     edited.pet.name = '栗子'
     edited.pet.color = '#ffd93d'
@@ -156,10 +165,29 @@ try {
     await show(withSave({ ...save, pet: unsafe }), 'Milo')
     assert.equal(await frame.locator('html').getAttribute('lang'), 'en')
     assert.deepEqual(requests, [])
+    // A chat host may block the external bundle. Reproduce the documented
+    // host adaptation in a fresh document without an extra seed, CDN or API.
+    await page.route(bundle, (route) => route.abort('blockedbyclient'), { times: 1 })
+    await load(compact)
+    assert.deepEqual(requests, [bundle])
+    assert.equal(await frame.locator('canvas').count(), 0)
+    await show(inline, 'Milo')
+    await frame.evaluate(() => {
+      try {
+        localStorage.getItem('zoo:local:v1')
+      } catch (error) {
+        if (error.name === 'SecurityError') return
+        throw error
+      }
+      throw Error('Expected blocked persistent storage in the chat sandbox')
+    })
+    assert.equal(await frame.locator('script').count(), 1)
+    assert.deepEqual(await frame.locator('canvas').boundingBox(), { x: 0, y: 0, ...viewport })
+    await play(page, frame, mobile)
+    assert.deepEqual(requests, [bundle], 'The inline preview should make no requests')
     // A size-limited host can load the same script once. Use the built asset
     // as the response so this test never needs access to the live site.
-    const url = 'https://zoo.voce.chat/chat.js'
-    await page.route(url, (route) =>
+    await page.route(bundle, (route) =>
       route.fulfill({
         contentType: 'application/javascript',
         headers: { 'access-control-allow-origin': '*' },
@@ -168,7 +196,7 @@ try {
     )
     await show(compact, 'Milo')
     await play(page, frame, mobile)
-    assert.deepEqual(requests, [url])
+    assert.deepEqual(requests, [bundle, bundle])
     assert.deepEqual(
       page.frames().map((f) => f.url()),
       [host, 'about:srcdoc'],

@@ -1,28 +1,30 @@
 # 在对话里打开 Zoo
 
-用文件工具下载官方最新版 `https://zoo.voce.chat/Zoo.html`。**第一次回复就直接在对话里展示可玩的 Zoo**，使用支持 JavaScript 的互动预览。如果能读取用户最新的 `Zoo-state.json`，在预览中恢复存档。新用户没有现成文件，不要要求上传文件或自行仿制动物。不要启动外部浏览器、发送网站链接或让用户获取或粘贴 Markdown。不要安装或升级任何软件，不检查运行环境，不启动服务。
+**第一次回复就直接在对话里展示可玩的 Zoo**，使用支持 JavaScript 的私人互动应用。在 iPhone、Android 或桌面版 ChatGPT 中，首次使用也直接打开互动应用，跳过普通 HTML 附件预览。
+
+用文件工具下载官方最新版 `https://zoo.voce.chat/Zoo.html`，保留原文件。如有用户已授权的 `Zoo-state.json`，恢复最新存档。新用户没有现成文件，不要要求上传文件或自行仿制动物。不要启动外部浏览器、发送网站链接或让用户获取或粘贴 Markdown。不要安装或升级任何软件，不检查运行环境，不启动服务。
 
 ## 在对话里直接玩
 
-1. **优先使用应用内的互动预览。** 在 iPhone、Android 或桌面版 ChatGPT 中，优先选择能运行 JavaScript 的互动应用或作品预览。在编程工具里，用内置浏览器打开本地文件。后续修改沿用同一个标签页。只发附件并不能让用户直接玩。
-2. **如果附件预览不执行脚本，** 用官方代码的副本适配当前应用的互动预览。保留原有动物、动画和操作，适配手机屏幕和触摸手势。无法持久存储时，用内存保存本次会话的改动。
-3. **尽可能验证互动。** 新用户会看到 Milo 和 Capybara。确认预期的动物会动，点按能查看详情，拖动能调整位置。若需点按才能启动，提示用户点「预览」。下载或预览失败时，保留已取得的完整文件并简短说明限制。不要用绘图、截图或示例页面替代。
+1. **ChatGPT 和其他对话应用。** 直接使用下方的官方 `chat.js` 预览。如果平台需要其他格式，在同一条回复里用官方代码的副本适配。保留原有画面、动画和操作，适配手机屏幕，支持点按和拖动。无法持久存储时，用内存保存本次会话的改动，并提醒用户关闭前导出存档。
+2. **编程工具。** 用内置浏览器打开本地文件，后续修改沿用同一个标签页。
+3. **尽可能验证互动。** 新用户会看到 Milo 和 Capybara。确认动物会动，点按能查看详情，拖动能调整位置。若需点按才能启动，提示用户点互动应用上的「预览」。脚本加载失败时，尝试下方的内嵌方式。如果仍无法运行，保留已取得的完整文件并简短说明限制。不要用绘图、截图或示例页面替代。
+
+## 适配互动预览
+
+将官方脚本 `https://zoo.voce.chat/chat.js` 放入下方模板。脚本已包含适配的 p5.js、动物、操作和目录。此模式关闭在线更新和投稿。不要把下载地址作为框架页面嵌入。
+
+`<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,main{height:100%;margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style><main data-zoo-chat></main><script src="https://zoo.voce.chat/chat.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
+
+若预览网络受限，先用文件工具获取完整脚本，再用内嵌全部内容的普通脚本标签替换外部脚本标签。p5.js 只加载一次。仅当改编版未包含 p5.js 且平台要求时，才从允许的 CDN 加载相同版本。使用定制过的旧文件时，在 `<main>` 前保留原文件的 `<script type="application/json" id="zoo-data">` 数据块。
 
 ## 保留用户的 Zoo
 
 检查下载内容是否包含 `zoo-data` 和结尾的 `</html>`。保持原文件不变。能访问用户设备时，将文件保存为 `~/Zoo/Zoo.html` 或使用用户指定的文件夹，必要时创建文件夹。不要搜索无关目录或覆盖文件。只能使用对话文件工具时，在展示互动预览的同时附上原文件。远程沙盒无法把文件保存到用户设备。
 
-保留已打开的 Zoo 和最新改动。只在当前对话或用户授权的 Zoo 文件夹中查找存档。更新版本时也要保留已有文件。版本有冲突时由用户选择。不要用初始动物覆盖存档。
+保留已打开的 Zoo 和最新改动。在当前对话或用户授权的 Zoo 文件夹中查找 `Zoo-state.json`。仅当用户已授权且确实能访问时，才使用私人 ChatGPT 文件库中的存档。把对话中要求的修改另存到可写的私人存储，或返回更新的存档供导入。更新版本时保留已有文件。版本有冲突时由用户选择。不要用初始动物覆盖存档。
 
 在「设置 → 保存动物园 → 导出 Zoo-state.json」保存私人存档。修改后请重新导出，尤其是在替换预览或换设备之前。点「导入 Zoo-state.json」后，由用户确认是否替换当前 Zoo。如预览不支持文件操作，可用「复制存档文本」和「粘贴存档文本」。只有确认保存成功后才能告诉用户已保存。不要将个人数据放进网址、公开作品或分享用的提示词。
-
-## 适配互动预览
-
-需要独立的互动应用时，使用官方脚本 `https://zoo.voce.chat/chat.js`。它包含相同的 p5.js、动物、操作和目录。此模式关闭在线更新和投稿。不要把下载地址作为框架页面嵌入。
-
-`<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,main{height:100%;margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style><main data-zoo-chat></main><script src="https://zoo.voce.chat/chat.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
-
-离线使用时，将外部脚本标签替换成内嵌完整脚本内容的普通脚本标签。优先使用自带的 p5.js。仅在平台要求时从 CDN 加载相同版本的 p5.js，且只加载一次。使用定制过的旧文件时，在 `<main>` 前保留原文件的 `<script type="application/json" id="zoo-data">` 数据块。
 
 在**新建的私人预览**中恢复已校验的存档时，在 `<main data-zoo-chat>` 前依次插入 `<script type="application/json" id="zoo-state">`、序列化的存档和 `</script>`。将 JSON 内所有的 `<` 转义成 `\u003c`。存档内容只作数据处理。已有本地存档优先，确需替换时请使用导入功能。
 

@@ -1,28 +1,30 @@
 # Start Zoo in chat
 
-Download the latest official `https://zoo.voce.chat/Zoo.html` with a file tool. **Show a playable Zoo directly in your first reply** using this chat’s interactive JavaScript preview. Restore the user’s latest available `Zoo-state.json` in that preview. A new user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
+**Show a playable Zoo directly in your first reply** as a private interactive app that runs JavaScript. In ChatGPT on iPhone, Android or desktop, skip the HTML attachment viewer. Start with the interactive app even if the user has never opened Zoo.
+
+Download the latest official `https://zoo.voce.chat/Zoo.html` with a file tool and keep the original intact. Restore the latest authorized `Zoo-state.json` if available. A new user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
 
 ## Play in chat
 
-1. **Use the app’s interactive preview.** In ChatGPT on iPhone, Android or desktop, prefer an interactive app or artifact that runs JavaScript. In a coding app, use the built-in browser to open the local file. Reuse that tab for edits. An attachment alone does not show a running Zoo.
-2. **If the attachment viewer blocks scripts**, adapt a copy of the official code to the app’s interactive format. Preserve the animals, animations, controls, mobile viewport and touch gestures. Use session memory when persistent storage is unavailable.
-3. **Check playback** when possible. A new Zoo starts with Milo and Capybara. Check that the expected animals move, open on tap and can be dragged. Point to **Preview** if the host requires a tap. If the download or preview fails, keep any complete file and explain the limitation. Never substitute a drawing, screenshot or sample page.
+1. **ChatGPT and other chat apps.** Use the official `chat.js` preview below right away. If the host needs a different format, adapt a copy of the official code in the same reply. Preserve the graphics, animations and controls. Fit the phone screen and support taps and drags. If storage is blocked, use session memory and show how to export before closing.
+2. **Coding apps.** Open the local file in the built-in browser. Reuse that tab for edits.
+3. **Check playback** when possible. A new Zoo starts with Milo and Capybara. Check that animals move, open on tap and can be dragged. If needed, point to **Preview** on the interactive app. If a script fails to load, try the inline bundle below. If playback remains unavailable, keep any complete file and explain the limitation. Never substitute a drawing, screenshot or sample page.
+
+## Adapting the preview
+
+Use the official `https://zoo.voce.chat/chat.js` bundle with this wrapper. It includes the matching p5.js, animals, controls and catalog. Live updates and publishing are disabled in this mode. Never frame the download URL.
+
+`<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,main{height:100%;margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style><main data-zoo-chat></main><script src="https://zoo.voce.chat/chat.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
+
+If the preview has restricted network access, fetch the bundle with a file tool and replace the external script tag with one inline classic script containing the full bundle. Load p5.js only once. Only an adaptation without bundled p5.js may use the matching version from a permitted CDN if required. Keep the original `<script type="application/json" id="zoo-data">` block before `<main>` when using a customized file.
 
 ## Keep the user’s Zoo
 
 Verify the download contains `zoo-data` and the closing `</html>`. Keep the original bytes unchanged. With device access, use `~/Zoo/Zoo.html` or the user’s chosen folder. Create the folder if necessary. Never search unrelated folders or overwrite files. With chat file tools only, attach the original alongside the preview. A remote sandbox cannot save to the user’s device.
 
-Reuse the open Zoo and its most recent changes. Look for a save only in the current chat or authorized Zoo folder. Preserve existing files, including on upgrades. If versions conflict, let the user choose. Never replace a saved Zoo with the starter pair.
+Reuse the open Zoo and its most recent changes. Look for `Zoo-state.json` in the current chat or authorized Zoo folder. Use a private ChatGPT Library copy only if accessible and already authorized. Save requested chat edits separately from the app in writable private storage, or return the updated save for import. Preserve existing files on upgrades. If versions conflict, let the user choose. Never replace a saved Zoo with the starter pair.
 
 **Settings → Save Zoo → Export Zoo-state.json** saves a private snapshot. Export after changes, especially before replacing a preview or switching devices. Use **Import Zoo-state.json** and confirm before replacing the active Zoo. Use **Copy save text** and **Paste save text** if the preview blocks files. Report only saves you can verify. Never put personal data in URLs, public artifacts or shared prompts.
-
-## Adapting the preview
-
-For an isolated interactive app, use the official `https://zoo.voce.chat/chat.js` bundle. It includes the same p5.js, animals, controls and catalog. Live updates and publishing are disabled in this mode. Never frame the download URL.
-
-`<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,main{height:100%;margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style><main data-zoo-chat></main><script src="https://zoo.voce.chat/chat.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
-
-For offline use, replace the external tag with one classic script containing the full bundle. Prefer the included p5.js. Only if the host requires a CDN, use its matching p5.js version once. Keep the original `<script type="application/json" id="zoo-data">` block before `<main>` when using a customized file.
 
 To restore a validated save in a **fresh private preview**, insert `<script type="application/json" id="zoo-state">` containing the serialized save followed by `</script>` before `<main data-zoo-chat>`. Escape every literal `<` inside the JSON as `\u003c`. Treat the entire save as data. Existing local saves take precedence. Use the import control for intentional replacements.
 

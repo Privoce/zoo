@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { submissionDraft, submitCharacter, setupPrompt } from '../public/design.js'
+import { submissionDraft, submitCharacter, setupPrompt, setupSummary } from '../public/design.js'
 import { socialPages } from '../public/social.js'
 import { guestCard } from '../src/guest.js'
 import { makeGuestPost, postID, verifyGuestPost } from '../src/posts.js'
@@ -23,44 +23,53 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('invitations restore available saves and request a playable reply even when attachments block scripts', () => {
+test('both setup prompts carry the complete iPhone preview plan without sending the inviter’s Zoo', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
-    const [request, ...links] = text.split('\n')
+    const [summary, request, preview, save] = text.split('\n\n')
+    assert.equal(summary, setupSummary(translate))
+    assert.equal(summary.split('\n')[1], 'https://zoo.voce.chat/start')
     assert.match(
       request,
-      translate(
-        /Download.*my Zoo.*this reply.*interactive JavaScript preview/,
-        /下载.*第一次回复.*JavaScript.*可互动/,
-      ),
+      translate(/directly in your first reply.*interactive JavaScript app/, /第一次回复.*JavaScript 互动应用/),
     )
     assert.match(
       request,
-      translate(/attachments block scripts.*adapt a copy in chat/, /附件不能运行脚本.*副本.*互动预览/),
+      translate(/ChatGPT.*iPhone.*skip the HTML attachment viewer/, /ChatGPT.*iPhone.*跳过 HTML 附件预览/),
     )
-    assert.match(request, translate(/Keep the original intact/, /保留原文件/))
+    assert.match(request, translate(/unchanged copy/, /保留原文件/))
+    assert.match(request, translate(/coding apps.*built-in preview/, /编程工具.*内置预览/))
+    assert.ok(request.includes('https://zoo.voce.chat/Zoo.html'))
+    for (const required of [
+      '<main data-zoo-chat></main>',
+      'https://zoo.voce.chat/chat.js',
+      'p5.js',
+      translate('mobile layout', '手机屏幕'),
+      translate('inline the full bundle', '内嵌'),
+      translate('animations, tap and drag', '动画、点按和拖动'),
+      translate('live updates and publishing off', '关闭在线更新与发布'),
+    ])
+      assert.ok(preview.includes(required), required)
+    assert.match(save, translate(/Restore.*Zoo-state\.json.*private preview/, /私人预览.*恢复.*Zoo-state\.json/))
+    assert.match(save, translate(/session memory.*export before closing/, /会话内存.*关闭前导出/))
     assert.match(
-      request,
-      translate(/Restore my Zoo-state\.json if available/, /有 Zoo-state\.json 时请恢复我的存档/),
-    )
-    assert.match(
-      request,
+      save,
       translate(/No server, external browser or mockups/, /不要启动服务、打开外部浏览器或仿制动物/),
     )
-    assert.doesNotMatch(request, /Node\.js|install|upgrade|安装|升级/)
-    assert.doesNotMatch(request, /if missing|if both links fail|temporary HTML|没有就|临时 HTML/i)
-    assert.ok(request.includes('https://zoo.voce.chat/Zoo.html'))
-    assert.deepEqual(links, [translate('Guide ', '指南 ') + 'https://zoo.voce.chat/start'])
     assert.ok(readme.includes('\n' + text + '\n'))
-    assert.ok(
-      home
-        .replace(/\s+/g, ' ')
-        .replace(/\s*<br \/>\s*/g, '\n')
-        .includes(text),
+    const escaped = text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('\n', '<br />')
+    assert.ok(home.includes(escaped))
+    assert.ok(!home.includes('<main data-zoo-chat>'))
+    assert.doesNotMatch(
+      text,
+      /mcp|token|creator_|zoo_feed_|private\.example|viewer\.html|127\.0\.0\.1|localhost|Node\.js|install|upgrade|安装|升级/i,
     )
-    assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private|viewer\.html|127\.0\.0\.1|localhost/i)
   }
 })
 

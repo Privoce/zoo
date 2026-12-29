@@ -6,7 +6,7 @@
 
 1. **在对话里直接玩。** 首次使用时，助手会从 `https://zoo.voce.chat/Zoo.html` 下载官方最新版，尝试在第一次回复中展示互动预览。点按蓝猫 Milo 或水豚 Capybara 查看详情，拖动它们调整位置。
 2. **保留原文件。** 助手会将下载的文件原样保存到 `~/Zoo/Zoo.html`，或作为附件发到对话里，方便后续编辑。已有的副本会保留。使用过旧版文件夹时，请参考下方迁移说明。
-3. **预览受限时。** 如果附件预览无法运行 JavaScript，助手会尝试用官方代码的副本适配对话内的互动预览。网络受限时，联网功能会关闭。无法持久存储时，请在退出预览前保留一份存档。如果无法下载或运行 Zoo，助手应简短说明原因，并保留已获取的完整文件。
+3. **预览受限时。** 在 iPhone 上优先使用 ChatGPT 对话里的互动应用。助手会跳过附件预览，使用内置 p5.js 的官方脚本。若无法在线加载脚本，助手可以把它直接嵌入预览。无法持久存储时，请在退出预览前保留一份存档。如果无法下载或运行 Zoo，助手应简短说明原因，并保留已获取的完整文件。
 
 ## 在对话里编辑
 
@@ -22,7 +22,7 @@ Paste the [starting prompt](../README.md#start-in-chat--从对话开始) into yo
 
 1. **Play in chat.** Your assistant downloads the latest official file from `https://zoo.voce.chat/Zoo.html` and tries to show an interactive preview in the first reply. Tap Milo the blue cat or Capybara to see details. Drag them to move them around.
 2. **Keep the original.** Your assistant saves the unchanged download as `~/Zoo/Zoo.html` or attaches it in chat for future edits. Existing copies stay intact. For older folders, see the migration notes below.
-3. **Preview limits.** If the attachment viewer blocks JavaScript, your assistant can adapt a copy of the official code for an interactive preview in chat. Online features may be unavailable. If storage is blocked, export a save before leaving the preview. If the download or preview fails, your assistant should explain why and keep any complete file it obtained.
+3. **Preview limits.** On iPhone, start with the interactive app in ChatGPT. The prompt tells your assistant to skip the attachment viewer and use the official script with p5.js included. The script can be embedded directly when the preview blocks network access. If storage is blocked, export a save before leaving the preview. If the download or preview fails, your assistant should explain why and keep any complete file it obtained.
 
 ## Edit in chat
 

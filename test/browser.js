@@ -8,7 +8,7 @@ import { createZoo } from '../src/server.js'
 import { creatorFeed, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
-import { designURL, setupPrompt } from '../public/design.js'
+import { designURL, setupPrompt, setupSummary } from '../public/design.js'
 import { starterAnimal, starterChoices } from '../public/starter.js'
 import { site, startURL } from '../public/origins.js'
 
@@ -643,8 +643,7 @@ function promptLaunch(message, zh = false) {
     message,
     setupPrompt((english, chinese) => (zh ? chinese : english)),
   )
-  const link = message.split('\n').at(-1)
-  assert.equal(link, (zh ? '指南 ' : 'Guide ') + startURL)
+  assert.equal(message.split('\n')[1], startURL)
 }
 
 async function invite(page, native, zh = false) {
@@ -660,6 +659,10 @@ async function invite(page, native, zh = false) {
   assert.deepEqual(await page.evaluate(() => window.shares), [])
   assert.equal(await page.evaluate((name) => window.paintedText.some((t) => t.text === name), action), native)
   await photo(page, 'share-zoo-' + (zh ? 'zh' : page.viewportSize().width))
+  await click(page, /zoo\.voce\.chat\/start/)
+  await label(page, /ChatGPT/)
+  await click(page, /zoo\.voce\.chat\/start/)
+  await label(page, copy)
   if (native) {
     await click(page, action)
     assert.equal(await page.evaluate(() => window.shares.length), 1)
@@ -684,9 +687,9 @@ async function invite(page, native, zh = false) {
 
 const landingSource = new URL('../public/index.html', import.meta.url).href
 async function simpleLanding(page) {
-  assert.equal(await page.getByRole('button').count(), 1)
-  assert.equal(await page.locator('a, details, footer, #apps, #old-save, #preview').count(), 0)
-  const items = await page.locator('h1, #instruction, #prompt, button').allInnerTexts()
+  assert.equal(await page.locator('button').count(), 1)
+  assert.equal(await page.locator('a, footer, #apps, #old-save, #preview').count(), 0)
+  const items = await page.locator('h1, #instruction, details, button').allInnerTexts()
   assert.equal(items.length, 4)
   const normalize = (value) => value.trim().replace(/\s+/g, ' ')
   assert.equal(normalize(await page.locator('body').innerText()), normalize(items.join(' ')))
@@ -694,7 +697,7 @@ async function simpleLanding(page) {
 
 async function copyStarter(page, name, zh = false, address = base + '/') {
   await page.goto(address)
-  const button = page.getByRole('button', { name: zh ? '复制提示词' : 'Copy prompt', exact: true })
+  const button = page.getByRole('button', { name: zh ? '复制完整提示词' : 'Copy full prompt', exact: true })
   await button.waitFor()
   const canvas = page.locator('#animals canvas')
   await canvas.waitFor()
@@ -710,8 +713,11 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
   const text = await page.locator('body').innerText()
   assert.match(text, zh ? /粘贴/ : /paste/i)
   const prompt = page.locator('#prompt')
-  await prompt.waitFor()
-  const displayed = await prompt.innerText()
+  const summary = page.locator('summary')
+  const excerpt = setupSummary((en, cn) => (zh ? cn : en))
+  assert.equal(await summary.innerText(), excerpt)
+  assert.ok(await prompt.isHidden())
+  const displayed = await prompt.textContent()
   promptLaunch(displayed, zh)
   // The Chinese prompt uses 设置 as a verb, not a navigation item.
   assert.doesNotMatch(
@@ -719,13 +725,12 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
     /Settings|设置|Get started|开始体验|Download Zoo.html|复制链接|Copy link/i,
   )
   assert.ok(
-    await prompt.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
-    'The full starter prompt is visible without scrolling inside it',
+    await summary.evaluate((el) => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) * 2 + 35),
   )
   const instruction = await page.getByRole('status').boundingBox()
-  const preview = await prompt.boundingBox()
+  const preview = await summary.boundingBox()
   const box = await button.boundingBox()
-  assert.ok(instruction.y + instruction.height <= preview.y && preview.y + preview.height <= box.y)
+  assert.ok(instruction.y + instruction.height <= preview.y && preview.y + preview.height <= box.y + 1)
   assert.ok(preview.x >= 0 && preview.x + preview.width <= page.viewportSize().width && preview.y >= 0)
   assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height)
   await photo(page, name)
@@ -778,6 +783,8 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
   if (page.viewportSize().width < 600) await button.tap()
   else {
     await page.keyboard.press('Tab')
+    assert.ok(await summary.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Tab')
     assert.ok(await button.evaluate((el) => el === document.activeElement))
     await page.keyboard.press('Enter')
   }
@@ -787,7 +794,13 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
     .filter({ hasText: zh ? /粘贴/ : /paste/i })
     .waitFor()
   assert.equal(await page.evaluate(() => window.copied), displayed)
+  assert.ok(await prompt.isHidden())
+  await summary.click()
+  assert.ok(await prompt.isVisible())
   assert.equal(await prompt.innerText(), displayed)
+  assert.ok(await prompt.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))
+  await summary.click()
+  assert.equal(await summary.innerText(), excerpt)
   assert.equal(page.url(), address)
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
@@ -801,9 +814,10 @@ async function copyStarter(page, name, zh = false, address = base + '/') {
       throw new DOMException('Blocked', 'NotAllowedError')
     }
   })
-  assert.equal(await prompt.innerText(), displayed)
+  assert.ok(await prompt.isHidden())
   await button.click()
   await page.waitForFunction(() => !window.getSelection().isCollapsed)
+  assert.ok(await prompt.isVisible())
   assert.equal(await page.evaluate(() => window.getSelection().toString()), displayed)
   assert.equal(await prompt.innerText(), displayed)
   await simpleLanding(page)
@@ -883,7 +897,7 @@ async function landing(width, height, name) {
   await page.goto(base)
   await page.locator('#animals canvas').waitFor()
   await simpleLanding(page)
-  await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
+  await page.getByRole('button', { name: 'Copy full prompt', exact: true }).click()
   await page.getByRole('button', { name: 'Copied', exact: true }).waitFor()
   await simpleLanding(page)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), saved)
@@ -952,7 +966,7 @@ async function languages() {
   await switchTo('English')
   await check('en', 'Settings', 'en')
   await page.goto(base)
-  await page.getByRole('button', { name: 'Copy prompt', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Copy full prompt', exact: true }).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
   await page.goto(base + '/@zoo-yuzu')
   await check('en', 'Han Su', 'en')

@@ -1,12 +1,13 @@
 import { field, fieldFrameRate, petOnMove } from './field.js'
 import { press, paper } from './press.js'
 import { language, L } from './i18n.js'
-import { setupPrompt } from './design.js'
+import { setupPrompt, setupSummary } from './design.js'
 import { startFrontend } from './updates.js'
 
 const button = document.querySelector('button')
 const label = button.querySelector('span')
 const instruction = document.getElementById('instruction')
+const details = document.querySelector('details')
 const prompt = document.getElementById('prompt')
 const fromDisk = location.protocol === 'file:'
 // A shared creator link can preview an animal inside the local file.
@@ -21,11 +22,13 @@ prompt.textContent =
       )
     : '')
 document.documentElement.lang = language()
+document.getElementById('summary').textContent = setupSummary()
+document.getElementById('full').textContent = L('Full prompt', '完整提示词')
 if (language() === 'zh') {
   document.title = 'Zoo · 在 AI 对话里开启你的动物园'
-  document.querySelector('h1').textContent = '开启你的动物园'
-  instruction.textContent = '复制提示词，粘贴到 AI 对话里发送。'
-  label.textContent = '复制提示词'
+  document.querySelector('h1').textContent = '开启你的 Zoo'
+  instruction.textContent = '把这段话粘贴到 AI 对话里。'
+  label.textContent = '复制完整提示词'
 }
 
 const action = label.textContent
@@ -56,6 +59,7 @@ button.addEventListener('click', async () => {
       'Copy the selected text below, then paste it into your AI chat and send it.',
       '请手动复制下方选中的提示词，粘贴到 AI 对话中并发送。',
     )
+    details.open = true
     prompt.focus()
     window.getSelection().selectAllChildren(prompt)
   } finally {

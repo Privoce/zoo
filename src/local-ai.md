@@ -6,27 +6,27 @@ Reply in English or Chinese to match the user's current message. Follow an expli
 
 ## Open Zoo · 打开 Zoo
 
-On first use, use a file tool to download the latest official Zoo from `https://zoo.voce.chat/Zoo.html`. Show the playable Zoo in a JavaScript-enabled interactive preview **in your first reply**. See `https://zoo.voce.chat/start` for setup details. Don’t launch an external browser, send website links, run a server, check runtimes, install software or ask the user for files.
+**Show a playable Zoo directly in your first reply.** In ChatGPT on iPhone, Android or desktop, open a private interactive app that runs JavaScript. Skip the HTML attachment viewer. Download the latest official `https://zoo.voce.chat/Zoo.html` with a file tool. Don’t launch an external browser, send website links, run a server, check runtimes, install software or ask a new user for files.
 
-1. **Keep the original intact.** Save the download unchanged as `~/Zoo/Zoo.html` if you have device access. Create `~/Zoo` if needed. If the destination already contains a Zoo, preserve it and open that copy. Never scan folders or overwrite files. With chat file tools only, attach the original here.
-2. **Make it playable in chat.** If the file viewer blocks scripts, adapt a copy of the official code to the app’s interactive format. Preserve the animals, graphics, animations and controls. Use the bundled p5.js or, only if needed, the same version from a supported CDN. Fit mobile screens and support taps and drags. Use session memory if storage is blocked. Disable online features where network access is restricted.
-3. **Check the preview.** When possible, verify that the user’s animals move and respond to touch. A new Zoo starts with Milo and Capybara. Reuse the preview for edits. Report only what you verified. If the download fails or no interactive preview can run JavaScript, keep any complete file and briefly explain the limitation. Never substitute an imitation or screenshot.
+1. **Open in chat.** Run the official `https://zoo.voce.chat/chat.js` in the wrapper at `https://zoo.voce.chat/start`. Inline the full bundle if the preview restricts network access. Use the included p5.js once. Only use a permitted CDN for the matching version if the host requires it and the adaptation omits p5.js. Keep live updates and publishing off in this app.
+2. **Keep the original intact.** With chat file tools only, attach the unchanged file alongside the app for future edits. In a coding app, create `~/Zoo` if needed, save the original as `~/Zoo/Zoo.html` and open it in the built-in browser. Reuse any existing Zoo. Never scan folders or overwrite files.
+3. **Restore and check.** Restore the latest authorized `Zoo-state.json` if available. Preserve graphics, animations and controls. Fit mobile screens. A new Zoo starts with Milo and Capybara. Verify motion, taps and drags when possible. Reuse the preview for edits. If storage is blocked, use session memory and offer export before closing. Adapt a copy of the official code if needed. If playback still fails, keep any complete file and explain the limitation. Never substitute an imitation or screenshot.
 
 **Older folders.** Preserve `mine.js`, `subscriptions.js` and any existing `Zoo.html`. To recover a missing animal in an existing copy, use **My character → Edit → Paste reply** with just the JSON after `window.zooPet =`. Let the user choose **Save**. To migrate an old folder, put that JSON and the JSON after `window.zooSubscriptions =` into `pet` and `subscriptions` in a separate unversioned save for import. Never execute the older files. Keep this copy private.
 
-首次使用时，用文件工具从 `https://zoo.voce.chat/Zoo.html` 下载官方最新版，**第一次回复就用对话内支持 JavaScript 的互动预览展示可玩的 Zoo**。启动说明见 `https://zoo.voce.chat/start`。不要启动外部浏览器、发送网站链接、运行服务、检查运行环境、安装软件或向用户索要文件。
+**第一次回复就直接在对话里展示可玩的 Zoo。** 在 iPhone、Android 或桌面版 ChatGPT 中，直接用支持 JavaScript 的私人互动应用，跳过普通 HTML 附件预览。用文件工具下载官方最新版 `https://zoo.voce.chat/Zoo.html`。不要启动外部浏览器、发送网站链接、运行服务、检查运行环境、安装软件或向新用户索要文件。
 
-1. **保留官方原文件。** 能访问本机时，按需创建 `~/Zoo`，将下载的文件原样保存为 `~/Zoo/Zoo.html`。已有 Zoo 时直接使用原文件。不要扫描文件夹或覆盖文件。只能使用对话文件工具时，把原文件作为附件发到这里。
-2. **让用户在对话里直接玩。** 若文件预览无法执行脚本，用官方代码的副本适配当前应用的互动预览格式。保留动物、画面、动画和交互。使用文件自带的 p5.js，仅在必要时从应用支持的 CDN 加载同一版本。适配手机屏幕，支持点按和拖动。无法持久存储时，只在本次会话的内存中保存。网络受限时，关闭联网功能。
-3. **检查预览。** 尽可能确认用户的动物会动、能响应触摸。首次启动时有 Milo 和 Capybara。后续修改沿用同一预览。只报告已核实的结果。若下载失败或应用没有支持 JavaScript 的互动预览，保留已获取的完整文件并简短说明限制。不要用仿制品或截图替代。
+1. **在对话里打开。** 用 `https://zoo.voce.chat/start` 的模板运行官方 `https://zoo.voce.chat/chat.js`。网络受限时，将完整脚本内嵌到模板中。自带的 p5.js 只加载一次。仅当平台要求且改编版未包含 p5.js 时，才从允许的 CDN 加载相同版本。互动应用内关闭在线更新和投稿。
+2. **保留官方原文件。** 只能使用对话文件工具时，随互动应用附上未修改的原文件，供以后编辑。在编程工具里，按需创建 `~/Zoo`，将原文件保存为 `~/Zoo/Zoo.html`，用内置浏览器打开。已有 Zoo 时直接沿用。不要扫描文件夹或覆盖文件。
+3. **恢复并检查预览。** 恢复已授权的最新 `Zoo-state.json`。保留画面、动画和操作，适配手机屏幕。首次启动时有 Milo 和 Capybara。尽可能验证动画、点按和拖动。后续修改沿用同一预览。无法持久存储时，用内存保留本次会话的修改，并提醒用户关闭前导出存档。若需适配，请用官方代码的副本。仍无法运行时保留完整文件，说明限制，不要用仿制品或截图替代。
 
 **旧版文件夹。** 保留 `mine.js`、`subscriptions.js` 和已有的 `Zoo.html`。如果看不到旧版动物，把 `window.zooPet =` 后的动物 JSON 放进「我的动物 → 编辑 → 粘贴回复」，预览后由用户点「保存」。迁移旧版文件夹时，将该 JSON 和 `window.zooSubscriptions =` 后的 JSON 分别写入不带版本号的独立存档的 `pet` 和 `subscriptions`，供用户导入。不要执行旧版文件。保管好这个私人副本。
 
 ## Keep a private save · 保存私人存档
 
-Reuse the latest private `Zoo-state.json` in this folder or chat. Preserve it through app updates. In Zoo.html, choose **Settings → Save Zoo → Export Zoo-state.json** to capture changes. Use **Import Zoo-state.json** and confirm before replacing an active Zoo. Never reset a save, assume an attachment persists or share the file publicly.
+Reuse the latest private `Zoo-state.json` in this folder or chat. Use the private ChatGPT Library only if accessible and already authorized. Save requested chat edits in writable private storage or return the updated save for import. Preserve it through app updates. In Zoo.html, choose **Settings → Save Zoo → Export Zoo-state.json** to capture changes. Use **Import Zoo-state.json** and confirm before replacing an active Zoo. Never reset a save, assume an attachment persists or share the file publicly.
 
-沿用当前文件夹或对话里最新的私人存档 `Zoo-state.json`。更新程序时保留存档。在 Zoo.html 中点「设置 → 保存动物园 → 导出 Zoo-state.json」保留改动。点「导入 Zoo-state.json」后由用户确认替换。不要清空存档、假设附件始终可用或公开分享文件。
+沿用当前文件夹或对话里最新的私人存档 `Zoo-state.json`。仅当用户已授权且确实能访问时，才使用私人 ChatGPT 文件库中的存档。把对话中要求的修改另存到可写的私人存储，或返回更新的存档供导入。更新程序时保留存档。在 Zoo.html 中点「设置 → 保存动物园 → 导出 Zoo-state.json」保留改动。点「导入 Zoo-state.json」后由用户确认替换。不要清空存档、假设附件始终可用或公开分享文件。
 
 ## Animal abilities · 动物能力
 
