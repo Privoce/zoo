@@ -77,7 +77,7 @@ try {
   async function roster(names) {
     await page.locator('canvas[aria-label="' + names + '"]').waitFor()
     assert.equal(await page.locator('canvas').count(), 1)
-    assert.equal(await page.locator('#starter-preview').count(), 0)
+    assert.equal(await page.locator('#starter-preview, #script-notice').count(), 0)
   }
   async function adoptYuzu() {
     await click('Settings')
@@ -291,35 +291,21 @@ try {
   const customized = readFileSync(path, 'utf8')
   await attach('allow-scripts', customized)
   await frame.getByRole('application', { name: '小米 (yours), Yuzu' }).waitFor()
-  assert.equal(await frame.locator('#starter-preview').count(), 0)
+  assert.equal(await frame.locator('#starter-preview, #script-notice').count(), 0)
 
   // An attachment may prohibit scripts, strip them, or omit only the module.
-  // The read-only starter must never claim to represent the customized file.
+  // A blocked viewer should only explain why the real Zoo cannot run.
   for (const [sandbox, source] of [
     ['', customized],
     ['allow-scripts', html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')],
     ['allow-scripts', html.replace(/<script type="module">[\s\S]*?<\/script>/, '')],
   ]) {
     await attach(sandbox, source)
-    const starter = frame.getByRole('region', { name: 'Zoo starter preview' })
-    await starter.waitFor()
-    assert.deepEqual(await starter.locator('figcaption').allTextContents(), ['Milo', 'Capybara'])
-    assert.match(await starter.innerText(), /Starter preview.*JavaScript/)
-    assert.equal(await frame.locator('button, a, canvas, iframe, img').count(), 0)
-    const drawings = starter.locator('svg')
-    assert.equal(await drawings.count(), 2)
-    for (const [i, color] of ['rgb(130, 151, 177)', 'rgb(217, 151, 94)'].entries()) {
-      const svg = drawings.nth(i)
-      const box = await svg.boundingBox()
-      assert.ok(box.width > 120 && box.height > 120)
-      assert.equal(
-        await svg
-          .locator('path')
-          .first()
-          .evaluate((path) => getComputedStyle(path).fill),
-        color,
-      )
-    }
+    const notice = frame.getByRole('status')
+    await notice.waitFor()
+    assert.equal(await notice.innerText(), 'Zoo needs an HTML preview that runs JavaScript.')
+    assert.equal(await frame.locator('button, a, canvas, iframe, img, svg, #starter-preview').count(), 0)
+    assert.doesNotMatch(await frame.locator('body').innerText(), /Milo|Capybara|Starter preview/)
   }
   assert.deepEqual(urls, [])
   console.log('Zoo.html passed offline editing, migration, reload, reopen and previews with or without scripts.')

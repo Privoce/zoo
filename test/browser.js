@@ -827,15 +827,12 @@ async function landing(width, height, name) {
   await mockClipboard(page)
   await mockShare(page, width < 600 ? 'supported' : 'absent')
   await copyStarter(page, name)
-  // Chat clients reading ordinary HTML get the guide and example without another fetch.
+  // The setup guide directs chat clients to the same full file.
   const launch = base + new URL(startURL).pathname
   await page.goto(launch)
   await page.locator('#start-guide').waitFor()
-  assert.equal(await page.locator('canvas').count(), 0)
-  assert.equal(
-    await page.locator('#preview').textContent(),
-    readFileSync('examples/chat-preview.html', 'utf8').trim(),
-  )
+  assert.equal(await page.locator('canvas, svg, img, iframe, #preview').count(), 0)
+  assert.ok((await page.locator('#start-guide').innerText()).includes(site + '/Zoo.html'))
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
   await page.goto(base + '/viewer.html')
   await home(page)

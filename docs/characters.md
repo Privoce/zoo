@@ -4,7 +4,7 @@
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
-Open your full `Zoo.html` in your AI app. The temporary offline chat preview supports only the cat’s name and color. In the full file, go to **Settings → My character → Choose a starter**. Pick an animal and choose **Use as is** or **Copy to edit this look**. Paste the prompt into chat and describe the change. Adoptions stay in place.
+Open `Zoo.html` in your AI app and go to **Settings → My character → Choose a starter**. Pick an animal and choose **Use as is** or **Copy to edit this look**. Paste the prompt into chat and describe the change. Adoptions stay in place.
 
 Open the animal’s **•••** menu to export the drawing as a p5.js sketch.
 

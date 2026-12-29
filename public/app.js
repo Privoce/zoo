@@ -528,6 +528,8 @@ const sketch = (p) => {
     })
     document.documentElement.lang = state.language
     boot()
+    document.getElementById('script-notice')?.remove()
+    // Older downloads can still load this runtime with their original markup.
     document.getElementById('starter-preview')?.remove()
     document.getElementById('start-guide')?.remove()
     start()

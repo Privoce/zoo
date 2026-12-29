@@ -6,7 +6,7 @@
 
 1. **获取 Zoo。** 首次使用时，助手会从 `https://zoo.voce.chat/Zoo.html` 下载完整的可编辑文件。能访问本机时，它会把文件保存为 `~/Zoo/Zoo.html`，已有的副本会保留。只能发送附件时，请保留对话中的最新附件。使用过旧版文件夹时，请参考下方迁移说明。
 2. **预览动物。** 助手会立即尝试在应用内打开文件，展示蓝猫 Milo 和水豚 Capybara。若需点按，请选择「预览」。
-3. **如果文件无法显示，** 助手会尝试展示标有「临时预览」的官方离线示例，或初始动物的静态图。示例只支持修改猫的名字和颜色。若应用无法展示这些内容，助手会说明限制。
+3. **如果无法下载或显示 Zoo，** 助手应说明限制，并保留已获取的 `Zoo.html` 文件或附件。应用内的 HTML 预览需要支持 JavaScript 才能运行 Zoo。
 
 ## 在对话里编辑
 
@@ -22,7 +22,7 @@ Paste the [starting prompt](../README.md#start-in-chat--从对话开始) into yo
 
 1. **Get Zoo.** On first use, your assistant downloads the complete, editable file from `https://zoo.voce.chat/Zoo.html`. With device access, it saves the file as `~/Zoo/Zoo.html` and preserves existing copies. If your assistant can only attach files, keep the latest attachment. For older folders, see the migration notes below.
 2. **Meet the animals.** Your assistant tries to open the file immediately in the app’s HTML preview. Look for Milo the blue cat and Capybara. Tap **Preview** if prompted.
-3. **If the file can’t be displayed**, your assistant can show the official temporary starter preview or a labeled still image. The temporary preview only supports edits to the cat’s name and color. If neither works, your assistant should explain the limitation.
+3. **If the app can’t download or display Zoo**, your assistant should explain the limitation and keep any `Zoo.html` file or attachment it obtained. The in-app HTML preview needs JavaScript to run Zoo.
 
 ## Edit in chat
 

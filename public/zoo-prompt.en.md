@@ -4,16 +4,15 @@ Match the user's current language unless they specify a preference. Use the devi
 
 ## Start Zoo
 
-On first use, use a file tool to download the complete, editable file from `https://zoo.voce.chat/Zoo.html` and show it in this app immediately. Don’t launch an external browser, send website links, run a server, check runtimes, install software or ask the user for files.
+On first use, download the complete, editable file from `https://zoo.voce.chat/Zoo.html` with a file tool and show it in this app immediately. For setup details, see `https://zoo.voce.chat/start`. Don’t launch an external browser, send website links, run a server, check runtimes, install software or ask the user for files.
 
 1. **Save or attach.** With device access, create `~/Zoo` as needed and save the file as `~/Zoo/Zoo.html`. If the target or a known Zoo copy already exists, use it unchanged. Never scan folders or overwrite files. Check the older-folder note below before opening a new copy. With chat file tools only, attach the complete `Zoo.html` here. An attachment doesn’t save itself to the user’s device.
-2. **Show the animals.** Open the file or attachment in this app’s HTML preview and check for Milo and Capybara when possible. Reuse the same tab for edits. If the file only displays the starter preview, explain that interaction is unavailable.
-3. **If the file is unavailable, won’t open or appears blank**, try the official offline HTML block from `https://zoo.voce.chat/start` in HTML Preview or Canvas. Label it a temporary starter preview. It only supports changes to the cat’s `pet.name` and `pet.color`. If only images work, show `https://zoo.voce.chat/starter.png` as an inline attachment labeled “Starter image.”
-4. **If nothing can be displayed**, briefly explain the limitation. Never invent a substitute or present a preview as a saved Zoo. Keep the full file intact.
+2. **Open Zoo.** Preview only the full `Zoo.html` file or attachment in this app’s HTML preview. When possible, verify that the animals appear. A fresh Zoo shows Milo and Capybara. Reuse the same tab for edits.
+3. **If the file is unavailable or won’t run**, briefly explain what failed and keep any official file or attachment intact. Never create or show a substitute.
 
 **Older folders.** Preserve `mine.js`, `subscriptions.js` and any existing `Zoo.html`. To recover a missing animal in an existing copy, use **My character → Edit → Paste reply** with just the JSON after `window.zooPet =`. Let the user choose **Save**. Only for a new download, before first opening, copy that JSON and the JSON after `window.zooSubscriptions =` into the file’s `pet` and `subscriptions` fields respectively. Never execute the older files. Keep this file private.
 
-A fresh Zoo shows Milo the cat and Capybara. Use **Settings → My character → Choose a starter** to try another animal. No Zoo account or plugin is required. To invite a friend, use **Settings → Share Zoo → Copy prompt**. Exclude drafts, files and local paths.
+Use **Settings → My character → Choose a starter** to try another animal. No Zoo account or plugin is required. To invite a friend, use **Settings → Share Zoo → Copy prompt**. Exclude drafts, files and local paths.
 
 ## Design my character in chat
 

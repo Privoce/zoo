@@ -22,9 +22,9 @@ Guide https://zoo.voce.chat/start
 指南 https://zoo.voce.chat/start
 ```
 
-Choose **Preview** if the app needs a tap. If the file can’t run, the chat can show a temporary preview or a picture of the starter animals. A preview labeled **Starter preview** shows Milo and Capybara even when scripts are blocked. Only the full interactive `Zoo.html` can show your saved changes, drawing tools and adoptions.
+If prompted, tap **Preview** on `Zoo.html`. Zoo needs an HTML preview that runs JavaScript. If the app can’t download or display Zoo, your assistant should explain what happened and keep any file it obtained.
 
-如需点按，请选择「预览」。如果应用无法运行文件，可以显示临时预览或初始动物的图片。即使应用禁止脚本，标有「Starter preview」的预览仍能展示 Milo 和 Capybara。要看到自己的存档、绘图工具和领养记录，需要运行完整的 `Zoo.html`。
+如有提示，点按 `Zoo.html` 上的「预览」。Zoo 需要支持 JavaScript 的 HTML 预览。如果应用无法下载或显示 Zoo，助手应说明原因，并保留已获取的文件。
 
 ## Make it yours · 设计你的动物
 
