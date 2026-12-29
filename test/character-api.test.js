@@ -222,25 +222,16 @@ test('old browser links point to start and there are no other data endpoints or 
   assert.match(start.headers.get('content-security-policy'), /connect-src 'self';/)
 })
 
-test('the start link guides AI apps to launch a personal local Zoo and still plays in a browser', async (t) => {
+test('the homepage and setup link deliver the same local-only guide to chat readers', async (t) => {
   const { get } = await serve(t, undefined, false)
   function checkLaunch(guide) {
-    for (const step of [
-      'node --version',
-      'Node.js 24',
-      'https://zoo.voce.chat/capi/capi.zip',
-      '~/Zoo/Zoo.html',
-      'AGENTS.md',
-      'node edit.mjs show',
-      'node launch.mjs',
-      'node run.mjs --offline',
-      '127.0.0.1',
-      'https://zoo.voce.chat/Zoo.html',
-    ])
-      assert.ok(guide.includes(step), step)
-    assert.ok(guide.indexOf('node --version') < guide.indexOf('https://zoo.voce.chat/capi/capi.zip'))
+    const local = '~/Zoo/Zoo.html'
+    const download = 'https://zoo.voce.chat/Zoo.html'
+    assert.ok(guide.includes(local) && guide.includes(download))
+    assert.ok(guide.indexOf(local) < guide.indexOf(download), 'Reuse an existing Zoo before downloading')
     assert.match(guide, /Never install or upgrade anything|不要安装或升级任何软件/)
-    assert.match(guide, /go straight to step 3|立即转到第 3 步/)
+    assert.match(guide, /server|不启动服务/)
+    assert.doesNotMatch(guide, /node (?:--version|\w+\.mjs)|127\.0\.0\.1|localhost|capi\.zip/i)
     assert.doesNotMatch(guide, /viewer\.html|#design=1|npm (?:ci|install)|brew install|nvm install/)
   }
   for (const lang of ['zh-CN', 'en-US']) {
@@ -253,28 +244,38 @@ test('the start link guides AI apps to launch a personal local Zoo and still pla
     assert.ok(guide.includes(lang === 'zh-CN' ? '打开 Zoo' : 'Start Zoo'))
     const zh = lang === 'zh-CN'
     checkLaunch(guide)
-    assert.ok(guide.indexOf('ChatGPT') >= 0 && guide.indexOf('ChatGPT') < guide.indexOf('node --version'))
+    assert.match(guide, /ChatGPT.*(?:iPhone|Android)|iPhone.*ChatGPT/)
     assert.ok(guide.includes(zh ? '预览' : 'Preview'))
-    assert.ok(guide.includes(zh ? '先询问用户' : 'Ask before'))
+    assert.ok(guide.includes(zh ? '附件' : 'attach'))
+    assert.ok(guide.includes('id="zoo-data"'))
     const preview = guide.match(/```html\n([\s\S]*?)\n```/)?.[1]
-    assert.ok(preview?.includes('https://zoo.voce.chat/chat.js'))
-    assert.doesNotMatch(preview, /<(?:a\s|iframe)|window\.open|location\./i)
+    assert.ok(preview?.includes('id="zoo-data"'))
+    assert.doesNotMatch(preview, /<(?:a\s|iframe)|window\.open|location\.|https?:\/\//i)
+    const home = await get('/', { headers: { accept: 'text/markdown', 'accept-language': lang } })
+    assert.equal(await home.text(), guide)
     const direct = await get(zh ? '/start.zh.md' : '/start.en.md')
     assert.match(direct.headers.get('content-type'), /text\/markdown/)
     assert.equal(await direct.text(), guide)
     assert.ok(guide.includes(zh ? '沿用同一个标签页' : 'Reuse that tab for edits'))
-    assert.ok(guide.includes(zh ? '本机链接或 Zoo.html 文件' : 'local link or the Zoo.html file'))
+    assert.ok(guide.includes(zh ? '粘贴 Markdown' : 'paste Markdown'))
     assert.ok(guide.includes(zh ? '不要启动外部浏览器' : 'Don’t launch an external browser'))
     assert.ok(guide.includes(zh ? '远程沙盒' : 'remote sandbox'))
     assert.ok(guide.includes(zh ? '恢复草稿' : 'restores the draft'))
-    assert.doesNotMatch(guide, /greeting|session\.mjs|hook|publish|submit|问好|投稿|发布/i)
+    assert.doesNotMatch(guide, /greeting|session\.mjs|hook|submit|问好/i)
   }
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
   const html = await page.text()
   assert.match(html, /id="start-guide"/)
-  assert.match(html, /src="\/app.js"/)
+  assert.doesNotMatch(html, /<script|<iframe/i)
+  assert.match(html, /&lt;script type="application\/json" id="zoo-data"/)
+  assert.match(html, /ChatGPT on iPhone/)
+  const homepage = await (await get('/')).text()
+  for (const body of [html, homepage]) {
+    assert.ok(body.includes('start.en.md') && body.includes('start.zh.md'))
+    assert.ok(body.includes('id="preview"') && body.includes('&lt;svg'))
+  }
   checkLaunch(html)
-  assert.match(html, /built-in browser or preview/)
+  assert.match(html, /built-in browser/)
   assert.match(html, /不要启动外部浏览器/)
   const module = await get('/chat.js', { headers: { origin: 'null' } })
   assert.equal(module.status, 200)

@@ -8,6 +8,7 @@ import { browserParser, releaseSnapshot, capiAssets } from './capi-assets.js'
 import { releaseFiles } from '../scripts/releases.mjs'
 import { edition } from '../public/edition.js'
 import { legacySite, site } from '../public/origins.js'
+import { launchPages } from './start-guide.js'
 
 const file = (relative) => fileURLToPath(new URL(relative, import.meta.url))
 export const publicOrigin = new URL(process.env.ZOO_ORIGIN || site).origin
@@ -32,7 +33,10 @@ function libraryAt(base, creators) {
 }
 
 export function staticFiles({ base, directory, feeds, pack }) {
+  const { guide, home } = launchPages()
   const files = new Map([
+    ['index.html', home],
+    ['start.html', guide],
     ['creators.json', JSON.stringify(directory)],
     ['feed/library.xml', directoryRss(directory, base)],
     ['health.json', JSON.stringify({ service: 'zoo', ok: true })],
@@ -108,16 +112,16 @@ export function createZoo({ base = 'http://127.0.0.1:4321', hosted = false, crea
     })
     // Prefer a readable guide for chat clients explicitly requesting Markdown.
     // The short launch guide keeps the full manual out of a first chat reply.
-    app.get('/start', (req, res) => {
+    const files = staticFiles(libraryAt(origin, creators))
+    app.get(['/', '/start'], (req, res) => {
       res.vary('Accept').vary('Accept-Language')
       if (req.get('accept')?.startsWith('text/markdown')) {
         const zh = req.get('accept-language')?.startsWith('zh')
         return res.sendFile(file(zh ? '../public/start.zh.md' : '../public/start.en.md'))
       }
-      return res.sendFile(file('../public/start.html'))
+      return res.type('html').send(files.get(req.path === '/' ? 'index.html' : 'start.html'))
     })
     app.get('/@:handle', (_, res) => res.sendFile(file('../public/profile.html')))
-    const files = staticFiles(libraryAt(origin, creators))
     for (const [path, bytes] of files) {
       const mime = path.endsWith('.xml') ? 'application/rss+xml' : path.split('.').pop()
       const route = path === 'health.json' ? ['/health', '/health.json'] : '/' + path

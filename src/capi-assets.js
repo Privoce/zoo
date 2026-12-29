@@ -94,7 +94,7 @@ export function capiAssets(pack, snapshotScript) {
       '<script src="./mine.js?edit"></script>\n    <script src="./subscriptions.js?edit"></script>\n    <script src="./greeting.js"></script>\n    <script type="module"',
     ),
   )
-  // Reuse the exact standalone download if Node is unavailable on a later launch.
+  // The archive and the single-file download share the same local entry point.
   files['Zoo.html'] = Buffer.from(standalone(offline))
   offline['Zoo.html'] = files['Zoo.html']
   files['capi.zip'] = Buffer.from(zipSync(offline, { level: 6, mtime: new Date(2026, 0, 1) }))

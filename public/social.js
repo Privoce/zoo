@@ -377,7 +377,12 @@ export function socialPages({
       async () => {
         const text = prompt()
         try {
-          await clipboard(text, L('Paste into ChatGPT', '粘贴到 ChatGPT'))
+          await clipboard(
+            text,
+            page === 'connect'
+              ? L('Paste into ChatGPT', '粘贴到 ChatGPT')
+              : L('Paste into your AI chat', '粘贴到 AI 对话中'),
+          )
         } catch {
           window.prompt(title, text)
         }
@@ -426,15 +431,20 @@ export function socialPages({
     const pet = me.pet
     block(
       L(
-        `Copy the prompt into ChatGPT Free and describe how you’d like to change ${pet.name}.`,
-        `把提示词粘贴到 ChatGPT 免费版，告诉它你想怎么改${pet.name}。`,
+        `Paste the prompt into your AI chat and describe how you’d like to change ${pet.name}.`,
+        `把提示词粘贴到 AI 对话里，告诉它你想怎么改${pet.name}。`,
       ),
       { size: 17, color: ink },
     )
     if (pet.sketch) block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
     copyChat(() => offlinePrompt(pet))
     gap(16)
-    block(L('Paste the reply below to preview your changes.', '把回复粘贴到下方，预览修改效果。'))
+    block(
+      L(
+        'Reopen the edited file to see changes. If your AI replies with JSON, paste it below to preview.',
+        '重新打开修改后的文件即可查看效果。如果 AI 返回 JSON，请粘贴到下方预览。',
+      ),
+    )
     input('reply', L('Paste reply', '粘贴回复'), d.reply || '', (v) => (d.reply = v), { max: 26001 })
     button(
       L('Preview', '预览'),

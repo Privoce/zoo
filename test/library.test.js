@@ -68,7 +68,7 @@ test('Zoo Prompt accompanies the local starter and spells out who can publish', 
   assert.equal(pack.files.find((f) => f.name === 'zoo-prompt.md').text, pack.instructions)
   assert.equal(pack.manifest.personal.starter.name, 'Milo')
   assert.equal(pack.manifest.personal.templates.length, 12)
-  for (const s of ['Zoo Prompt', '登录', '注册', 'node run.mjs --offline', '本地', 'mine.js', 'Capybara'])
+  for (const s of ['Zoo Prompt', '登录', '注册', '~/Zoo/Zoo.html', '本地', 'Capybara'])
     assert.ok(pack.instructions.includes(s), s)
 })
 
@@ -79,15 +79,13 @@ test('both guides explain the public catalog, private editing and explicit submi
     assert.equal(files.find(({ name }) => name === file).text, instructions)
     assert.doesNotMatch(
       instructions,
-      /\bMCP\b|submit_character|share_link|submission_status|feedKey|show_zoo|design_animal/i,
+      /\bMCP\b|submit_character|share_link|submission_status|feedKey|show_zoo|design_animal|node (?:--version|\w+\.mjs)|capi\.zip|127\.0\.0\.1/i,
     )
     for (const required of [
       'https://zoo.voce.chat/start',
       'https://zoo.voce.chat/Zoo.html',
-      'https://zoo.voce.chat/capi/capi.zip',
-      'node run.mjs --offline',
-      'node edit.mjs live',
-      'node edit.mjs preview',
+      '~/Zoo/Zoo.html',
+      'zoo-data',
       'drawAnimal(p, z)',
       '#RRGGBB',
       '/api/characters',

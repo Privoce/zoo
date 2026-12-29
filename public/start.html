@@ -2,169 +2,65 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#f6f5ef" />
-    <title>Zoo · Start your own Zoo</title>
-    <meta
-      name="description"
-      content="Run your personal Zoo on your computer. Reuse your Zoo folder or download a local copy."
-    />
-    <meta property="og:title" content="Start your own Zoo" />
-    <meta property="og:description" content="See your animals right away. Your Zoo stays on your device." />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Zoo · Local HTML setup</title>
+    <meta name="description" content="Edit one local Zoo.html file and preview it in your AI chat." />
     <link rel="canonical" href="https://zoo.voce.chat/start" />
-    <link rel="icon" href="data:," />
     <link rel="alternate" type="text/markdown" hreflang="en" href="/start.en.md" />
     <link rel="alternate" type="text/markdown" hreflang="zh" href="/start.zh.md" />
+    <link rel="icon" href="data:," />
     <style>
       body {
-        margin: 0;
+        margin: 0 auto;
+        padding: 32px 6vw;
+        max-width: 44rem;
+        color: #171715;
         background: #f6f5ef;
-        color: #171717;
         font:
-          17px/1.5 system-ui,
+          17px/1.55 system-ui,
           sans-serif;
-      }
-      canvas {
-        display: block;
-        touch-action: none;
-        outline: none;
-        user-select: none;
-        -webkit-user-select: none;
-      }
-      main {
-        position: fixed;
-        inset: 0;
-        overflow: hidden;
-      }
-      #start-guide {
-        height: 100%;
-        overflow: auto;
-        animation: reveal 0.15s 0.7s backwards;
-      }
-      @keyframes reveal {
-        from {
-          opacity: 0;
-        }
-      }
-      article {
-        width: min(88%, 640px);
-        margin: 5vh auto;
-        padding-bottom: 3em;
-      }
-      h1 {
-        font-size: 3rem;
-        letter-spacing: -0.08em;
-        margin: 0;
-      }
-      summary {
-        cursor: pointer;
-      }
-      h2 {
-        font-size: 1.2rem;
-        margin-top: 2em;
-      }
-      a {
-        color: #006bff;
-        text-underline-offset: 0.2em;
-      }
-      code {
         overflow-wrap: anywhere;
       }
+      h1,
+      h2 {
+        line-height: 1.12;
+        letter-spacing: -0.04em;
+        margin-top: 1.6em;
+      }
+      h2 {
+        font-size: 1.25em;
+      }
+      a {
+        color: #005fe8;
+        text-underline-offset: 3px;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      pre {
+        padding: 16px;
+        background: #fffef9;
+        border: 1px solid #cdcdc5;
+        white-space: pre-wrap;
+        font-size: 14px;
+      }
     </style>
-    <script defer src="/p5.min.js"></script>
-    <script src="/zoo-data.js"></script>
-    <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <main>
-      <div id="start-guide">
-        <article>
-          <h1>Zoo</h1>
-          <p>Start your own Zoo on this computer · 在自己的电脑上启动 Zoo</p>
-          <noscript>Enable JavaScript to see the animals. 请开启 JavaScript 显示动物。</noscript>
-          <details>
-            <summary>Chat guide · 对话指南</summary>
-            <p>
-              Keep Zoo in this app. If ChatGPT desktop (including Free) lacks local file access, show the HTML
-              block from the <a href="https://zoo.voce.chat/start.en.md">start guide</a> in ChatGPT’s
-              <strong>Preview</strong> or Canvas when available. The sandbox shows a still picture unless it can
-              load Zoo’s public code. It installs nothing locally and storage may be temporary.
-            </p>
-            <p lang="zh">
-              在当前应用内显示 Zoo。ChatGPT 桌面端（含免费版）无法访问本机文件时，优先用
-              <a href="https://zoo.voce.chat/start.zh.md">启动指南</a>里的 HTML 代码块在对话或画布里预览。
-              沙盒获准加载 Zoo
-              的公开代码后才能互动，否则只显示静态图。预览不会在本机安装软件，存档可能只在本次预览中有效。
-            </p>
-            <p>
-              If preview is unavailable, explain why and ask which alternative the user wants before sending a
-              link or download. Only confirm opening or saving after verifying it.
-            </p>
-            <p lang="zh">
-              不支持预览时，先说明限制，让用户选择其他打开方式，再提供相应的链接或下载。核实后才能说已打开或已保存。
-            </p>
-            <p>
-              In Codex, Cursor, Claude Code or another app with local access, check only the known Zoo folder or
-              <code>~/Zoo</code>. Never search Downloads, scan other folders or overwrite files.
-            </p>
-            <ol>
-              <li>
-                Before downloading or running the kit, run <code>node --version</code> on the user’s computer. Use
-                only an existing Node.js 24. Never install or upgrade anything or change the environment. If
-                Node.js 24 is missing, you can’t run commands locally, or launch fails, go straight to step 3.
-              </li>
-              <li>
-                With Node.js 24, reuse the extracted kit. For a first run, download and inspect
-                <a href="https://zoo.voce.chat/capi/capi.zip">capi.zip</a>, then extract into a new dedicated
-                folder, preferably <code>~/Zoo</code>. Read <code>AGENTS.md</code>. Run
-                <code>node edit.mjs show</code>, then <code>node launch.mjs</code>. Older kits without the
-                launcher use <code>node run.mjs --offline</code>. Keep the viewer running and use the printed
-                <code>127.0.0.1</code> URL. Skip step 3.
-              </li>
-              <li>
-                If local files are inaccessible, use the in-chat options above. Otherwise reuse the kit’s
-                <code>Zoo.html</code> or <code>~/Zoo/Zoo.html</code>. If absent,
-                <a href="https://zoo.voce.chat/Zoo.html">download Zoo.html</a> directly into a dedicated writable
-                Zoo folder. For edits, return JSON to paste into Zoo.
-              </li>
-            </ol>
-            <p lang="zh">
-              只检查已知的 Zoo 文件夹或 <code>~/Zoo</code>，不要搜索「下载」目录、扫描其他文件夹或覆盖文件。
-              下载或运行套件前，先在用户电脑上执行 <code>node --version</code>。只使用已有的 Node.js 24。
-              不要安装或升级任何软件，不要修改运行环境。已有 Node.js 24 时，按上面的命令复用或启动套件。
-            </p>
-            <p lang="zh">
-              版本不符、无法执行本机命令或启动失败时，切换到单文件版。无法访问本机文件时，按上方说明在对话中预览。
-              否则复用套件中的 <code>Zoo.html</code> 或 <code>~/Zoo/Zoo.html</code>。没有时直接<a
-                href="https://zoo.voce.chat/Zoo.html"
-                >下载 Zoo.html</a
-              >
-              到可写的 Zoo 专用文件夹。修改时返回 JSON，由用户粘回 Zoo。
-            </p>
-            <p>
-              Open the local URL or file in the AI app’s visible built-in browser or preview if supported. Reuse
-              that tab for edits. Don’t launch an external browser or send a remote sandbox address.
-            </p>
-            <p lang="zh">
-              支持时在当前 AI 应用内用户可见的浏览器或预览窗口打开本机地址或文件，后续修改沿用同一个标签页。
-              不要启动外部浏览器或发送远程沙盒的本机地址。
-            </p>
-            <p>
-              In the local viewer, refreshing the same tab restores the draft. The user can tap Save or close the
-              preview to discard it. Each edition saves separately. On mobile or for a web request,
-              <a href="https://zoo.voce.chat/start">open Zoo on the web</a> in the built-in browser if available.
-            </p>
-            <p lang="zh">
-              本机版刷新原标签页会恢复草稿。用户点「保存」保留修改，关闭预览放弃草稿。各版本分别保存。
-              手机用户或选择<a href="https://zoo.voce.chat/start">网页版</a>的用户优先用应用内浏览器打开。
-            </p>
-            <p>
-              <a href="https://zoo.voce.chat/zoo-prompt.en.md">English guide</a> ·
-              <a href="https://zoo.voce.chat/zoo-prompt.md">中文指南</a>
-            </p>
-          </details>
-        </article>
-      </div>
+    <nav>
+      <a href="/">Zoo</a>
+      <a href="#zh">中文</a>
+      <a href="/start.en.md">English Markdown</a>
+      <a href="/start.zh.md">中文 Markdown</a>
+    </nav>
+    <main id="start-guide">
+      <article lang="en"><!-- guide-en --></article>
+      <pre><code id="preview"><!-- preview --></code></pre>
+      <article id="zh" lang="zh"><!-- guide-zh --></article>
+      <a href="#preview" lang="zh">查看上方的 HTML 预览代码</a>
     </main>
+    <footer><a href="/zoo-prompt.en.md">Editing guide</a> · <a href="/zoo-prompt.md">编辑指南</a></footer>
   </body>
 </html>

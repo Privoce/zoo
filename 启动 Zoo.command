@@ -1,34 +1,26 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-# The standalone edition needs neither a runtime nor a package install.
-if [[ ! -d node_modules || "$(node --version 2>/dev/null)" != v24.* ]] ||
-   ! node -e 'for (const name of [...Object.keys(require("./package.json").dependencies), "esbuild"]) require.resolve(name)' >/dev/null 2>&1; then
-  for edition in dist/Zoo.html Zoo.html; do
-    if [[ -f "$edition" && -r "$edition" ]]; then
-      exec open "$edition"
-    fi
-  done
-  exec open "https://zoo.voce.chat/Zoo.html"
+
+# Keep the same file URL across launches, even after a new build.
+for edition in Zoo.html dist/Zoo.html; do
+  if [[ -f "$edition" && -r "$edition" ]]; then
+    exec open "$edition"
+  fi
+done
+
+# First launch from a source checkout without a build. Never replace a user's file.
+if [[ -e Zoo.html || -L Zoo.html ]]; then
+  print -u2 '无法打开 Zoo.html，请检查文件权限。'
+  exit 1
 fi
-port="${PORT:-4321}"
-url="http://127.0.0.1:$port"
-zoo_ready() {
-  curl --max-time 1 -fsS "$url/health" 2>/dev/null | grep -q '"service":"zoo"'
-}
-if zoo_ready; then
-  open "$url"
-  exit 0
+download=$(mktemp .Zoo.XXXXXXXX)
+trap 'rm -f "$download"' EXIT
+if ! curl -q -fsSL --proto '=https' --max-time 90 https://zoo.voce.chat/Zoo.html > "$download" ||
+   ! grep -qF '<title>Zoo</title>' "$download" ||
+   [[ "$(tail -n 1 "$download")" != '</html>' ]]; then
+  print -u2 '首次打开需要下载 Zoo.html，请联网后重试。'
+  exit 1
 fi
-(
-  for interval in {1..30}; do
-    sleep 0.3
-    if zoo_ready; then
-      open "$url"
-      break
-    fi
-  done
-) &
-echo "在浏览器中打开 Zoo。关闭此窗口或按 Control+C 停止服务。"
-exec node src/server.js
+mv -n "$download" Zoo.html
+open Zoo.html

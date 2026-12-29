@@ -1,3 +1,4 @@
+import { exportSave } from './export-save.js'
 import { field, fieldFrameRate, petOnMove } from './field.js'
 import { press, paper } from './press.js'
 import { language, L } from './i18n.js'
@@ -8,14 +9,33 @@ const button = document.querySelector('button')
 const label = button.querySelector('span')
 const instruction = document.getElementById('instruction')
 const prompt = document.getElementById('prompt')
-prompt.textContent = setupPrompt()
+const copyPreview = document.getElementById('copy-preview')
+const example = document.getElementById('preview')
+// A shared creator link can preview an animal inside the local file.
+const handle = new URLSearchParams(location.hash.slice(1)).get('creator')
+const creator = window.zooSnapshot?.directory?.find((entry) => entry.author.handle === handle)
+prompt.textContent =
+  setupPrompt() +
+  (creator
+    ? L(
+        '\nIn this file, preview #creator=' + handle + ' without adopting.',
+        '\n请在这个文件内预览 #creator=' + handle + '，不要自动领养。',
+      )
+    : '')
 document.documentElement.lang = language()
 if (language() === 'zh') {
   document.title = 'Zoo · 在 AI 对话里开启你的动物园'
   document.querySelector('h1').textContent = '开启你的动物园'
   instruction.textContent = '复制提示词，粘贴到 AI 对话里发送。'
   label.textContent = '复制提示词'
-  document.getElementById('apps').textContent = '试试 Codex、Cursor 或 Claude Code。'
+  document.getElementById('apps').textContent = '试试 ChatGPT、Codex、Cursor 或 Claude Code。'
+  document.querySelector('summary').textContent = '对话里打不开文件？'
+  document.getElementById('file-help').textContent =
+    '请让 AI 复用或获取一份可编辑的 Zoo.html 文件，直接在当前应用内预览。无需启动服务、外部浏览器或粘贴 Markdown。'
+  document.getElementById('read-guide').textContent = '启动指南'
+  document.getElementById('preview-help').textContent =
+    '如果 ChatGPT 无法读取链接，把下方离线 HTML 粘贴到对话中，支持时选择「预览」。这个简版可以修改猫的名字和颜色。'
+  copyPreview.textContent = '复制离线预览'
   document.getElementById('by').textContent = 'Zoo 来自 '
   document.getElementById('source').textContent = '开源'
   document.getElementById('local').textContent = '你的 Zoo 代码由你自己的 AI 在本机运行，不由我们运行。'
@@ -56,6 +76,24 @@ button.addEventListener('click', async () => {
   }
 })
 button.disabled = false
+exportSave(document.getElementById('old-save'))
+
+// Include the example in the copied text so even a chat without browsing
+// can render the two animals. Keep it separate from the full file workflow.
+copyPreview.addEventListener('click', async () => {
+  const request = L(
+    'Preview this small editable Zoo HTML here. Keep it offline and stay in this chat.',
+    '请在当前对话中直接预览这份可编辑的精简版 Zoo HTML。保持离线，不要打开外部浏览器。',
+  )
+  try {
+    await navigator.clipboard.writeText(request + '\n```html\n' + example.textContent + '\n```')
+    copyPreview.textContent = L('Copied', '已复制')
+  } catch {
+    example.parentElement.focus()
+    window.getSelection().selectAllChildren(example)
+    copyPreview.textContent = L('Copy the selected HTML', '请复制选中的 HTML')
+  }
+})
 
 const animals = document.getElementById('animals')
 const pair = ['zoo-milo', 'suhan1996'].map(

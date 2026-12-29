@@ -1,10 +1,10 @@
 # Draw a character for Zoo
 
-[Visit the gallery](https://zoo.voce.chat/viewer.html?gallery) · [Milo the British Shorthair](https://zoo.voce.chat/capi/milo.js) · [Vela](../examples/characters/vela.js) · [Yuzu the ginger tabby](../examples/characters/yuzu.js)
+[Open Zoo.html](local.md) · [Milo the British Shorthair](../examples/characters/milo.js) · [Vela](../examples/characters/vela.js) · [Yuzu the ginger tabby](../examples/characters/yuzu.js)
 
 Every animal shares one p5.js canvas. Zoo places each character, animates the scene and draws the labels. Zoo generates Milo from its blue British Shorthair template (`ZOO/1`). Vela and Yuzu use custom drawings (`ZOO/2`). Follow their example to define your animal’s silhouette and movement.
 
-Open [My character](https://zoo.voce.chat/viewer.html?mine) and select **Choose a starter**. Pick an animal and choose **Copy to edit this look**. Paste the prompt into your current AI chat. Paste each reply back into the open preview to see your changes. In the desktop Zoo folder, Codex or Claude Code can send each revision straight to the preview. Choose **Save** to keep the result or **Use as is** to keep an unchanged starter. Adoptions stay in place.
+Open your full `Zoo.html` in your AI app. The temporary offline chat preview supports only the cat’s name and color. In the full file, go to **Settings → My character → Choose a starter**. Pick an animal and choose **Use as is** or **Copy to edit this look**. Paste the prompt into chat and describe the change. Adoptions stay in place.
 
 Open the animal’s **•••** menu to export the drawing as a p5.js sketch.
 
@@ -26,20 +26,16 @@ function drawAnimal(p, z) {
 }
 ```
 
-- **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. Open the [gallery](https://zoo.voce.chat/viewer.html?gallery) to preview the three bundled sketches. Leaving the gallery keeps the ones you adopted.
-- **Change your animal in chat.** Choose **My character → Edit → Copy prompt**. Only your own animal shows **Edit**. Paste the prompt into your AI chat and describe the change. Open the preview link in the same browser. In Zoo.html, paste the reply back into Zoo. Refine the preview and press **Save** when you’re ready.
+- **Try a visitor.** Drag the file onto the Zoo canvas to add a read-only visitor. This leaves your own animal and adoptions unchanged.
 - **Work in the p5 editor.** Choose **••• → Export .js** on the animal to get a complete p5.js 1.x sketch. Paste the whole file into the editor. For a `ZOO/2` sketch, edit the function above `// ZOO:PLAYER`. Zoo ignores the player when importing. The exported player uses the name and color from the last export. Re-export after editing the header to update the player.
 
-## Edit in a local folder
+## Edit in Zoo.html
 
-On your computer, open the extracted Zoo folder in Codex or Claude Code. Choose **My character → Edit → Copy desktop prompt**. Its `AGENTS.md` and `CLAUDE.md` guide the assistant. Ask for a change in plain language. With Node.js 24, Zoo can preview and save offline without installing packages. Your AI client may still use a cloud model.
+Ask your assistant to edit the animal directly and reload `Zoo.html` in the same app or return the revised attachment. Near the top of the file, find `<script type="application/json" id="zoo-data">`. Change only the requested fields in `pet`, preserve `subscriptions` and all other data, and escape every `<` inside the JSON as `\u003c`. Keep the surrounding code intact.
 
-On your phone, open [Zoo](https://zoo.voce.chat/start) in a browser. Copy the prompt from **My character → Edit** and paste it into chat. Open the preview link in that browser to preview and save. The phone browser and your computer’s folder have separate saves.
+To start from the animal you see, choose **My character → Edit → Copy prompt** and paste it into chat. For a preview without changing the file, put the assistant’s JSON into **Paste reply** and choose **Preview**. Include earlier unsaved changes. After a rename and recolor, the reply might be `{"name":"Iris","color":"#9025ce"}`. Leave out unchanged fields to preserve a custom sketch.
 
-1. Run `node edit.mjs show` to read and validate `mine.js` as data. Never execute it to inspect the drawing.
-2. Run `node run.mjs --offline` and keep it running. Use the address it prints, or reuse the viewer already running from this folder.
-3. Pass a JSON object with all unsaved changes on standard input to `node edit.mjs preview http://127.0.0.1:PORT/`. Replace `PORT` with the actual port. For example, after a rename and a recolor, send `{"name":"Iris","color":"#9025ce"}`. Leave out unchanged fields so a custom sketch survives.
-4. Open the returned local URL, including `?offline=1`. Only the owner presses **Save**. Run `node edit.mjs show` again to verify the saved animal.
+**Save** keeps this preview separately in the current browser profile. Reopen the same file in that profile to see it again. Zoo works offline, though a cloud AI service needs an internet connection.
 
 ## Submit your drawing
 
@@ -49,11 +45,11 @@ Choose **My character → Ready to publish?**, enter your public display name an
 
 ## Adopt an animal
 
-Every time you open [Settings → Adopt an animal](https://zoo.voce.chat/viewer.html?library), Zoo checks the latest approved public catalog over HTTPS. This works in downloaded copies too. The request is the same for everyone and carries no credentials or personal data. Offline, Zoo uses the local catalog. **Adopt** and **Remove from my Zoo** affect only your own canvas. Capybara is the only default adoption.
+Every time you open **Settings → Adopt an animal**, Zoo checks the latest approved public catalog over HTTPS. The request is the same for everyone and carries no credentials or personal data. Offline, Zoo uses the local catalog. **Adopt** and **Remove from my Zoo** affect only your own canvas. Capybara is the only default adoption.
 
-If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt [Han Su’s original Milo](https://zoo.voce.chat/@zoo-milo) alongside it.
+If you still have the default Milo, the Library marks him **Yours** and shows just one Milo on the canvas. Once you customize your animal, you can adopt Han Su’s original Milo alongside it.
 
-Your browser and local Zoo folder keep separate choices. A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
+A file import stays a local snapshot. Importing a drawing gives no permission to publish someone else's work.
 
 ## The drawing space
 

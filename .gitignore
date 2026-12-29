@@ -6,6 +6,8 @@ data/
 test-results/
 
 /Zoo-v*.zip
+/Zoo.html
+/.Zoo.*
 
 /references/
 

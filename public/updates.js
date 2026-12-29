@@ -1,8 +1,8 @@
-import { inChatPreview, site } from './origins.js'
+import { inChatPreview, localDocument, site } from './origins.js'
 
 const interval = 10 * 60 * 1000
 const local =
-  location.protocol === 'file:' ||
+  localDocument() ||
   document.documentElement.hasAttribute('data-kit') ||
   Boolean(document.querySelector('script[src="./mine.js?edit"]'))
 const bundled = (window.zooBaseRelease ??= window.zooRelease)

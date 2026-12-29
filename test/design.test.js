@@ -8,6 +8,7 @@ import {
   offlinePrompt,
   readDesign,
   readReply,
+  starterPrompt,
   validateDesign,
 } from '../public/design.js'
 import { starterAnimal } from '../public/starter.js'
@@ -56,16 +57,26 @@ test('Edit carries only the personal drawing into chat', () => {
   )
 })
 
-test('web edits favor a personal local copy and keep the original web origin as fallback', () => {
+test('web edits stay in the same web Zoo without launching a local service', () => {
   for (const viewer of [undefined, 'https://zoo.voce.chat', 'https://zoo-mcp-library.vercel.app']) {
     const text = editPrompt(starterAnimal, { viewer })
-    const fallback = (viewer ?? 'https://zoo.voce.chat') + '/start#design=1'
-    assert.ok(text.includes(fallback))
-    assert.ok(text.includes('https://zoo.voce.chat/start.en.md'))
-    assert.match(text, /Don’t install or upgrade anything/)
-    assert.match(text, /node edit\.mjs preview/)
-    assert.ok(text.indexOf('node edit.mjs preview') < text.indexOf(fallback))
-    assert.doesNotMatch(text, /viewer\.html/)
+    assert.ok(text.includes((viewer ?? 'https://zoo.voce.chat') + '/start#design=1'))
+    assert.doesNotMatch(text, /viewer\.html|node |127\.0\.0\.1|localhost|start\.(en|zh)\.md/i)
+  }
+})
+
+test('both file edits target the open Zoo tab without copying its path or starting a server', (t) => {
+  globalThis.location = new URL('file:///private-path/Zoo.html')
+  t.after(() => delete globalThis.location)
+  for (const prompt of [offlinePrompt(starterAnimal), starterPrompt(starterAnimal)]) {
+    assert.match(prompt, /open Zoo\.html tab/)
+    assert.match(prompt, /id="zoo-data"/)
+    assert.match(prompt, /Replace only pet/)
+    assert.ok(prompt.includes('\\u003c'))
+    assert.match(prompt, /#design=1/)
+    assert.match(prompt, /JSON for me to paste/)
+    assert.doesNotMatch(prompt, /private-path|file:|https?:|localhost|node |127\.0\.0\.1/i)
+    assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)), starterAnimal)
   }
 })
 

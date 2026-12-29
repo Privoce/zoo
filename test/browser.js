@@ -390,7 +390,6 @@ function chatGuides(zh = false) {
       action: zh ? '编辑' : 'Edit',
       title: zh ? '编辑动物' : 'Edit character',
       id: 'edit',
-      tool: /node edit\.mjs preview/,
     },
     { action: publish, title: publish, id: 'publish' },
     { action: share, title: share, id: 'share' },
@@ -492,7 +491,7 @@ async function chatActions(page, animal, zh = false) {
   const suffix = zh ? '-zh' : page.viewportSize().width < 600 ? '-mobile' : ''
   page.on('request', track)
   const expected = animal.sketch ? { ...animal, sketch: animal.sketch.replace(/^\/\/.*\n/, '') } : animal
-  for (const { action, title, id, tool } of chatGuides(zh)) {
+  for (const { action, title, id } of chatGuides(zh)) {
     const previous = await page.evaluate(() => window.copied)
     // Test both ends of the full-width rows. Touch the arrow on mobile.
     const row = await label(page, action)
@@ -513,7 +512,7 @@ async function chatActions(page, animal, zh = false) {
       await click(page, copy)
       await label(page, zh ? '粘贴到 AI 对话中' : 'Paste into your AI chat')
       const prompt = await page.evaluate(() => window.copied)
-      assert.match(prompt, tool)
+      assert.doesNotMatch(prompt, /node |127\.0\.0\.1|localhost|start\.(en|zh)\.md/i)
       assert.doesNotMatch(prompt, /creator_suhan1996|creator_zoo-|zoo_(web|mcp|hook)_/)
       assert.ok(prompt.includes('https://zoo.voce.chat/start#design=1'))
       assert.doesNotMatch(prompt, /viewer\.html/)
@@ -636,7 +635,7 @@ function promptLaunch(message, zh = false) {
     setupPrompt((english, chinese) => (zh ? chinese : english)),
   )
   const link = message.split('\n').at(-1)
-  assert.equal(link, startURL + (zh ? '.zh.md' : '.en.md'))
+  assert.equal(link, (zh ? '指南 ' : 'Guide ') + startURL)
 }
 
 async function invite(page, native, zh = false) {
@@ -644,7 +643,7 @@ async function invite(page, native, zh = false) {
   const copy = zh ? '复制提示词' : 'Copy prompt'
   await label(page, zh ? '分享 Zoo' : 'Share Zoo')
   await label(page, copy)
-  await label(page, startURL + (zh ? '.zh.md' : '.en.md'))
+  await label(page, /zoo\.voce\.chat\/start/)
   const last = await label(page, zh ? '复制链接' : 'Copy link')
   assert.ok(last.y + last.h / 2 < page.viewportSize().height, 'Sharing actions fit beneath the invitation')
   await surface(page)
@@ -773,6 +772,12 @@ async function copyStarter(page, name, zh = false) {
   assert.equal(await page.evaluate(() => window.draft), undefined)
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
 
+  await page.locator('summary').click()
+  await page.locator('#copy-preview').click()
+  const offline = await page.evaluate(() => window.copied)
+  assert.ok(offline.includes(readFileSync('examples/chat-preview.html', 'utf8').trim()))
+  assert.doesNotMatch(offline, /https?:|localhost|127\.0\.0\.1/)
+
   // Browsers that block clipboard access still allow copying the exact same text by hand.
   await page.reload()
   await page.evaluate(() => {
@@ -798,11 +803,18 @@ async function landing(width, height, name) {
   await mockClipboard(page)
   await mockShare(page, width < 600 ? 'supported' : 'absent')
   await copyStarter(page, name)
-  // The direct web fallback remains available independently of the homepage.
+  // Chat clients reading ordinary HTML get the guide and example without another fetch.
   const launch = base + new URL(startURL).pathname
   await page.goto(launch)
-  await home(page)
+  await page.locator('#start-guide').waitFor()
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.equal(
+    await page.locator('#preview').textContent(),
+    readFileSync('examples/chat-preview.html', 'utf8').trim(),
+  )
   assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
+  await page.goto(base + '/viewer.html')
+  await home(page)
   await openSettings(page)
   await click(page, 'My character')
   await click(page, 'Choose a starter')
@@ -811,7 +823,7 @@ async function landing(width, height, name) {
   await click(page, 'Use as is')
   await label(page, 'Edit')
   await label(page, 'Lumi')
-  await page.goto(launch)
+  await page.goto(base + '/viewer.html')
   await home(page, ['Capybara', 'Lumi'])
   await page.reload()
   await home(page, ['Capybara', 'Lumi'])
@@ -828,7 +840,7 @@ async function landing(width, height, name) {
   // Preview a reply from an ordinary chat without installing anything.
   const example = new URL(prompt.match(/\]\((https:\/\/[^)]+#design=1[^)]*)\)/)[1])
   assert.equal(example.origin, 'https://zoo.voce.chat')
-  await page.goto(base + example.pathname + example.hash)
+  await page.goto(base + '/viewer.html' + example.hash)
   await label(page, 'Pip')
   await label(page, 'Save')
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Lumi')
@@ -838,7 +850,8 @@ async function landing(width, height, name) {
   await home(page, ['Capybara', 'Pip'])
   await page.goto(base + '/mcp')
   assert.equal(page.url(), base + '/start')
-  await home(page, ['Capybara', 'Pip'])
+  await page.locator('#start-guide').waitFor()
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['zoo:local:v1']).pet.name), 'Pip')
   await page.goto(base + '/@' + founder.author.handle)
   await settingsLink(page, 'Adopt an animal', 'library')
   for (const name of ['Capybara', 'Milo', 'Vela', 'Yuzu']) await label(page, name)
@@ -887,11 +900,9 @@ async function languages() {
   }
 
   await copyStarter(page, 'locale-home-zh', true)
-  const launch = base + new URL(startURL).pathname
-  await page.goto(launch)
+  await page.goto(base + '/viewer.html')
   await home(page)
   await check('zh', '设置', null)
-  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), null)
   await switchTo('English')
   await check('en', 'Settings', 'en')
   await page.goto(base)
@@ -1172,7 +1183,7 @@ async function narrowKeyboard() {
   await nextPaint(page)
   await page.keyboard.press('Escape')
   await home(page)
-  for (const [index, { action, title, id, tool }] of chatGuides().entries()) {
+  for (const [index, { action, title, id }] of chatGuides().entries()) {
     await openPet(page, 'Milo')
     for (let i = 0; i <= index + 1; i++) {
       await page.keyboard.press('Tab')
@@ -1204,7 +1215,7 @@ async function narrowKeyboard() {
     await photo(page, id + '-chat-narrow')
     await page.keyboard.press('Enter')
     await label(page, 'Paste into your AI chat')
-    assert.match(await page.evaluate(() => window.copied), tool)
+    assert.ok((await page.evaluate(() => window.copied)).includes('https://zoo.voce.chat/start#design=1'))
     await page.keyboard.press('Escape')
     await label(page, '•••')
     await page.keyboard.press('Escape')
@@ -1407,7 +1418,7 @@ async function renameDrawing() {
     ['Bunny', '月亮'],
   ]) {
     // First load the link from chat, then navigate via a same-page hash.
-    await page.goto(base + '/start#design=1&name=' + encodeURIComponent(name))
+    await page.goto(base + '/viewer.html#design=1&name=' + encodeURIComponent(name))
     await label(page, name)
     assert.deepEqual(await saved(), { ...pet, name: before })
     if (name === 'Bunny') {
@@ -1964,6 +1975,9 @@ async function artists() {
   const code = await exportExample('Vela')
   await home(page, ['Capybara', 'Milo', 'Vela', 'Yuzu'])
   await openLibrary(page)
+  // The gallery action follows all published animals and may be below the fold.
+  await page.mouse.move(1100, 500)
+  await page.mouse.wheel(0, 10000)
   await click(page, 'Leave gallery')
   await home(page)
   // A custom drawing arriving from chat is a preview until the owner saves it.

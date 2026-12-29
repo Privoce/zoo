@@ -1,69 +1,100 @@
-// Run the exact starter block in an opaque preview, with no real network or storage.
+// Run the exact starter block offline, in an opaque frame with no storage.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { site } from '../public/origins.js'
 
-const dist = (name) => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8')
-const block = (lang) => dist('start.' + lang + '.md').match(/```html\n([\s\S]*?)\n```/)[1]
-const html = block('en')
-assert.equal(block('zh'), html)
-const host = 'https://chat-preview.test/'
-const script = site + '/chat.js'
-const code = dist('chat.js')
+const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8')
+const html = read('examples/chat-preview.html').trim()
+if (!process.argv.includes('--example-only')) {
+  for (const lang of ['en', 'zh']) {
+    const guide = read('dist/start.' + lang + '.md')
+    assert.equal(guide.match(/```html\n([\s\S]*?)\n```/)?.[1], html, lang + ' preview differs from example')
+  }
+}
+const json = html.match(/<script type="application\/json" id="zoo-data">([\s\S]*?)<\/script>/)[1]
+const data = JSON.parse(json)
+assert.deepEqual(data, {
+  pet: { name: 'Milo', species: 'cat', color: '#8297b1' },
+  subscriptions: { creator_suhan1996: 'adopt' },
+})
+function edit(patch) {
+  const revised = { ...data, pet: { ...data.pet, ...patch } }
+  return html.replace(json, () => JSON.stringify(revised).replaceAll('<', '\\u003c'))
+}
+
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
 try {
-  for (const blocked of [false, true]) {
-    const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce' })
+  for (const mobile of [false, true]) {
+    const viewport = mobile ? { width: 375, height: 700 } : { width: 780, height: 580 }
+    const page = await browser.newPage({ viewport, offline: true, isMobile: mobile, hasTouch: mobile })
     page.setDefaultTimeout(6000)
     const errors = []
-    const requests = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('popup', () => errors.push('Unexpected popup'))
     await page.context().route('**/*', (route) => {
-      const url = route.request().url()
-      requests.push(url)
-      if (blocked || url !== script) return route.abort()
-      return route.fulfill({
-        contentType: 'text/javascript',
-        headers: { 'Access-Control-Allow-Origin': '*' },
-        body: code,
-      })
+      errors.push('Unexpected request ' + route.request().url())
+      return route.abort()
     })
-    await page.route(host, (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: '<iframe sandbox="allow-scripts" width="780" height="580" srcdoc="<main></main>"></iframe>',
-      }),
+    const host = 'https://chat-preview.test/'
+    await page.route(
+      host,
+      (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body:
+            '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+            '<iframe sandbox="allow-scripts" style="position:fixed;inset:0;width:100%;height:100%;border:none"></iframe>',
+        }),
+      { times: 1 },
     )
     await page.goto(host)
-    // Attach request interception to the isolated frame before it loads the block.
-    await page.locator('iframe').evaluate((el, source) => {
-      el.srcdoc = source
-    }, html)
     const frame = page.frameLocator('iframe')
-    if (blocked) {
-      for (const name of ['Milo', 'Capybara']) await frame.getByText(name).waitFor()
-      assert.equal(await frame.locator('a[href]').count(), 0)
-    } else {
-      await frame.getByRole('application', { name: 'Milo (yours), Capybara' }).waitFor()
-      const canvas = frame.locator('canvas')
-      assert.equal(await canvas.count(), 1)
-      assert.ok(
-        await canvas.evaluate((el) => {
-          const data = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
-          const colors = new Set([0x8297b1, 0xd9975e])
-          for (let i = 0; i < data.length && colors.size; i += 4)
-            colors.delete((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
-          return !colors.size
-        }),
-        'The preview paints both animals',
-      )
-      await canvas.press('Shift+Tab')
-      await canvas.press('Enter')
-      await frame.locator('canvas[aria-label="Settings"][aria-description]').waitFor()
+    const show = async (source, name, color) => {
+      await page.locator('iframe').evaluate((el, text) => {
+        el.srcdoc = text
+      }, source)
+      const pet = frame.getByRole('button', { name, exact: true })
+      await pet.waitFor()
+      const capybara = frame.getByRole('button', { name: 'Capybara', exact: true })
+      for (const [button, expected] of [
+        [pet, color],
+        [capybara, 'rgb(217, 151, 94)'],
+      ]) {
+        const svg = button.locator('svg')
+        const box = await svg.boundingBox()
+        assert.ok(box.width > 125 && box.height > 125)
+        assert.ok(box.x >= 0 && box.x + box.width <= viewport.width)
+        assert.ok(box.y >= 0 && box.y + box.height <= viewport.height)
+        assert.equal(
+          await svg
+            .locator('path')
+            .first()
+            .evaluate((el) => getComputedStyle(el).fill),
+          expected,
+        )
+      }
+      assert.equal(await frame.locator('a,iframe,img,script[src]').count(), 0)
     }
-    assert.deepEqual(requests, [script])
+
+    await show(html, 'Milo', 'rgb(130, 151, 177)')
+    for (const button of await frame.getByRole('button').all()) {
+      assert.equal(await button.locator('g').evaluate((el) => getComputedStyle(el).animationName), 'blink')
+      if (mobile) await button.tap()
+      else await button.click()
+      assert.ok(await button.locator('svg').evaluate((el) => el.getAnimations().length > 0))
+    }
+
+    await show(edit({ name: '栗子', color: '#ffd93d' }), '栗子', 'rgb(255, 217, 61)')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const label = '</script><img src=x>'
+    await show(edit({ name: label, color: 'none' }), label, 'rgb(130, 151, 177)')
+    assert.equal(
+      await frame
+        .locator('g')
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName),
+      'none',
+    )
     assert.deepEqual(
       page.frames().map((f) => f.url()),
       [host, 'about:srcdoc'],
@@ -71,7 +102,7 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Chat preview passed sandboxed p5, Settings and blocked-network fallback checks.')
+  console.log('Chat preview passed offline desktop, touch and JSON edit checks.')
 } finally {
   await browser.close()
 }

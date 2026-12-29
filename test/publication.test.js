@@ -32,14 +32,20 @@ test('both invitations use one local launch request and the matching guide URL',
     assert.equal(
       request,
       translate(
-        'Set up my local Zoo in this app’s preview. No external browser.',
-        '请在当前应用内预览我的本地 Zoo，不要打开外部浏览器。',
+        'Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.',
+        '请将 https://zoo.voce.chat/Zoo.html 保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。',
       ),
     )
-    assert.doesNotMatch(request, /Node\.js|Zoo\.html|install|upgrade|安装|升级/)
-    assert.deepEqual(links, ['https://zoo.voce.chat/start.' + translate('en', 'zh') + '.md'])
+    assert.doesNotMatch(request, /Node\.js|install|upgrade|安装|升级/)
+    assert.ok(request.includes('https://zoo.voce.chat/Zoo.html'))
+    assert.deepEqual(links, [translate('Guide ', '指南 ') + 'https://zoo.voce.chat/start'])
     assert.ok(readme.includes('\n' + text + '\n'))
-    assert.ok(home.includes(text.replace('\n', '<br />')))
+    assert.ok(
+      home
+        .replace(/\s+/g, ' ')
+        .replace(/\s*<br \/>\s*/g, '\n')
+        .includes(text),
+    )
     assert.doesNotMatch(text, /mcp|token|creator_|zoo_feed_|private|viewer\.html|127\.0\.0\.1|localhost/i)
   }
 })

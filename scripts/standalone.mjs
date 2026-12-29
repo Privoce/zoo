@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { site } from '../public/origins.js'
+import { starterAnimal } from '../public/starter.js'
 
 // A downloaded viewer needs no server, module loader, or network to run.
 // Keep the same p5 app and reviewed feeds as the hosted viewer.
@@ -35,10 +36,21 @@ export function standalone(files) {
     "default-src 'none'; script-src " +
     hashes.join(' ') +
     ` ${site}/runtime/; connect-src ${site}/api/characters ${site}/api/catalog.json ${site}/version.json ${site}/runtime/; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'`
+  // Local edits touch only this inert block, outside the executable script hashes.
+  const data = JSON.stringify({ pet: starterAnimal, subscriptions: { creator_suhan1996: 'adopt' } }).replaceAll(
+    '<',
+    '\\u003c',
+  )
   return read('public/viewer.html')
     .replace(
       '<meta charset="utf-8" />',
-      (match) => match + '\n    <meta http-equiv="Content-Security-Policy" content="' + policy + '" />',
+      (match) =>
+        match +
+        '\n    <meta http-equiv="Content-Security-Policy" content="' +
+        policy +
+        '" />\n    <script type="application/json" id="zoo-data">' +
+        data +
+        '</script>',
     )
     .replace('<script defer src="p5.min.js"></script>', () => p5)
     .replace('<script src="zoo-data.js"></script>', '')

@@ -22,12 +22,11 @@ test('the public start link, static manifest and offline download agree on the b
   })
   const manifest = await (await fetch(base + '/capi/manifest.json')).json()
   assert.equal(manifest.personal.start, base + '/start')
-  assert.equal(manifest.personal.local.check, 'node --version')
-  assert.equal(manifest.personal.local.nodeMajor, 24)
-  assert.equal(manifest.personal.local.fallback, 'Zoo.html')
-  assert.equal(manifest.personal.local.start, 'node launch.mjs')
-  assert.equal(manifest.personal.local.stop, 'node launch.mjs --stop')
-  assert.equal(manifest.personal.local.foreground, 'node run.mjs --offline')
+  assert.deepEqual(manifest.personal.local, {
+    guide: 'AGENTS.md',
+    start: 'Zoo.html',
+    download: manifest.personal.standalone,
+  })
   assert.doesNotMatch(JSON.stringify(manifest), /"mcp":|\/mcp\b/i)
   const start = await fetch(manifest.personal.start)
   assert.equal(start.status, 200)
@@ -35,8 +34,7 @@ test('the public start link, static manifest and offline download agree on the b
   const guide = await start.text()
   for (const hint of [
     manifest.personal.local.start,
-    manifest.personal.local.inspect,
-    'https://zoo.voce.chat/capi/capi.zip',
+    '~/Zoo/Zoo.html',
     'https://zoo.voce.chat/Zoo.html',
     'https://zoo.voce.chat/start',
     'zoo-prompt.en.md',
@@ -44,10 +42,10 @@ test('the public start link, static manifest and offline download agree on the b
   ])
     assert.ok(guide.includes(hint), hint)
   assert.doesNotMatch(guide, /\bMCP\b/i)
-  assert.ok(manifest.instructions.includes('https://zoo.voce.chat/capi/capi.zip'))
-  assert.equal(manifest.personal.library, base + '/viewer.html?library')
-  assert.equal(manifest.personal.viewer, base + '/viewer.html')
-  assert.equal(manifest.personal.chatgptSetup, base + '/viewer.html?chatgpt')
+  assert.ok(manifest.instructions.includes('https://zoo.voce.chat/Zoo.html'))
+  assert.equal(manifest.personal.library, base + '/creators.json')
+  assert.equal(manifest.personal.viewer, base + '/Zoo.html')
+  assert.equal(manifest.personal.chatgptSetup, base + '/start')
   assert.equal(manifest.personal.standalone, base + '/Zoo.html')
   const standalone = await fetch(manifest.personal.standalone)
   assert.equal(standalone.status, 200)
@@ -56,7 +54,7 @@ test('the public start link, static manifest and offline download agree on the b
   assert.ok(html.includes('window.zooSnapshot = '))
   assert.ok(html.includes("default-src 'none'; script-src 'sha256-"))
   assert.ok(!/<script[^>]+\bsrc=/i.test(html))
-  assert.equal(manifest.personal.invite, base + '/viewer.html?invite')
+  assert.equal(manifest.personal.invite, base + '/')
   assert.equal(manifest.author.name, 'Han Su')
   assert.equal(manifest.animal.name, 'Capybara')
   assert.equal(manifest.prompt.minimumGapSeconds, 3600)
@@ -66,7 +64,7 @@ test('the public start link, static manifest and offline download agree on the b
   assert.match(zh.prompt.prompt, /一小时没有新对话/)
   assert.equal(zh.animal.name, manifest.animal.name)
   const files = unzipSync(new Uint8Array(await (await fetch(manifest.download)).arrayBuffer()))
-  assert.equal(Buffer.from(files[manifest.personal.local.fallback]).toString(), html)
+  assert.equal(Buffer.from(files[manifest.personal.local.start]).toString(), html)
   for (const file of [
     ...Object.keys(manifest.files),
     'manifest.json',
@@ -79,16 +77,9 @@ test('the public start link, static manifest and offline download agree on the b
   }
   for (const file of ['AGENTS.md', 'zoo-prompt.en.md', 'zoo-prompt.md']) {
     const instructions = Buffer.from(files[file]).toString()
-    assert.ok(instructions.includes(manifest.personal.local.check), file)
-    assert.ok(
-      instructions.indexOf(manifest.personal.local.check) < instructions.indexOf(manifest.personal.local.start),
-      file,
-    )
-    assert.match(instructions, /Never install or upgrade anything|不要安装或升级任何软件/)
     assert.ok(instructions.includes('~/Zoo/Zoo.html'), file)
-    assert.ok(instructions.includes(manifest.personal.local.start), file)
-    assert.ok(instructions.includes(manifest.personal.local.stop), file)
-    assert.ok(instructions.includes(manifest.personal.local.foreground), file)
+    assert.ok(instructions.includes('https://zoo.voce.chat/Zoo.html'), file)
+    assert.doesNotMatch(instructions, /node (?:--version|\w+\.mjs)|127\.0\.0\.1|localhost|capi\.zip/i, file)
   }
   assert.deepEqual(
     JSON.parse(Buffer.from(files['creators.json'])),

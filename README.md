@@ -1,57 +1,52 @@
 # Zoo
 
-Your Zoo runs on your computer. Start it from your AI chat, or [download Zoo.html](https://zoo.voce.chat/Zoo.html) and open the file offline. On a phone, [open Zoo on the web](https://zoo.voce.chat/start). No Zoo account, plugin or AI subscription required.
+Zoo is one editable HTML file. Ask your AI to open it in the app or [download Zoo.html](https://zoo.voce.chat/Zoo.html) once and use it offline. No Zoo account, plugin or background service is required.
 
-你的动物园在自己的电脑上运行。可以在 AI 对话里启动，也可以[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 后离线打开。手机上可以[打开网页版](https://zoo.voce.chat/start)。无需注册、安装插件或订阅 AI 服务。
+Zoo 是一个可编辑的 HTML 文件。让 AI 在当前应用里打开，或[下载 Zoo.html](https://zoo.voce.chat/Zoo.html) 后离线使用。无需注册、安装插件或保持后台服务运行。
 
 ![Milo 和 Capybara](docs/screens/home.png)
 
 ## Start in chat · 从对话开始
 
-Paste either message into your AI chat. In ChatGPT Desktop, choose **Preview** if the response shows an HTML block. The interactive preview loads Zoo from zoo.voce.chat if permitted. It saves separately and can be temporary. If Preview is unavailable, your assistant should ask before suggesting an external browser.
+Paste either prompt into your AI chat. An assistant with access to your files can reopen the same `Zoo.html` and edit it directly. In ChatGPT on iPhone, Android or desktop, a chat with file tools can return the complete file as an attachment. Keep the latest copy.
 
-In Codex, Cursor or Claude Code with access to your computer, the assistant checks for Node.js 24 first. If it’s missing or the local server won’t start, the assistant uses the single-file Zoo without installing anything.
-
-将下面任意一段粘贴到 AI 对话中。使用桌面版 ChatGPT 时，如果回复显示 HTML 代码块，点「预览」。允许联网时会从 zoo.voce.chat 加载交互式 Zoo。预览单独保存，关闭后可能丢失。若不支持预览，助手会先询问是否改用外部浏览器。
-
-能操作本机的 Codex、Cursor 或 Claude Code 会先检查是否已有 Node.js 24。如果没有或本机服务无法启动，就使用单文件版，无需安装任何软件。
+将下面任意一段提示词粘贴到 AI 对话里。能访问本机文件的助手可以直接打开并编辑同一个 `Zoo.html`。在 iPhone、Android 或桌面版 ChatGPT 中，具备文件工具的对话可以返回完整的 HTML 附件。请保留最新副本。
 
 ```text
-Set up my local Zoo in this app’s preview. No external browser.
-https://zoo.voce.chat/start.en.md
+Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.
+Guide https://zoo.voce.chat/start
 ```
 
 ```text
-请在当前应用内预览我的本地 Zoo，不要打开外部浏览器。
-https://zoo.voce.chat/start.zh.md
+请将 https://zoo.voce.chat/Zoo.html 保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。
+指南 https://zoo.voce.chat/start
 ```
+
+If the chat can only show HTML, choose **Preview** when available. This temporary offline preview lets you change the cat’s name and color. The full `Zoo.html` includes the drawing tools, adoptions and saves described below.
+
+如果对话只能展示 HTML，看到「预览」按钮时点它。临时预览可以离线运行，只能修改猫的名字和颜色。下面的绘图、领养和保存功能需要完整的 `Zoo.html`。
 
 ## Make it yours · 设计你的动物
 
-1. Open **Settings → My character**. Use **Edit → Copy prompt** to edit your animal, or **Choose a starter** to try another one. On a starter, choose **Use as is** or **Copy to edit this look**.
-2. Paste the prompt into your current AI chat and describe a change. Try “Give Bean a lavender coat.”
-3. Keep the same Zoo tab open for previews. The folder edition can update a starter directly. For a web starter or any edit in Zoo.html, paste the reply back into Zoo. Refreshing the same tab restores your draft. Choose **Save** to keep it or close the preview to discard it.
+Try “Give Milo a lavender coat.” Your AI can edit the animal in `Zoo.html` and reload the same preview or return the revised file. To use your current look as the starting point, choose **Settings → My character → Edit → Copy prompt** and paste it into chat. **Choose a starter** lets you try a different animal.
 
-在「设置 → 我的动物」里，点「编辑」复制提示词。想换一只就点「选择初始动物」，然后点「直接使用」或「复制提示词，修改造型」。粘贴到当前 AI 对话，说「把我的动物变成淡紫色」。在原标签页里预览，刷新后草稿仍在。文件夹版可以直接更新初始动物。网页版新建动物或使用单文件版时，把回复粘回 Zoo。满意就点「保存」，关闭预览则放弃草稿。
+告诉 AI「把 Milo 变成淡紫色」。助手可以直接修改 `Zoo.html` 里的动物，刷新原预览或返回修改后的附件。想从当前造型开始，就在「设置 → 我的动物 → 编辑 → 复制提示词」复制提示词并粘贴到对话中。想换一只就点「选择初始动物」。
 
-**Settings → Share Zoo → Copy link** copies [the start link](https://zoo.voce.chat/start). **Copy prompt** lets friends start their own local Zoo. Neither includes your character or saved data.
+For a preview without changing the file, paste the assistant’s JSON into **Paste reply** and choose **Preview** when shown. **Save** keeps this change separately in the current browser profile. Reopen the same file in the same app and profile to see it again. [Older Zoo folders](docs/local.md) can carry over the saved animal and adoptions.
 
-点「设置 → 分享 Zoo → 复制链接」把入口发给朋友，也可以复制提示词，让朋友在自己的电脑上启动 Zoo。
+如果只想预览，把助手的 JSON 放进「粘贴回复」，有「预览」按钮时点它。「保存」会在当前浏览器的用户配置中单独存档。下次用同一应用和用户配置打开原文件。[旧版文件夹](docs/local.md)可以迁移原来的动物和领养记录。
 
-## Play offline · 离线使用
+Use **Settings → Share Zoo** to copy the starting prompt or [setup guide](https://zoo.voce.chat/start) link for friends. Your animal and saves stay private.
 
-- [**Zoo.html**](https://zoo.voce.chat/Zoo.html) — Download this one file on a computer. Open it in a browser and keep it in the same place. 双击打开，离线即可使用。下次用相同浏览器打开原文件。
-- [**Codex / Cursor / Claude Code**](https://zoo.voce.chat/capi/capi.zip) — If you already have Node.js 24, open the extracted folder in your AI app and run `node launch.mjs` for live edits. Otherwise open the included `Zoo.html`. Reuse the same folder next time. 已有 Node.js 24 时，解压后用 AI 打开文件夹，运行上述命令即可实时预览修改。否则直接打开包内的 `Zoo.html`。下次继续使用同一个文件夹。
-
-The folder edition keeps saves in your Zoo folder. Web and single-file saves stay in their original browser. Changing browsers or clearing browser data can hide or erase them. 文件夹版把存档保存在自己的 Zoo 文件夹里。网页版和单文件版分别保存在原浏览器里，切换浏览器或清理数据可能导致存档无法读取。
+「设置 → 分享 Zoo」可以复制启动提示词或[启动指南](https://zoo.voce.chat/start)链接。分享内容里没有你的动物或存档。
 
 [Local setup · 本地操作](docs/local.md) · [English AI guide](public/zoo-prompt.en.md) · [中文 AI 指南](public/zoo-prompt.md)
 
 ## Animals · 领养
 
-Drag an animal to place it. Zoo remembers its position in this browser when you reload or open a profile’s **Meet** link at the same Zoo address. A quick tap opens its details.
+Drag an animal to place it. Zoo remembers the layout when you reopen the same file in the same browser profile. A quick tap opens an animal’s details.
 
-拖动动物就能调整位置。在同一浏览器、同一 Zoo 地址中，刷新页面或从作者主页返回 Zoo 都会保留位置。轻点动物可查看详情。
+拖动动物就能调整位置。用同一浏览器用户配置重新打开原文件时，Zoo 会保留布局。轻点动物可查看详情。
 
 Use the globe at the top of **Settings** to switch languages. Sound is off by default. To hear cats meow and dogs bark, choose the speaker at the top of **Settings** and stroke an animal with the pointer. On a phone, hold for half a second or press firmly on a pressure-sensitive screen. Each species has its own synthesized call that works offline.
 
@@ -67,15 +62,15 @@ Opening **Adopt an animal** immediately checks the latest approved public catalo
 
 ## What leaves the device · 哪些内容会离开设备
 
-While open and online, Zoo checks for a new release every 10 minutes. Zoo applies new versions automatically after you finish editing. The downloaded editions verify and load the latest interface in your browser. Offline, they use the bundled version. All editions validate catalog updates before using them. Updates never overwrite downloaded files.
+While open and online, Zoo checks for updates every 10 minutes. It applies verified updates after you finish editing and leaves the downloaded file intact. Offline, it uses the bundled version.
 
-Everyone requests the same public files over HTTPS. Update checks send no credentials, user identifiers or telemetry. Your saves, edits and adoptions stay on your device. Zoo never submits a character in the background. When you paste a prompt into an AI service or open an external link, that service receives what you share with it.
+Update checks request public files over HTTPS without sending credentials, identifiers, telemetry, saves or adoptions. Zoo never submits a character in the background. Your AI provider receives anything you share in chat, including files. Opening an external link contacts its destination.
 
 **Submitting a new character is optional.** Choose **My character → Ready to publish?**, enter a public author name and choose **Review**. Check the character name, species, color and any drawing code, including comments. Only **Submit for review** sends the card to Zoo. A public GitHub pull request can expose the artwork and its history even if declined. A maintainer decides what joins the Library.
 
-Zoo 打开并联网时，每 10 分钟检查一次新版本。发现新版后，Zoo 会在操作结束后自动刷新。本地版会验证并加载新版界面，离线时使用随附版本。各版本都会先验证目录更新再使用，不会覆盖已下载的本地文件。
+Zoo 打开并联网时，每 10 分钟检查一次更新。编辑结束后自动应用已验证的更新，原文件保持不变。离线时使用文件自带的版本。
 
-所有用户通过 HTTPS 请求相同的公开文件。更新检查不会上传凭据、存档、修改、领养记录、用户标识或使用统计。Zoo 不会在后台投稿。粘贴给 AI 的内容和主动访问的外部链接由相应服务处理。
+更新检查只通过 HTTPS 获取公开文件，不上传凭据、用户标识、使用统计、存档或领养记录。Zoo 不会在后台投稿。你在对话里分享的内容和文件会交给 AI 服务处理。打开外部链接时会访问目标网站。
 
 只有主动投稿新动物才会把作品发送给 Zoo。在「我的动物 → 想发布你的动物吗？」填写公开署名，预览名字、物种、颜色和可选绘图代码，确认后再提交审核。GitHub 上的投稿和历史记录可能在审核前就已公开。由维护者决定是否收录。无需 GitHub 账号。
 

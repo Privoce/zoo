@@ -262,7 +262,7 @@ async function checkPreviewBoundary(endpoint, revision) {
 async function chatEdits() {
   const dir = kit()
   for (const file of ['AGENTS.md', 'CLAUDE.md'])
-    assert.match(readFileSync(join(dir, file), 'utf8'), /edit\.mjs|AGENTS\.md/)
+    assert.match(readFileSync(join(dir, file), 'utf8'), /Zoo\.html|AGENTS\.md/)
   const mine = join(dir, 'mine.js')
   const subscriptions = join(dir, 'subscriptions.js')
   const adopted = localSubscriptions({ creator_suhan1996: 'adopt', 'creator_zoo-yuzu': 'adopt' })

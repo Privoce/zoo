@@ -1,4 +1,4 @@
-import { inChatPreview, site } from './origins.js'
+import { inChatPreview, localDocument, site } from './origins.js'
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
 import { L as message, language } from './i18n.js'
@@ -66,6 +66,7 @@ import { template } from './abilities.js'
 import { edition, playerMarker } from './edition.js'
 
 const key = 'zoo:local:v1'
+const sourceKey = 'zoo:file:v1'
 const founder = 'creator_suhan1996'
 const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
@@ -101,6 +102,31 @@ function validShape(pet) {
     typeof pet.color === 'string' &&
     /^#[\da-f]{6}$/i.test(pet.color)
   )
+}
+
+// Only the inert JSON block is editable. Drawings still pass through the
+// same bounded interpreter as imported sketches and pasted AI replies.
+export function standaloneData(text) {
+  if (typeof text !== 'string' || text.length > 128 * 1024) return
+  try {
+    const data = JSON.parse(text)
+    const { pet, subscriptions } = data
+    if (
+      Object.keys(data).length !== 2 ||
+      !validShape(pet) ||
+      isCreatorName(pet.name) ||
+      Object.keys(pet).some((k) => !['name', 'species', 'color', 'sketch'].includes(k)) ||
+      !subscriptions ||
+      typeof subscriptions !== 'object' ||
+      Array.isArray(subscriptions)
+    )
+      return
+    const selected = adoptions(subscriptions)
+    if (Object.keys(selected).length !== Object.keys(subscriptions).length) return
+    return { pet: upgradeStarter(pet, starterAnimal), subscriptions: selected }
+  } catch {
+    // A partially edited file must not prevent the saved Zoo from opening.
+  }
 }
 
 // Only read the documented RSS fields. No HTML, enclosure or script in an item is executed.
@@ -219,7 +245,7 @@ export function cachedCatalog(storage) {
 export function client({ change, notify, storage = localStorage }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
-  const standalone = location.protocol === 'file:' || inChatPreview()
+  const standalone = localDocument() || inChatPreview()
   const snapshot = window.zooSnapshot
   // Every visitor receives the same reviewed artwork and posts. Adoptions
   // only select entries in memory, including when the device is offline.
@@ -247,20 +273,22 @@ export function client({ change, notify, storage = localStorage }) {
         // A damaged feed must not prevent the other animals or local saves loading.
       }
     }
-  function save() {
-    const data = JSON.stringify(state)
+  function save(target = key, value = state) {
+    const data = JSON.stringify(value)
     try {
-      storage.setItem(key, data)
+      storage.setItem(target, data)
     } catch (error) {
       // A replaceable catalog must never crowd out personal edits or adoptions.
       if (error.name !== 'QuotaExceededError' || !storage.getItem(catalogKey)) throw error
       storage.removeItem(catalogKey)
-      storage.setItem(key, data)
+      storage.setItem(target, data)
     }
   }
   const load = () => {
     try {
-      const stored = JSON.parse(storage.getItem(key))
+      const raw = storage.getItem(key)
+      if (raw === null) return 'empty'
+      const stored = JSON.parse(raw)
       if (
         validShape(stored?.pet) &&
         !isCreatorName(stored.pet.name) &&
@@ -269,9 +297,10 @@ export function client({ change, notify, storage = localStorage }) {
       ) {
         state = stored
         if (!localFiles) state.pet = upgradeStarter(state.pet, starterAnimal)
-        return true
+        return 'loaded'
       }
     } catch {}
+    return 'invalid'
   }
   // A local file has no public ID. Only an unambiguous, complete match can
   // identify the published drawing for a credit or a copy-link action.
@@ -390,7 +419,24 @@ export function client({ change, notify, storage = localStorage }) {
     render()
   }
   async function start({ deferSave = false } = {}) {
-    const returning = load()
+    const saved = load()
+    const file = localDocument()
+    let source
+    if (file && saved !== 'invalid') {
+      const block = document.querySelector('script#zoo-data[type="application/json"]')
+      source = standaloneData(block?.textContent)
+      if (source) {
+        // Compare with the last file version, not the browser save. Editing
+        // one section on disk leaves in-app changes to the other intact.
+        const previous = saved === 'loaded' && standaloneData(storage.getItem(sourceKey))
+        const baseline = previous || fresh()
+        if (!sameAppearance(source.pet, baseline.pet)) state.pet = source.pet
+        const ids = (entries) => Object.keys(entries).sort().join(',')
+        if (ids(source.subscriptions) !== ids(baseline.subscriptions)) state.subscriptions = source.subscriptions
+      } else if (block) {
+        notify(message('Check the zoo-data JSON in Zoo.html.', '请检查 Zoo.html 中的 zoo-data JSON。'))
+      }
+    }
     if (localFiles && window.zooSubscriptions) {
       const stored = window.zooSubscriptions
       if (legacyOptOut(state, stored, window.zooPet)) {
@@ -411,7 +457,17 @@ export function client({ change, notify, storage = localStorage }) {
     }
     // On the landing and start pages, leave a new Zoo in memory until the
     // visitor makes a change. Returning visitors keep their existing Zoo.
-    if (!deferSave || returning) save()
+    // Leave even an unreadable file save intact in case it can be recovered.
+    if (!(file && saved === 'invalid') && (!deferSave || saved === 'loaded')) {
+      save()
+      if (source) {
+        try {
+          save(sourceKey, source)
+        } catch {
+          notify(message('Couldn’t remember this file version.', '无法保存此文件版本。'))
+        }
+      }
+    }
     render()
   }
   async function persist(name, value) {

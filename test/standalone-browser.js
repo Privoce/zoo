@@ -1,12 +1,18 @@
 // Exercise the exact download in a fresh browser profile with no local server.
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { starterAnimal } from '../public/starter.js'
 
 const file = new URL('../dist/Zoo.html', import.meta.url).href
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
+const folder = mkdtempSync(join(tmpdir(), 'zoo-file-'))
 try {
-  const page = await browser.newPage({ locale: 'en-US', offline: true, reducedMotion: 'reduce' })
+  const options = { locale: 'en-US', offline: true, reducedMotion: 'reduce' }
+  let page = await browser.newPage(options)
   page.setDefaultTimeout(6000)
   const errors = []
   const catalogURL = 'https://zoo.voce.chat/api/catalog.json'
@@ -30,7 +36,7 @@ try {
     errors.push('Unexpected dependency ' + route.request().url())
     return route.abort()
   })
-  await page.addInitScript(() => {
+  function observeCanvas() {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: (text) => (window.copied = text) },
     })
@@ -55,7 +61,8 @@ try {
       })
       labels.set(text, { x: point.x / devicePixelRatio, y: point.y / devicePixelRatio })
     }
-  })
+  }
+  await page.addInitScript(observeCanvas)
   async function painted(name) {
     try {
       return await page.waitForFunction((key) => window.frame?.get(key), name)
@@ -71,18 +78,26 @@ try {
     await page.locator('canvas[aria-label="' + names + '"]').waitFor()
     assert.equal(await page.locator('canvas').count(), 1)
   }
+  async function adoptYuzu() {
+    await click('Settings')
+    await click('Adopt an animal')
+    await painted('Couldn’t refresh. Showing saved animals.')
+    // The last gallery row moves below the viewport as new profiles arrive.
+    await page.mouse.move(1100, 500)
+    await page.mouse.wheel(0, 10000)
+    await page.waitForFunction(() => window.frame?.get('Yuzu')?.y < innerHeight - 8)
+    await click('Yuzu')
+    await painted('by')
+    await click('Adopt')
+    await painted('Remove from my Zoo')
+  }
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zoo:local:v1')))
   await page.goto(file)
   await roster('Milo (yours), Capybara')
   assert.deepEqual(errors, [])
   assert.equal(requests, 0)
-  await click('Settings')
-  await click('Adopt an animal')
-  await painted('Couldn’t refresh. Showing saved animals.')
+  await adoptYuzu()
   assert.equal(requests, 1)
-  await click('Yuzu')
-  await click('Adopt')
-  await painted('Remove from my Zoo')
   await page.reload()
   await roster('Milo (yours), Capybara, Yuzu')
   const before = await saved()
@@ -155,7 +170,121 @@ try {
   await painted('Changes last only in this view.')
   assert.deepEqual(errors, [])
   assert.equal(requests, 1, 'local editing, adopting and reloading make no extra requests')
-  console.log('Zoo.html passed offline fallback, local adoption, chat editing, preview and reload.')
+  await page.close()
+
+  // Change only the JSON in a new copy. Its original CSP hashes must still work.
+  const path = pathToFileURL(join(folder, 'Zoo.html'))
+  const defaults = { pet: starterAnimal, subscriptions: { creator_suhan1996: 'adopt' } }
+  const seed = {
+    pet: { name: '小米', species: 'cat', color: '#c4b8ff' },
+    subscriptions: { 'creator_zoo-yuzu': 'follow' },
+  }
+  const html = readFileSync(new URL(file), 'utf8')
+  const start = '<script type="application/json" id="zoo-data">'
+  const marker = start + JSON.stringify(defaults) + '</script>'
+  assert.equal(html.split(marker).length, 2)
+  assert.equal(html.indexOf(marker), html.indexOf('<script'))
+  function edit(data) {
+    const json = typeof data === 'string' ? data : JSON.stringify(data).replaceAll('<', '\\u003c')
+    writeFileSync(
+      path,
+      html.replace(marker, () => start + json + '</script>'),
+    )
+  }
+  edit(seed)
+  const context = await browser.newContext(options)
+  context.setDefaultTimeout(6000)
+  await context.addInitScript(observeCanvas)
+  page = await context.newPage()
+  await page.goto(path.href)
+  await roster('小米 (yours), Yuzu')
+  const imported = { pet: seed.pet, subscriptions: { 'creator_zoo-yuzu': 'adopt' }, imports: [] }
+  assert.deepEqual(await saved(), imported)
+
+  // A local AI can navigate the existing file tab without a helper process.
+  await page.goto(path.href + '#design=1&name=Violet&color=bb77ff')
+  await painted('Violet')
+  assert.equal(page.url(), path.href)
+  await page.reload()
+  await painted('Violet')
+  await painted('Save')
+  assert.deepEqual(await saved(), imported)
+  await click('Save')
+  await roster('Violet (yours), Yuzu')
+  await page.close()
+  page = await context.newPage()
+  await page.goto(path.href)
+  await roster('Violet (yours), Yuzu')
+  const violet = { ...seed.pet, name: 'Violet', color: '#bb77ff' }
+  assert.deepEqual(await saved(), { ...imported, pet: violet })
+
+  // Editing only adoptions on disk preserves the in-app pet. The opposite
+  // holds after the user adopts Yuzu in the viewer and an AI changes the pet.
+  edit({ subscriptions: defaults.subscriptions, pet: seed.pet })
+  await page.reload()
+  await roster('Violet (yours), Capybara')
+  assert.deepEqual((await saved()).pet, violet)
+  await adoptYuzu()
+  const maple = {
+    name: 'Maple',
+    color: '#c98855',
+    species: 'fox',
+    sketch: 'function drawAnimal(p,z){p.fill(z.color);p.circle(0,0,60);if(z.t<2){p.circle(0,5,3)}}',
+  }
+  edit({ ...defaults, pet: maple })
+  await page.reload()
+  await roster('Maple (yours), Capybara, Yuzu')
+  assert.deepEqual((await saved()).pet, maple)
+  const previous = await saved()
+  for (const invalid of ['{"pet":', { pet: { ...maple, sketch: 'alert(1)' }, subscriptions: {} }]) {
+    edit(invalid)
+    await page.reload()
+    await roster('Maple (yours), Capybara, Yuzu')
+    assert.deepEqual(await saved(), previous)
+  }
+  // Undo on disk is a real edit, even when restoring the original defaults.
+  edit(seed)
+  await page.reload()
+  await roster('小米 (yours), Yuzu')
+  edit(defaults)
+  await page.reload()
+  await roster('Milo (yours), Capybara')
+  // A previous single-file version did not keep any file metadata.
+  await page.evaluate((data) => {
+    localStorage.removeItem('zoo:file:v1')
+    localStorage.setItem('zoo:local:v1', JSON.stringify(data))
+  }, previous)
+  await page.reload()
+  await roster('Maple (yours), Capybara, Yuzu')
+  assert.deepEqual(await saved(), previous)
+  edit(seed)
+  await page.evaluate(() => localStorage.setItem('zoo:local:v1', 'incomplete'))
+  await page.reload()
+  await roster('Milo (yours), Capybara')
+  assert.equal(await page.evaluate(() => localStorage.getItem('zoo:local:v1')), 'incomplete')
+  // A chat can display the same complete file in a sandbox without a file URL.
+  const attachment = await browser.newPage(options)
+  attachment.setDefaultTimeout(6000)
+  const host = 'https://attachment.test/'
+  await attachment.route(host, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<iframe sandbox="allow-scripts" width="390" height="700"></iframe>',
+    }),
+  )
+  await attachment.goto(host)
+  const urls = []
+  attachment.on('request', (r) => urls.push(r.url()))
+  await attachment.locator('iframe').evaluate(
+    (el, html) => {
+      el.srcdoc = html
+    },
+    readFileSync(path, 'utf8'),
+  )
+  await attachment.frameLocator('iframe').getByRole('application', { name: '小米 (yours), Yuzu' }).waitFor()
+  assert.deepEqual(urls, [])
+  console.log('Zoo.html passed offline editing, migration, preview, reload, reopen and sandboxed attachment.')
 } finally {
   await browser.close()
+  rmSync(folder, { recursive: true, force: true })
 }

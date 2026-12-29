@@ -7,6 +7,8 @@ docs/
 node_modules/
 examples/sketch.js
 *.zip
+Zoo.html
+.Zoo.*
 .env*
 *.sqlite*
 .npmrc

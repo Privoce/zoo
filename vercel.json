@@ -9,7 +9,21 @@
       "maxDuration": 30
     }
   },
+  "redirects": [{ "source": "/viewer.html", "destination": "/", "permanent": false }],
   "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        { "type": "header", "key": "accept", "value": "text/markdown(.*)" },
+        { "type": "header", "key": "accept-language", "value": "zh(.*)" }
+      ],
+      "destination": "/start.zh.md"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "header", "key": "accept", "value": "text/markdown(.*)" }],
+      "destination": "/start.en.md"
+    },
     {
       "source": "/start",
       "has": [
@@ -31,6 +45,7 @@
     { "source": "/mcp/:id", "destination": "/api/index" }
   ],
   "headers": [
+    { "source": "/", "headers": [{ "key": "Vary", "value": "Accept, Accept-Language" }] },
     {
       "source": "/version.json",
       "headers": [
