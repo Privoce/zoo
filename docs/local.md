@@ -4,9 +4,9 @@
 
 将[启动提示词](../README.md#start-in-chat--从对话开始)粘贴到 AI 对话里并发送。助手会尝试直接在当前应用里展示 Zoo。无需打开外部浏览器、安装软件或启动服务。
 
-1. **本机文件或附件。** 能访问本机的助手会复用已知 Zoo 文件夹里的 `Zoo.html` 或 `~/Zoo/Zoo.html`。仅在文件不存在时才从 `https://zoo.voce.chat/Zoo.html` 获取完整文件。使用过旧版文件夹时请参考下方迁移说明。只能下载和生成附件的助手会把文件发到对话中。请保留最新附件，它不会自动保存到设备上。
-2. **应用内预览。** 助手会立即尝试预览这份文件，能检查画面时会确认动物是否出现。首次使用会看到蓝猫 Milo 和水豚 Capybara。若应用需要你确认，请点「预览」。
-3. **如果看不到动物。** 即使已保存文件，若无法打开或画面空白，助手也会尝试在对话里展示临时预览。启动指南中的离线预览只能修改猫的名字和颜色。如果没有现成文件且无法下载，支持 HTML 的助手也可临时绘制这两只动物。应用若只支持图片，新用户可能会看到初始动物的静态图。这些示例不会覆盖你的存档。纯文字对话无法展示画面，助手会说明限制。
+1. **获取 Zoo。** 首次使用时，助手会从 `https://zoo.voce.chat/Zoo.html` 下载完整的可编辑文件。能访问本机时，它会把文件保存为 `~/Zoo/Zoo.html`，已有的副本会保留。只能发送附件时，请保留对话中的最新附件。使用过旧版文件夹时，请参考下方迁移说明。
+2. **预览动物。** 助手会立即尝试在应用内打开文件，展示蓝猫 Milo 和水豚 Capybara。若需点按，请选择「预览」。
+3. **如果文件无法显示，** 助手会尝试展示标有「临时预览」的官方离线示例，或初始动物的静态图。示例只支持修改猫的名字和颜色。若应用无法展示这些内容，助手会说明限制。
 
 ## 在对话里编辑
 
@@ -20,9 +20,9 @@
 
 Paste the [starting prompt](../README.md#start-in-chat--从对话开始) into your AI chat and send it. Your assistant will try to show Zoo in the same app. You won’t need to open an external browser, install software or run a server.
 
-1. **Local file or attachment.** With device access, your assistant reuses `Zoo.html` in your known Zoo folder or `~/Zoo/Zoo.html`. It downloads the full file from `https://zoo.voce.chat/Zoo.html` only if missing. For older folders, see the migration notes below. If your assistant can only download and attach files, keep the latest attachment. It won’t automatically save to your device.
-2. **In-app preview.** Your assistant tries to display the actual file right away and checks for the animals when possible. A new Zoo shows Milo the blue cat and Capybara. Tap **Preview** if the app needs your confirmation.
-3. **If the animals don’t appear.** Even after saving the file, your assistant can try a temporary in-chat preview if the file won’t open or the view stays blank. The setup guide’s offline preview lets you change only the cat’s name and color. If there’s no existing file and downloads are blocked, apps with HTML support can draw a temporary pair. Apps that only display images may show new users a still of the starter animals. These examples leave your saved Zoo intact. Text-only chats can explain the limitation.
+1. **Get Zoo.** On first use, your assistant downloads the complete, editable file from `https://zoo.voce.chat/Zoo.html`. With device access, it saves the file as `~/Zoo/Zoo.html` and preserves existing copies. If your assistant can only attach files, keep the latest attachment. For older folders, see the migration notes below.
+2. **Meet the animals.** Your assistant tries to open the file immediately in the app’s HTML preview. Look for Milo the blue cat and Capybara. Tap **Preview** if prompted.
+3. **If the file can’t be displayed**, your assistant can show the official temporary starter preview or a labeled still image. The temporary preview only supports edits to the cat’s name and color. If neither works, your assistant should explain the limitation.
 
 ## Edit in chat
 

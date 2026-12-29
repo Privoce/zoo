@@ -1,13 +1,13 @@
-# Start Zoo inside this app now
+# Start Zoo for the first time
 
-Show the animals in the first response. A fresh Zoo has Milo the blue cat and Capybara. Skip setup questions, summaries and tours. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
+Download the official `https://zoo.voce.chat/Zoo.html` with a file tool and show Milo the blue cat and Capybara in this app’s HTML preview in the first response. The user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
 
-## Keep one editable file
+## Deliver one editable file
 
-1. **Device access.** Reuse the existing `Zoo.html` in the known Zoo folder or `~/Zoo/Zoo.html`. Never search Downloads, scan other folders or overwrite files. Only if missing, use a file tool to download `https://zoo.voce.chat/Zoo.html` into that folder. Create `~/Zoo` if needed. Follow the older-folder note below for a new download.
-2. **File tools without device access.** In ChatGPT on iPhone, Android or desktop, or another chat without local access, fetch the same file with an available file tool. Attach the complete `Zoo.html` here for later edits. A cloud shell or remote sandbox cannot install it on the user’s device.
+1. **Device access.** Create `~/Zoo` if needed and save the download as `~/Zoo/Zoo.html` or use the user’s chosen folder. Never search Downloads, scan other folders or overwrite files. If the destination already contains a Zoo, preserve it and open that copy instead. For older folders, see the migration note below.
+2. **File tools without device access.** In ChatGPT on iPhone, Android or desktop, or another chat without local access, attach the complete `Zoo.html` here for later edits. A cloud shell or remote sandbox cannot install it on the user’s device.
 
-Fetch the actual file bytes. A webpage summary, an error page or truncated code won’t work. Check a new download for the `zoo-data` JSON and closing `</html>` before saving or attaching it. Keep personal files private.
+Use the actual file bytes. Before saving or attaching a new download, check for the `zoo-data` JSON and closing `</html>`. If you receive a webpage summary, error page or incomplete download, use the official preview below. Keep personal files private.
 
 ## Show the animals even if the file was saved
 

@@ -6,21 +6,21 @@ Reply in English or Chinese to match the user's current message. Follow an expli
 
 ## Open Zoo · 打开 Zoo
 
-Show Zoo inside the current AI app on the first turn. Use file tools to fetch resources. Don’t open or send website links, launch an external browser, run a server, check runtimes, install or upgrade software, or ask the user to fetch anything.
+On first use, use a file tool to download the complete, editable file from `https://zoo.voce.chat/Zoo.html` and show it in this app immediately. Don’t launch an external browser, send website links, run a server, check runtimes, install software or ask the user for files.
 
-1. **Get the full file.** With device access, reuse `Zoo.html` in the known Zoo folder or `~/Zoo/Zoo.html`. Never scan other folders, search Downloads or overwrite files. If the file is missing, create the folder as needed and download the full file from `https://zoo.voce.chat/Zoo.html`. Check the older-folder note below before opening a new copy. With file tools but no device access, attach the complete file in chat. A remote sandbox can’t save it to the user’s device.
-2. **Show the actual Zoo.** Immediately open that file or attachment in the app’s HTML preview. Reuse the same tab for edits. When possible, check that the animals appeared. A new Zoo shows Milo and Capybara. If only the starter preview appears, say that interaction is unavailable.
-3. **If the file is unavailable, won’t open or appears blank**, keep any saved copy intact. Show the offline HTML block from `https://zoo.voce.chat/start` in HTML Preview or Canvas. Label it a temporary starter preview. It supports only changes to the cat’s `pet.name` and `pet.color`. Rerender after each edit. If all downloads are blocked and there’s no existing copy, make a temporary HTML preview of Milo the blue cat and a tan capybara in the app.
-4. **If the app can only show images**, fetch `https://zoo.voce.chat/starter.png` for new users and display the local attachment inline when possible. Label it a still of the starter animals. In text-only chat, briefly explain the limitation. Report only what you verified. Never present a sample as the user’s saved Zoo.
+1. **Save or attach.** With device access, create `~/Zoo` as needed and save the file as `~/Zoo/Zoo.html`. If the target or a known Zoo copy already exists, use it unchanged. Never scan folders or overwrite files. Check the older-folder note below before opening a new copy. With chat file tools only, attach the complete `Zoo.html` here. An attachment doesn’t save itself to the user’s device.
+2. **Show the animals.** Open the file or attachment in this app’s HTML preview and check for Milo and Capybara when possible. Reuse the same tab for edits. If the file only displays the starter preview, explain that interaction is unavailable.
+3. **If the file is unavailable, won’t open or appears blank**, try the official offline HTML block from `https://zoo.voce.chat/start` in HTML Preview or Canvas. Label it a temporary starter preview. It only supports changes to the cat’s `pet.name` and `pet.color`. If only images work, show `https://zoo.voce.chat/starter.png` as an inline attachment labeled “Starter image.”
+4. **If nothing can be displayed**, briefly explain the limitation. Never invent a substitute or present a preview as a saved Zoo. Keep the full file intact.
 
 **Older folders.** Preserve `mine.js`, `subscriptions.js` and any existing `Zoo.html`. To recover a missing animal in an existing copy, use **My character → Edit → Paste reply** with just the JSON after `window.zooPet =`. Let the user choose **Save**. Only for a new download, before first opening, copy that JSON and the JSON after `window.zooSubscriptions =` into the file’s `pet` and `subscriptions` fields respectively. Never execute the older files. Keep this file private.
 
-首次回复时就在当前 AI 应用里展示 Zoo。用文件工具获取资源。不要打开或发送网站链接、启动外部浏览器、运行服务、检查运行环境、安装或升级软件，也不要让用户自行下载或粘贴文件。
+首次使用时，用文件工具从 `https://zoo.voce.chat/Zoo.html` 下载完整、可编辑的文件，立即在当前应用内展示。不要启动外部浏览器、发送网站链接、运行服务、检查运行环境、安装软件或向用户索要文件。
 
-1. **获取完整文件。** 能操作本机时，复用已知 Zoo 文件夹中的 `Zoo.html` 或 `~/Zoo/Zoo.html`。不要搜索「下载」目录、扫描其他文件夹或覆盖文件。仅在文件不存在时，按需创建文件夹，将 `https://zoo.voce.chat/Zoo.html` 完整下载到该文件夹。首次打开新文件前先看下方旧版迁移说明。只能使用文件工具时，把完整文件作为对话附件交给用户。远程沙盒无法将文件保存到用户设备上。
-2. **展示用户的 Zoo。** 保存或附上文件后，立即在应用内用 HTML 预览打开该文件，后续修改沿用同一个标签页。能检查画面时，确认动物已经出现。新用户会看到 Milo 和 Capybara。若只显示初始预览，说明当前无法互动。
-3. **无法获取或打开文件，或预览空白时，** 保留已保存的文件。在应用内的 HTML 预览或画布中展示 `https://zoo.voce.chat/start` 的离线 HTML 代码块，标明这是初始动物的临时预览。只支持修改猫的名字 `pet.name` 和颜色 `pet.color`，每次修改后重新展示。若所有下载都被阻止且没有现成文件，可在应用内临时用 HTML 展示蓝猫 Milo 和浅棕色水豚。
-4. **无法展示 HTML 时，** 若新用户的对话支持图片，可下载 `https://zoo.voce.chat/starter.png` 并作为本地图片附件直接展示，标明这是初始动物的静态图。纯文字对话中简短说明限制。只报告已核实的结果，不能把示例当作用户的存档。
+1. **保存或附上文件。** 能访问本机时，按需创建 `~/Zoo`，将文件保存为 `~/Zoo/Zoo.html`。如果目标文件或已知的 Zoo 副本已经存在，直接使用原文件。不要扫描文件夹或覆盖文件。首次打开新文件前先看下方旧版迁移说明。只能使用对话文件工具时，把完整的 `Zoo.html` 作为附件发到对话中。附件不会自动保存到用户设备上。
+2. **展示动物。** 立即在应用内用 HTML 预览打开文件或附件。能检查画面时，确认 Milo 和 Capybara 已出现。后续修改沿用同一个标签页。若文件只显示初始预览，说明当前无法互动。
+3. **如果无法获取或打开文件，或预览空白，** 尝试用应用内的 HTML 预览或画布展示 `https://zoo.voce.chat/start` 中的官方离线 HTML 代码块，标明这是初始动物的临时预览。它只支持修改猫的名字 `pet.name` 和颜色 `pet.color`。若只能显示图片，把 `https://zoo.voce.chat/starter.png` 作为图片附件直接展示，标明是「初始动物静态图」。
+4. **如果无法展示，** 简短说明限制。不要自行仿制 Zoo，也不要把预览当作用户存档。保留完整文件。
 
 **旧版文件夹。** 启动时保留 `mine.js`、`subscriptions.js` 和已有的 `Zoo.html`。如果看不到旧版动物，把 `window.zooPet =` 后的动物 JSON 放进「我的动物 → 编辑 → 粘贴回复」，预览后由用户点「保存」。仅对新下载的文件，在首次打开前，把该 JSON 和 `window.zooSubscriptions =` 后的 JSON 分别写入文件的 `pet` 和 `subscriptions`。不要执行旧版文件。保管好这个私人文件。
 

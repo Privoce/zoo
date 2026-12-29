@@ -23,7 +23,7 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('both invitations use one local launch request and the matching guide URL', () => {
+test('first-time invitations request the official download and in-app preview without a prior file', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
@@ -32,11 +32,12 @@ test('both invitations use one local launch request and the matching guide URL',
     assert.equal(
       request,
       translate(
-        'Preview my local Zoo.html in this app now. If missing, save https://zoo.voce.chat/Zoo.html first. No server or external browser. If both links fail, make a temporary HTML preview of Milo the blue cat and a tan capybara.',
-        '请立即在当前应用内预览本地 Zoo.html。没有就先保存 https://zoo.voce.chat/Zoo.html 。不要启动服务或外部浏览器。若两个链接都无法读取，请用临时 HTML 在这里预览蓝猫 Milo 和棕色水豚。',
+        'Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and open it in this app’s HTML preview. Save it locally or attach it here. No server or external browser.',
+        '帮我搭建第一个 Zoo。请下载 https://zoo.voce.chat/Zoo.html 并在当前应用内直接预览。保存到本地或作为附件发到这里。不要启动服务或外部浏览器。',
       ),
     )
     assert.doesNotMatch(request, /Node\.js|install|upgrade|安装|升级/)
+    assert.doesNotMatch(request, /if missing|if both links fail|temporary HTML|没有就|临时 HTML/i)
     assert.ok(request.includes('https://zoo.voce.chat/Zoo.html'))
     assert.deepEqual(links, [translate('Guide ', '指南 ') + 'https://zoo.voce.chat/start'])
     assert.ok(readme.includes('\n' + text + '\n'))

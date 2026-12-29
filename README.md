@@ -8,17 +8,17 @@ Zoo 是一个可编辑的 HTML 文件。让 AI 在当前应用里打开，或[�
 
 ## Start in chat · 从对话开始
 
-Paste either prompt into your AI chat. An assistant with access to your files can reopen the same `Zoo.html` and edit it directly. In ChatGPT on iPhone, Android or desktop, a chat with file tools can return the complete file as an attachment. Keep the latest copy.
+Paste either prompt into your AI chat. Your assistant can download the official `Zoo.html` and show Milo and Capybara in the app’s HTML preview. Keep the file or the latest chat attachment for future edits.
 
-将下面任意一段提示词粘贴到 AI 对话里。能访问本机文件的助手可以直接打开并编辑同一个 `Zoo.html`。在 iPhone、Android 或桌面版 ChatGPT 中，具备文件工具的对话可以返回完整的 HTML 附件。请保留最新副本。
+将下面任意一段提示词粘贴到 AI 对话里。助手可以下载官方 `Zoo.html`，并在应用内的 HTML 预览中展示 Milo 和 Capybara。请保留这份文件或最新附件，方便后续编辑。
 
 ```text
-Preview my local Zoo.html in this app now. If missing, save https://zoo.voce.chat/Zoo.html first. No server or external browser. If both links fail, make a temporary HTML preview of Milo the blue cat and a tan capybara.
+Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and open it in this app’s HTML preview. Save it locally or attach it here. No server or external browser.
 Guide https://zoo.voce.chat/start
 ```
 
 ```text
-请立即在当前应用内预览本地 Zoo.html。没有就先保存 https://zoo.voce.chat/Zoo.html 。不要启动服务或外部浏览器。若两个链接都无法读取，请用临时 HTML 在这里预览蓝猫 Milo 和棕色水豚。
+帮我搭建第一个 Zoo。请下载 https://zoo.voce.chat/Zoo.html 并在当前应用内直接预览。保存到本地或作为附件发到这里。不要启动服务或外部浏览器。
 指南 https://zoo.voce.chat/start
 ```
 

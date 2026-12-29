@@ -228,7 +228,10 @@ test('the homepage and setup link deliver the same local-only guide to chat read
     const local = '~/Zoo/Zoo.html'
     const download = 'https://zoo.voce.chat/Zoo.html'
     assert.ok(guide.includes(local) && guide.includes(download))
-    assert.ok(guide.indexOf(local) < guide.indexOf(download), 'Reuse an existing Zoo before downloading')
+    assert.ok(guide.indexOf(download) < guide.indexOf(local), 'Start with the official file for a new user')
+    assert.match(guide, /starts with no files|新用户没有现成文件/)
+    assert.match(guide, /overwrite files|覆盖文件/)
+    assert.match(guide, /Do not ask for an upload or recreate|不要要求上传文件或自行仿制/)
     assert.match(guide, /Never install or upgrade anything|不要安装或升级任何软件/)
     assert.match(guide, /server|不启动服务/)
     assert.doesNotMatch(guide, /node (?:--version|\w+\.mjs)|127\.0\.0\.1|localhost|capi\.zip/i)
