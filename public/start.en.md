@@ -1,13 +1,20 @@
-# Start Zoo inside the current app
+# Start Zoo inside this app now
 
-Give the user one editable `Zoo.html`. Keep it in this app. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server. A cloud shell or remote sandbox has no access to the user’s device.
+Show the animals in the first response. A fresh Zoo has Milo the blue cat and Capybara. Skip setup questions, summaries and tours. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
 
-## Choose the first available option
+## Keep one editable file
 
-1. **Device files.** In Codex, Cursor, Claude Code or any app with access to the user’s computer, reuse `Zoo.html` in the known Zoo folder or `~/Zoo/Zoo.html`. Never search Downloads, scan other folders or overwrite files. Only if missing, fetch the complete bytes of `https://zoo.voce.chat/Zoo.html` directly into that folder. Create `~/Zoo` if needed. Check the older-folder note below before opening a new file. Choose this app’s HTML file preview. Use its built-in browser only if it accepts local files. Reuse that tab for edits. If local previews are blocked, leave the file available in the editor and explain the limit.
-2. **File tools without device access.** In ChatGPT on iPhone, Android or desktop (including Free), or another chat app, use an available file tool to fetch those complete HTML bytes and attach the actual standalone `Zoo.html`. Preview the attachment in this chat if supported. Keep the file editable for follow-up requests. Never claim you installed or saved it on the user’s device.
-3. **If the full file is unavailable.** If interactive HTML Preview or Canvas is available, show the block below inside the chat. If needed, return it as one `html` block and tell the user to select **Preview**. This smaller offline preview only supports editing the cat’s name and color in its JSON. Call it a temporary preview and explain its limits.
-4. **Neither file nor working preview.** Briefly explain what this chat can’t do. Don’t send a link, a partial file or a shortened imitation. Only confirm an opening or edit you verified.
+1. **Device access.** Reuse the existing `Zoo.html` in the known Zoo folder or `~/Zoo/Zoo.html`. Never search Downloads, scan other folders or overwrite files. Only if missing, use a file tool to download `https://zoo.voce.chat/Zoo.html` into that folder. Create `~/Zoo` if needed. Follow the older-folder note below for a new download.
+2. **File tools without device access.** In ChatGPT on iPhone, Android or desktop, or another chat without local access, fetch the same file with an available file tool. Attach the complete `Zoo.html` here for later edits. A cloud shell or remote sandbox cannot install it on the user’s device.
+
+Fetch the actual file bytes. A webpage summary, an error page or truncated code won’t work. Check a new download for the `zoo-data` JSON and closing `</html>` before saving or attaching it. Keep personal files private.
+
+## Show the animals even if the file was saved
+
+1. **Full Zoo.** Open the file or attachment in this app’s HTML preview. Use a built-in browser only if it supports the local file directly. Reuse that tab for edits. Check for the animals if possible. A saved file, code listing or blank pane alone is insufficient. If the app requires a tap, point to **Preview** on the attachment.
+2. **Temporary preview.** If the full file cannot be obtained or displayed, use the self-contained HTML block below in this chat’s HTML Preview or Canvas. If a previewable code block is required, return it as a single `html` block and say to select **Preview**. Label it as a temporary starter. It only supports editing the cat’s name and color in its JSON. Never replace a personal file with it.
+3. **Images only.** For a new Zoo, if HTML cannot be shown, fetch `https://zoo.voce.chat/starter.png` as an inline image attachment when supported. Label it a still of the starter animals. Keep any full file already delivered.
+4. **Text only.** Explain the display limit briefly. Do not send users to another app or claim a preview, save or edit that you could not verify.
 
 ## Older folders
 

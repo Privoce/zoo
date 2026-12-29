@@ -13,18 +13,18 @@ Paste either prompt into your AI chat. An assistant with access to your files ca
 将下面任意一段提示词粘贴到 AI 对话里。能访问本机文件的助手可以直接打开并编辑同一个 `Zoo.html`。在 iPhone、Android 或桌面版 ChatGPT 中，具备文件工具的对话可以返回完整的 HTML 附件。请保留最新副本。
 
 ```text
-Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.
+Preview my local Zoo.html in this app now. If missing, save https://zoo.voce.chat/Zoo.html first. No server or external browser. If both links fail, make a temporary HTML preview of Milo the blue cat and a tan capybara.
 Guide https://zoo.voce.chat/start
 ```
 
 ```text
-请将 https://zoo.voce.chat/Zoo.html 保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。
+请立即在当前应用内预览本地 Zoo.html。没有就先保存 https://zoo.voce.chat/Zoo.html 。不要启动服务或外部浏览器。若两个链接都无法读取，请用临时 HTML 在这里预览蓝猫 Milo 和棕色水豚。
 指南 https://zoo.voce.chat/start
 ```
 
-If the chat can only show HTML, choose **Preview** when available. This temporary offline preview lets you change the cat’s name and color. The full `Zoo.html` includes the drawing tools, adoptions and saves described below.
+Choose **Preview** if the app needs a tap. If the file can’t run, the chat can show a temporary preview or a picture of the starter animals. A preview labeled **Starter preview** shows Milo and Capybara even when scripts are blocked. Only the full interactive `Zoo.html` can show your saved changes, drawing tools and adoptions.
 
-如果对话只能展示 HTML，看到「预览」按钮时点它。临时预览可以离线运行，只能修改猫的名字和颜色。下面的绘图、领养和保存功能需要完整的 `Zoo.html`。
+如需点按，请选择「预览」。如果应用无法运行文件，可以显示临时预览或初始动物的图片。即使应用禁止脚本，标有「Starter preview」的预览仍能展示 Milo 和 Capybara。要看到自己的存档、绘图工具和领养记录，需要运行完整的 `Zoo.html`。
 
 ## Make it yours · 设计你的动物
 

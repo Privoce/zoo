@@ -77,6 +77,7 @@ try {
   async function roster(names) {
     await page.locator('canvas[aria-label="' + names + '"]').waitFor()
     assert.equal(await page.locator('canvas').count(), 1)
+    assert.equal(await page.locator('#starter-preview').count(), 0)
   }
   async function adoptYuzu() {
     await click('Settings')
@@ -275,15 +276,53 @@ try {
   await attachment.goto(host)
   const urls = []
   attachment.on('request', (r) => urls.push(r.url()))
-  await attachment.locator('iframe').evaluate(
-    (el, html) => {
-      el.srcdoc = html
-    },
-    readFileSync(path, 'utf8'),
-  )
-  await attachment.frameLocator('iframe').getByRole('application', { name: '小米 (yours), Yuzu' }).waitFor()
+  const frame = attachment.frameLocator('iframe')
+  async function attach(sandbox, source) {
+    await attachment.locator('iframe').evaluate(
+      (el, { sandbox, source }) =>
+        new Promise((resolve) => {
+          el.onload = () => resolve()
+          el.setAttribute('sandbox', sandbox)
+          el.srcdoc = source
+        }),
+      { sandbox, source },
+    )
+  }
+  const customized = readFileSync(path, 'utf8')
+  await attach('allow-scripts', customized)
+  await frame.getByRole('application', { name: '小米 (yours), Yuzu' }).waitFor()
+  assert.equal(await frame.locator('#starter-preview').count(), 0)
+
+  // An attachment may prohibit scripts, strip them, or omit only the module.
+  // The read-only starter must never claim to represent the customized file.
+  for (const [sandbox, source] of [
+    ['', customized],
+    ['allow-scripts', html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')],
+    ['allow-scripts', html.replace(/<script type="module">[\s\S]*?<\/script>/, '')],
+  ]) {
+    await attach(sandbox, source)
+    const starter = frame.getByRole('region', { name: 'Zoo starter preview' })
+    await starter.waitFor()
+    assert.deepEqual(await starter.locator('figcaption').allTextContents(), ['Milo', 'Capybara'])
+    assert.match(await starter.innerText(), /Starter preview.*JavaScript/)
+    assert.equal(await frame.locator('button, a, canvas, iframe, img').count(), 0)
+    const drawings = starter.locator('svg')
+    assert.equal(await drawings.count(), 2)
+    for (const [i, color] of ['rgb(130, 151, 177)', 'rgb(217, 151, 94)'].entries()) {
+      const svg = drawings.nth(i)
+      const box = await svg.boundingBox()
+      assert.ok(box.width > 120 && box.height > 120)
+      assert.equal(
+        await svg
+          .locator('path')
+          .first()
+          .evaluate((path) => getComputedStyle(path).fill),
+        color,
+      )
+    }
+  }
   assert.deepEqual(urls, [])
-  console.log('Zoo.html passed offline editing, migration, preview, reload, reopen and sandboxed attachment.')
+  console.log('Zoo.html passed offline editing, migration, reload, reopen and previews with or without scripts.')
 } finally {
   await browser.close()
   rmSync(folder, { recursive: true, force: true })

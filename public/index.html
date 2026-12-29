@@ -138,6 +138,14 @@
           margin: 15px 0 8px;
         }
       }
+      @media (max-width: 560px) and (max-height: 610px) {
+        main {
+          padding: 44px 0 10px;
+        }
+        #animals {
+          height: 23svh;
+        }
+      }
       @media (min-width: 560px) and (max-height: 460px) {
         main {
           padding-top: 10px;
@@ -170,7 +178,7 @@
       <h1>Start your own Zoo</h1>
       <p id="instruction" role="status">Copy the prompt, paste it into your AI chat, and send it.</p>
       <!-- prettier-ignore -->
-      <p id="prompt" tabindex="-1">Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.<br />Guide https://zoo.voce.chat/start</p>
+      <p id="prompt" tabindex="-1">Preview my local Zoo.html in this app now. If missing, save https://zoo.voce.chat/Zoo.html first. No server or external browser. If both links fail, make a temporary HTML preview of Milo the blue cat and a tan capybara.<br />Guide https://zoo.voce.chat/start</p>
       <noscript>
         <style>
           button,
@@ -180,8 +188,8 @@
         </style>
         <p lang="zh">复制下面的提示词，粘贴到 AI 对话中并发送。</p>
         <p lang="zh">
-          请将 https://zoo.voce.chat/Zoo.html
-          保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。<br />指南
+          请立即在当前应用内预览本地 Zoo.html。没有就先保存 https://zoo.voce.chat/Zoo.html
+          。不要启动服务或外部浏览器。若两个链接都无法读取，请用临时 HTML 在这里预览蓝猫 Milo 和棕色水豚。<br />指南
           https://zoo.voce.chat/start
         </p>
       </noscript>

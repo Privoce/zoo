@@ -12,8 +12,8 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 // Never forward the sender's current URL, drawing or private feed receipt.
 export function setupPrompt(translate = L) {
   const request = translate(
-    'Save https://zoo.voce.chat/Zoo.html locally or reuse my copy. Edit and preview it here. No server or external browser.',
-    '请将 https://zoo.voce.chat/Zoo.html 保存到本地或复用已有文件。在当前应用内编辑和预览，不要启动服务或外部浏览器。',
+    'Preview my local Zoo.html in this app now. If missing, save https://zoo.voce.chat/Zoo.html first. No server or external browser. If both links fail, make a temporary HTML preview of Milo the blue cat and a tan capybara.',
+    '请立即在当前应用内预览本地 Zoo.html。没有就先保存 https://zoo.voce.chat/Zoo.html 。不要启动服务或外部浏览器。若两个链接都无法读取，请用临时 HTML 在这里预览蓝猫 Milo 和棕色水豚。',
   )
   return request + '\n' + translate('Guide ', '指南 ') + startURL
 }

@@ -528,6 +528,7 @@ const sketch = (p) => {
     })
     document.documentElement.lang = state.language
     boot()
+    document.getElementById('starter-preview')?.remove()
     document.getElementById('start-guide')?.remove()
     start()
   }
