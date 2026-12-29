@@ -12,8 +12,8 @@ const invalid = (translate = L) => Error(translate('Ask for a new animal preview
 // Never forward the sender's current URL, drawing or private feed receipt.
 export function setupPrompt(translate = L) {
   const request = translate(
-    'Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and open it in this app’s HTML preview. Save it locally or attach it here. No server or external browser.',
-    '帮我搭建第一个 Zoo。请下载 https://zoo.voce.chat/Zoo.html 并在当前应用内直接预览。保存到本地或作为附件发到这里。不要启动服务或外部浏览器。',
+    'Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and show it in this reply as an interactive JavaScript preview. If attachments block scripts, adapt a copy as an in-chat app. Keep the original for edits. No server, external browser or mockups.',
+    '帮我搭建第一个 Zoo。从 https://zoo.voce.chat/Zoo.html 下载最新版，第一次回复就用 JavaScript 在对话里展示可互动的 Zoo。如果附件不能运行脚本，请用副本适配对话内的互动预览。保留原文件供后续编辑。不要启动服务、打开外部浏览器或仿制动物。',
   )
   return request + '\n' + translate('Guide ', '指南 ') + startURL
 }

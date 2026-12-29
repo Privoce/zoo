@@ -245,7 +245,8 @@ export function cachedCatalog(storage) {
 export function client({ change, notify, storage = localStorage }) {
   const localScript = (name) => document.querySelector('script[src="./' + name + '?edit"]')
   const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
-  const standalone = localDocument() || inChatPreview()
+  const chatPreview = inChatPreview()
+  const standalone = localDocument() || chatPreview
   const snapshot = window.zooSnapshot
   // Every visitor receives the same reviewed artwork and posts. Adoptions
   // only select entries in memory, including when the device is offline.
@@ -590,6 +591,7 @@ export function client({ change, notify, storage = localStorage }) {
     importFile,
     gallery,
     standalone,
+    chatPreview,
     watchDraft,
     localFiles,
     get petRevision() {

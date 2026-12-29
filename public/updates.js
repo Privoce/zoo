@@ -52,6 +52,12 @@ async function loadInstalled(entry) {
 }
 
 export async function startFrontend(entry, start) {
+  // An embedded chat app runs its own snapshot. Reloading the host could
+  // discard session-only changes, and it may prohibit network requests.
+  if (inChatPreview()) {
+    start()
+    return
+  }
   if (await loadInstalled(entry)) return
   const ready = start()
   if (!valid(window.zooRelease)) return
@@ -98,7 +104,7 @@ export async function startFrontend(entry, start) {
           localStorage.setItem(lastCheck, String(checked))
         } catch {}
       }
-      const url = (local || inChatPreview() ? site : location.origin) + '/version.json'
+      const url = (local ? site : location.origin) + '/version.json'
       const response = await fetch(url, { ...options, cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (!response.ok) return
       const { version, viewer, profile } = await response.json()

@@ -1,22 +1,70 @@
-// Simulate a first-time chat attachment. Render the official file offline, with no server or storage.
+// Exercise both interactive chat formats without network or persistent storage.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { setupPrompt } from '../public/design.js'
 
 const read = (name) => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8')
+const script = read('chat.js')
+
+async function play(page, frame, mobile) {
+  // The drop point lies outside Milo's starting hit area on both layouts.
+  const [x, y, drop] = mobile ? [130, 240, 250] : [255, 255, 130]
+  // Compare Milo's pixels only. The logo animates independently.
+  const animated = await frame.evaluateHandle(
+    ({ x, y }) => {
+      const ctx = document.querySelector('canvas').getContext('2d')
+      const pixels = () => ctx.getImageData(x - 85, y - 85, 170, 170).data
+      const first = pixels()
+      return () => pixels().some((value, i) => value !== first[i])
+    },
+    { x, y },
+  )
+  await frame.waitForFunction((changed) => changed(), animated)
+  await animated.dispose()
+  if (mobile) {
+    const session = await page.context().newCDPSession(page)
+    const touch = (type, x) =>
+      session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] })
+    await touch('touchStart', x)
+    await touch('touchMove', drop)
+    await touch('touchEnd')
+    await session.detach()
+  } else {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(drop, y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await frame.waitForFunction(
+    ({ drop, y }) => {
+      const ctx = document.querySelector('canvas').getContext('2d')
+      const [red, , blue] = ctx.getImageData(drop, y - 30, 1, 1).data
+      return blue > red // Milo's blue coat has reached the drop point.
+    },
+    { drop, y },
+  )
+  if (mobile) await page.touchscreen.tap(drop, y)
+  else await page.mouse.click(drop, y)
+  await frame.getByRole('application', { name: 'Milo · by you', exact: true }).waitFor()
+}
+
 const browser = await chromium.launch({ channel: process.env.ZOO_BROWSER || 'chrome' })
 try {
   for (const mobile of [false, true]) {
     const prompt = setupPrompt((en, zh) => (mobile ? zh : en))
-    const [file] = prompt.match(/https:\/\/[^\s]+/g)
+    const [file, guide] = prompt.match(/https:\/\/[^\s]+/g)
     assert.equal(file, 'https://zoo.voce.chat/Zoo.html')
+    assert.equal(guide, 'https://zoo.voce.chat/start')
+    const markdown = read(mobile ? 'start.zh.md' : 'start.en.md')
+    const compact = markdown.match(/`(<meta name="viewport"[^\n]+<\/script>)`/)[1]
     const html = read(new URL(file).pathname.slice(1))
-    assert.doesNotMatch(html, /id="starter-preview"|<figcaption>|<svg\s+viewBox="-60/)
+    assert.ok(!/id="starter-preview"|<figcaption>|<svg\s+viewBox="-60/.test(html))
     const viewport = mobile ? { width: 375, height: 700 } : { width: 780, height: 580 }
     const page = await browser.newPage({
       viewport,
       locale: 'en-US',
+      reducedMotion: 'no-preference',
       offline: true,
       isMobile: mobile,
       hasTouch: mobile,
@@ -35,8 +83,9 @@ try {
       }),
     )
     await page.goto(host)
-    page.on('request', (request) => errors.push(request.url()))
-    const frame = page.frameLocator('iframe')
+    const requests = []
+    page.on('request', (request) => requests.push(request.url()))
+    const frame = page.frames()[1]
     async function show(source, name) {
       await page.locator('iframe').evaluate((el, text) => {
         el.srcdoc = text
@@ -47,15 +96,43 @@ try {
       assert.equal(await frame.locator('canvas').count(), 1)
       assert.equal(await frame.locator('#starter-preview, #script-notice, svg, img, iframe, a').count(), 0)
     }
-    await show(html, 'Milo')
-    const data = html.match(/<script type="application\/json" id="zoo-data">([^<]+)<\/script>/)[1]
+    const [block, data] = html.match(/<script type="application\/json" id="zoo-data">([^<]+)<\/script>/)
+    const artifact = compact
+      .replace('<main ', () => block + '<main ')
+      .replace(/<script src="[^"]+"[^>]*>/, () => '<script>' + script)
     const edited = JSON.parse(data)
     edited.pet.name = '栗子'
     edited.pet.color = '#ffd93d'
-    await show(
-      html.replace(data, () => JSON.stringify(edited)),
-      '栗子',
+    for (const source of [html, artifact]) {
+      await show(source, 'Milo')
+      const canvas = frame.locator('canvas')
+      assert.deepEqual(await canvas.boundingBox(), { x: 0, y: 0, ...viewport })
+      await play(page, frame, mobile)
+      await show(
+        source.replace(data, () => JSON.stringify(edited)),
+        '栗子',
+      )
+      await page.setViewportSize({ width: viewport.height, height: viewport.width })
+      await frame.waitForFunction(({ width, height }) => {
+        const canvas = document.querySelector('canvas')
+        return canvas.clientWidth === width && canvas.clientHeight === height
+      }, page.viewportSize())
+      await page.setViewportSize(viewport)
+    }
+    assert.deepEqual(requests, [])
+    // A size-limited host can load the same script once. Use the built asset
+    // as the response so this test never needs access to the live site.
+    const url = 'https://zoo.voce.chat/chat.js'
+    await page.route(url, (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        headers: { 'access-control-allow-origin': '*' },
+        body: script,
+      }),
     )
+    await show(compact, 'Milo')
+    await play(page, frame, mobile)
+    assert.deepEqual(requests, [url])
     assert.deepEqual(
       page.frames().map((f) => f.url()),
       [host, 'about:srcdoc'],
@@ -63,7 +140,7 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Full Zoo.html passed offline desktop, touch and JSON edit checks in a chat sandbox.')
+  console.log('Zoo.html and the interactive chat app passed offline animation, drag, tap and edit checks.')
 } finally {
   await browser.close()
 }

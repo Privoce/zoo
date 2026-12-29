@@ -5,7 +5,7 @@ import { creatorFeed, directoryRss, rss } from './library.js'
 import { characterSubmission } from './character-submission.js'
 import { capiPack } from './capi.js'
 import { browserParser, releaseSnapshot, capiAssets } from './capi-assets.js'
-import { landingScript, releaseFiles } from '../scripts/releases.mjs'
+import { classicScript, releaseFiles } from '../scripts/releases.mjs'
 import { edition } from '../public/edition.js'
 import { legacySite, site } from '../public/origins.js'
 import { launchPages } from './start-guide.js'
@@ -36,7 +36,7 @@ export function staticFiles({ base, directory, feeds, pack }) {
   const { guide, home } = launchPages()
   const files = new Map([
     ['index.html', home],
-    ['landing.js', landingScript()],
+    ['landing.js', classicScript('home.js')],
     ['start.html', guide],
     ['creators.json', JSON.stringify(directory)],
     ['feed/library.xml', directoryRss(directory, base)],
@@ -58,12 +58,10 @@ export function staticFiles({ base, directory, feeds, pack }) {
   files.set('p5.min.js', files.get('capi/p5.min.js'))
   files.set('acorn.js', browserParser())
   for (const [path, bytes] of releaseFiles(files, version)) files.set(path, bytes)
-  // One public module for sandboxed HTML previews. Reuse the regular p5
-  // runtime, reviewed catalog and viewer without framing the website.
-  files.set(
-    'chat.js',
-    Buffer.concat([files.get('p5.min.js'), Buffer.from('\n'), files.get('runtime/' + version + '/viewer.js')]),
-  )
+  // The chat host can embed this as one classic script in its interactive
+  // document. Include the same p5, reviewed animals and app as Zoo.html.
+  const chat = [files.get('p5.min.js'), snapshot, classicScript('app.js')].join('\n;\n')
+  files.set('chat.js', chat.replace(/<\/script/gi, '<\\/script'))
   return files
 }
 

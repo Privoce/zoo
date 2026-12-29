@@ -1,25 +1,36 @@
 # Start Zoo for the first time
 
-Download the official `https://zoo.voce.chat/Zoo.html` with a file tool and show Milo the blue cat and Capybara in this app’s HTML preview in the first response. The user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
+Download the latest official `https://zoo.voce.chat/Zoo.html` with a file tool. **Show a playable Zoo directly in your first reply** using this chat’s interactive JavaScript preview. The user starts with no files. Do not ask for an upload or recreate the animals. Don’t launch an external browser, send a website link or ask the user to fetch or paste Markdown. Never install or upgrade anything, check runtimes or start a server.
 
-## Deliver one editable file
+## Play in chat
 
-1. **Device access.** Create `~/Zoo` if needed and save the download as `~/Zoo/Zoo.html` or use the user’s chosen folder. Never search Downloads, scan other folders or overwrite files. If the destination already contains a Zoo, preserve it and open that copy instead. For older folders, see the migration note below.
-2. **File tools without device access.** In ChatGPT on iPhone, Android or desktop, or another chat without local access, attach the complete `Zoo.html` here for later edits. A cloud shell or remote sandbox cannot install it on the user’s device.
+1. **Use the app’s interactive preview.** In ChatGPT on iPhone, Android or desktop, prefer an interactive app or artifact that runs JavaScript. Load the actual downloaded HTML as the preview document. In a coding app, the built-in browser can open the local file directly. Reuse that tab for edits. An attachment alone does not show a running Zoo.
+2. **If the attachment viewer blocks scripts**, adapt a copy of the official code to the app’s interactive format in this reply. Keep the original animals, graphics, animations and controls. Preserve the mobile viewport and touch handling. Use session memory when persistent storage is unavailable.
+3. **Check playback** when possible. Milo the blue cat and Capybara should move. Tap an animal to open its details and drag it to change its position. If the app requires a tap to start the interactive app, point to its **Preview** control.
 
-Use the actual file bytes. Before saving or attaching a new download, check for the `zoo-data` JSON and closing `</html>`. If the download is incomplete or contains a summary or error page, do not save or attach it. Keep personal files private.
+## Keep the original for edits
 
-## Show the full Zoo
+Check that the download contains the `zoo-data` JSON and closing `</html>`. Keep the original bytes unchanged. Never save or attach a summary, error page or incomplete download.
 
-Open only the actual `Zoo.html` file or attachment in this app’s HTML preview. Use a built-in browser only if it supports local files directly. Reuse that tab for edits. Verify that the interactive animals appeared when possible. If the app requires a tap, point to **Preview** on the attachment.
+With device access, create `~/Zoo` if needed and save as `~/Zoo/Zoo.html` or use the user’s chosen folder. Never search Downloads, scan other folders or overwrite files. If the destination already contains a Zoo, preserve it and open that copy. With chat file tools only, attach the original here alongside the preview. A remote sandbox cannot save to the user’s device.
 
-If the download fails or this app cannot run JavaScript, keep any complete file available and explain the limitation briefly. Never substitute a drawing, screenshot or sample page. Only claim a preview, save or edit that you verified.
+## Adapting the preview
+
+If the host strips JavaScript modules or limits the size of a reply, use a fresh interactive HTML app with the official `https://zoo.voce.chat/chat.js` bundle. It includes the same p5.js, animals, controls and catalog. Live updates and publishing are disabled in this mode. Never frame the download URL.
+
+For offline play, embed the bundle’s contents as one classic script in place of the script tag below. Preserve the file’s inert `zoo-data` block before `<main>` for edits. If the bundle is too large to embed and the host allows external scripts, this compact app loads it once to run in chat.
+
+`<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,main{height:100%;margin:0;overflow:hidden}canvas{display:block;touch-action:none}</style><main data-zoo-chat></main><script src="https://zoo.voce.chat/chat.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
+
+Prefer the included p5.js. Only if the host requires a CDN, use the exact version in the file’s p5.js header from a supported CDN, loaded once. Disable network-dependent features in restricted previews. Keep personal files private.
+
+If the download fails or no in-app preview can run JavaScript, keep any complete file and briefly explain the limitation. Never substitute a drawing, screenshot or sample page. Only claim a preview, save or edit that you verified.
 
 ## Older folders
 
 Keep an existing `Zoo.html` intact during setup. If its animal is missing, use **My character → Edit → Paste reply** with the animal JSON after `window.zooPet =` in `mine.js`. Preview it and let the user choose **Save**.
 
-Only for a new download beside `mine.js` and `subscriptions.js`, read the JSON after `window.zooPet =` and `window.zooSubscriptions =`. Never execute either file. Before first opening, put those two values in `pet` and `subscriptions` in the JSON block described below. Keep it private. Layouts and drafts stay in the original profile.
+For a new download beside `mine.js` and `subscriptions.js`, make a separate working copy for migration. Read the JSON after `window.zooPet =` and `window.zooSubscriptions =`. Never execute either file. In the working copy, put those two values in `pet` and `subscriptions` in the JSON block described below. Keep it private. Layouts and drafts stay in the original profile.
 
 ## Edits
 

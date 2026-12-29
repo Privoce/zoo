@@ -186,7 +186,7 @@ export function socialPages({
         run: () => open('starters', { original: pet, choices: starterChoices(pet) }),
       },
       { title: L('Edit', '编辑'), run: () => open('edit') },
-      { title: publishTitle, run: () => open('publish') },
+      ...(net.chatPreview ? [] : [{ title: publishTitle, run: () => open('publish') }]),
       { title: shareTitle, run: () => open('share') },
     ]
     animalDetail({ ...pet, author: me.sketchAuthor }, actions, animalTools(pet), profileLink(me.sketchAuthor))

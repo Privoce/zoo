@@ -8,23 +8,23 @@ Zoo 是一个可编辑的 HTML 文件。让 AI 在当前应用里打开，或[�
 
 ## Start in chat · 从对话开始
 
-Paste either prompt into your AI chat. Your assistant can download the official `Zoo.html` and show Milo and Capybara in the app’s HTML preview. Keep the file or the latest chat attachment for future edits.
+Paste either prompt into your AI chat. It asks your assistant to show a playable Zoo in the first reply. Tap Milo or Capybara to see their details, or drag them around. Keep the original `Zoo.html` for later edits.
 
-将下面任意一段提示词粘贴到 AI 对话里。助手可以下载官方 `Zoo.html`，并在应用内的 HTML 预览中展示 Milo 和 Capybara。请保留这份文件或最新附件，方便后续编辑。
+将下面任意一段提示词粘贴到 AI 对话里，让助手第一次回复就展示可玩的 Zoo。点按 Milo 或 Capybara 查看详情，拖动可以调整位置。保留原始 `Zoo.html`，方便后续编辑。
 
 ```text
-Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and open it in this app’s HTML preview. Save it locally or attach it here. No server or external browser.
+Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and show it in this reply as an interactive JavaScript preview. If attachments block scripts, adapt a copy as an in-chat app. Keep the original for edits. No server, external browser or mockups.
 Guide https://zoo.voce.chat/start
 ```
 
 ```text
-帮我搭建第一个 Zoo。请下载 https://zoo.voce.chat/Zoo.html 并在当前应用内直接预览。保存到本地或作为附件发到这里。不要启动服务或外部浏览器。
+帮我搭建第一个 Zoo。从 https://zoo.voce.chat/Zoo.html 下载最新版，第一次回复就用 JavaScript 在对话里展示可互动的 Zoo。如果附件不能运行脚本，请用副本适配对话内的互动预览。保留原文件供后续编辑。不要启动服务、打开外部浏览器或仿制动物。
 指南 https://zoo.voce.chat/start
 ```
 
-If prompted, tap **Preview** on `Zoo.html`. Zoo needs an HTML preview that runs JavaScript. If the app can’t download or display Zoo, your assistant should explain what happened and keep any file it obtained.
+If the attachment viewer blocks scripts, your assistant can adapt a copy of the official code to the chat’s interactive app format. This requires a preview that runs JavaScript. If storage is blocked, changes last only for the current session.
 
-如有提示，点按 `Zoo.html` 上的「预览」。Zoo 需要支持 JavaScript 的 HTML 预览。如果应用无法下载或显示 Zoo，助手应说明原因，并保留已获取的文件。
+如果附件预览无法执行脚本，助手可以用官方代码的副本适配对话内的互动预览。预览必须支持 JavaScript。存储受限时，改动只在本次会话中有效。
 
 ## Make it yours · 设计你的动物
 

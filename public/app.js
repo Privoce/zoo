@@ -243,7 +243,7 @@ const sketch = (p) => {
     }
     // Opening the picker is the only trigger. Back navigation and animation
     // frames reuse the current list so they never send adoption events.
-    if (page === 'library' && !restore) {
+    if (page === 'library' && !restore && !net.chatPreview) {
       use(async () => {
         const fresh = await net.refreshLibrary()
         if (!fresh && state.data === data)

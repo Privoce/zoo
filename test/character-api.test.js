@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, request } from 'node:http'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 import { unzipSync } from 'fflate'
 import { site } from '../public/origins.js'
 import { browserSnapshot } from '../src/capi-assets.js'
@@ -250,7 +251,20 @@ test('the homepage and setup link deliver the same local-only guide to chat read
     assert.match(guide, /ChatGPT.*(?:iPhone|Android)|iPhone.*ChatGPT/)
     assert.ok(guide.includes(zh ? '预览' : 'Preview'))
     assert.ok(guide.includes(zh ? '附件' : 'attach'))
-    assert.ok(guide.includes(zh ? '只在当前应用的 HTML 预览中打开真正的' : 'Open only the actual'))
+    assert.ok(
+      guide.includes(zh ? '第一次回复就直接在对话里展示可玩的 Zoo' : 'playable Zoo directly in your first reply'),
+    )
+    assert.ok(guide.includes(zh ? '用官方代码的副本适配' : 'adapt a copy of the official code'))
+    assert.ok(guide.includes(zh ? '保持原文件不变' : 'original bytes unchanged'))
+    assert.ok(guide.includes(zh ? '内存保存本次会话' : 'session memory'))
+    for (const part of [
+      'https://zoo.voce.chat/chat.js',
+      '<main data-zoo-chat>',
+      'touch-action:none',
+      'p5.js',
+      'CDN',
+    ])
+      assert.ok(guide.includes(part), part)
     assert.ok(guide.includes(zh ? '不要用绘图、截图或示例页面替代' : 'Never substitute'))
     assert.doesNotMatch(guide, /starter\.png|chat-preview|```html|<svg|临时预览|Temporary preview/i)
     const home = await get('/', { headers: { accept: 'text/markdown', 'accept-language': lang } })
@@ -284,6 +298,11 @@ test('the homepage and setup link deliver the same local-only guide to chat read
   assert.match(module.headers.get('content-type'), /javascript/)
   assert.equal(module.headers.get('access-control-allow-origin'), '*')
   assert.equal(module.headers.get('set-cookie'), null)
+  const script = await module.text()
+  assert.ok(script.startsWith(await (await get('/p5.min.js')).text()))
+  assert.ok(script.includes(await (await get('/zoo-data.js')).text()))
+  assert.ok(!/<\/script/i.test(script), 'Safe to embed in one script element')
+  assert.doesNotThrow(() => new Script(script), 'The preview must work without module support')
   assert.match(await (await get('/robots.txt')).text(), /Allow: \//)
 })
 

@@ -4,13 +4,12 @@ import { createRequire } from 'node:module'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// A file: preview cannot import the homepage's ES modules. Use the same
-// deferred classic script for that preview and the web, including the p5 field.
-export function landingScript() {
+// File previews and some in-chat apps accept classic scripts but strip modules.
+export function classicScript(entry) {
   const { buildSync } = createRequire(import.meta.url)('esbuild')
   const license = readFileSync(new URL('../node_modules/acorn/LICENSE', import.meta.url), 'utf8')
   const { outputFiles } = buildSync({
-    entryPoints: [fileURLToPath(new URL('../public/home.js', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('../public/' + entry, import.meta.url))],
     bundle: true,
     format: 'iife',
     target: 'es2022',

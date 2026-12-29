@@ -23,18 +23,27 @@ const pet = {
 const en = (text) => text
 const zh = (_, text) => text
 
-test('first-time invitations request the official download and in-app preview without a prior file', () => {
+test('first-time invitations request a playable reply even when attachments block scripts', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   for (const translate of [en, zh]) {
     const text = setupPrompt(translate)
     const [request, ...links] = text.split('\n')
-    assert.equal(
+    assert.match(
       request,
       translate(
-        'Set up my first Zoo. Download https://zoo.voce.chat/Zoo.html and open it in this app’s HTML preview. Save it locally or attach it here. No server or external browser.',
-        '帮我搭建第一个 Zoo。请下载 https://zoo.voce.chat/Zoo.html 并在当前应用内直接预览。保存到本地或作为附件发到这里。不要启动服务或外部浏览器。',
+        /first Zoo.*Download.*this reply.*interactive JavaScript preview/,
+        /第一个 Zoo.*下载.*第一次回复.*JavaScript.*可互动/,
       ),
+    )
+    assert.match(
+      request,
+      translate(/attachments block scripts.*adapt a copy.*in-chat app/, /附件不能运行脚本.*副本.*互动预览/),
+    )
+    assert.match(request, translate(/Keep the original for edits/, /保留原文件供后续编辑/))
+    assert.match(
+      request,
+      translate(/No server, external browser or mockups/, /不要启动服务、打开外部浏览器或仿制动物/),
     )
     assert.doesNotMatch(request, /Node\.js|install|upgrade|安装|升级/)
     assert.doesNotMatch(request, /if missing|if both links fail|temporary HTML|没有就|临时 HTML/i)
