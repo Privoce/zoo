@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { capiPage, capiSketch } from './capi-sketch.js'
-import { creatorFeed, rss, template } from './library.js'
+import { creatorFeed, rss } from './library.js'
 import { loadCatalog } from './catalog.js'
 import { edition } from '../public/edition.js'
+import { capiGesture, capiId, returnPrompt, template } from '../public/abilities.js'
 import {
   galleryHandle,
   galleryIds,
@@ -18,20 +19,15 @@ const guides = {
 }
 const localGuide = readFileSync(new URL('./local-ai.md', import.meta.url), 'utf8')
 const editor = readFileSync(new URL('../public/edit.mjs', import.meta.url), 'utf8')
-const session = readFileSync(new URL('./capi-session.mjs', import.meta.url), 'utf8')
-const starter = `// Local p5 behaviour. This is the only file the subscriber's AI needs to adapt.
+const starter = `// The local viewer plays this gesture once when opened with #greet.
 // seconds runs from 0 to 3. Lift is a fraction of body height. Tilt uses radians.
-window.capiGreeting = function (p, seconds) {
-  const wave = p.sin(p.PI * seconds / 3)
-  const nod = wave * p.sin(seconds * 4.4)
-  return { lift: 0.08 * nod * nod, tilt: 0.15 * nod, joy: wave, gazeX: 0, gazeY: -0.4 * nod }
-}
+window.capiGreeting = ${capiGesture.toString()}
 `
 const json = (data) => JSON.stringify(data, null, 2) + '\n'
 
 export function capiPack(base, creators = loadCatalog(), language = 'en') {
   const { author, animal, posts } = creators.find((card) => card.author.handle === 'suhan1996')
-  const id = 'creator_suhan1996'
+  const id = capiId
   const feed = creatorFeed({ ...animal, id, author, posts }, base)
   const profile = { id, animal, author, rss: feed.author.feed }
   const personal = {
@@ -52,14 +48,13 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
     gallery: base + '/creators.json',
     examples: galleryIds.map((id) => base + '/capi/' + id + '.js'),
   }
+  // Only the host can distinguish returning to Zoo from an ordinary message.
+  // A package contains the rule and gesture, with no startup hook or timer.
+  const ability = template({ ...animal, id }, language)
   const prompt = {
-    prompt: template(animal, language).prompt,
-    event: 'new_conversation',
-    minimumGapSeconds: 3600,
-    action:
-      language === 'en'
-        ? 'Use the local AI to edit only the p5 greeting in greeting.js. Open index.html#greet once. Keep Capybara’s name and appearance. Never upload files, timestamps or conversations.'
-        : '由用户的 AI 在本地修改 greeting.js 中的 p5 动作，打开 index.html#greet 问好一次。只改变动作，保持 Capybara 的名字和外观。不要上传对话、时间或文件。',
+    ...ability,
+    event: ability.trigger,
+    action: returnPrompt(language),
     gesture: 'window.capiGreeting(p, seconds) → {lift, tilt, joy, gazeX, gazeY}. 0 ≤ seconds < 3.',
   }
   const instructions = guides[language]
@@ -86,21 +81,6 @@ export function capiPack(base, creators = loadCatalog(), language = 'en') {
   add('greeting.js', 'text/javascript', starter)
   add('index.html', 'text/html', capiPage())
   add('feed.xml', 'application/rss+xml', rss(feed))
-  add('session.mjs', 'text/javascript', session)
-  add(
-    'hooks.json',
-    'application/json',
-    json({
-      hooks: {
-        SessionStart: [
-          {
-            matcher: '^startup$',
-            hooks: [{ type: 'command', command: 'node "/absolute/path/to/capi/session.mjs"', timeout: 5 }],
-          },
-        ],
-      },
-    }),
-  )
   const manifest = {
     ...profile,
     personal,

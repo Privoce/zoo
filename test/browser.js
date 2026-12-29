@@ -8,6 +8,7 @@ import { createZoo } from '../src/server.js'
 import { creatorFeed, rss } from '../src/library.js'
 import { readAnimals } from '../public/client.js'
 import { species } from '../public/animals.js'
+import { capiId, returnPrompt } from '../public/abilities.js'
 import { designURL, setupPrompt, setupSummary } from '../public/design.js'
 import { starterAnimal, starterChoices } from '../public/starter.js'
 import { site, startURL } from '../public/origins.js'
@@ -358,8 +359,34 @@ async function start(width, height, screenshot) {
     assert.equal(await page.evaluate(() => window.copied), site + '/feed/creator_suhan1996.xml')
     await click(page, '•••')
     await click(page, 'Local ability')
-    await label(page, /After an hour/)
+    await label(page, /Return to Zoo/)
     await noManualEditor(page)
+    await click(page, 'Enable here')
+    await click(page, 'Copy for chat')
+    assert.equal(await page.evaluate(() => window.copied), returnPrompt('en'))
+    await click(page, 'Run once')
+    await label(page, 'capi capi')
+    await surface(page)
+    await photo(page, 'capi-return')
+    const history = () =>
+      page.evaluate((id) => JSON.parse(localStorage.getItem('zoo:agent:v1:mine:' + id)).history, capiId)
+    const messages = await history()
+    assert.deepEqual(
+      messages.map((m) => m.text),
+      ['capi capi'],
+    )
+    // Finish the manual preview before simulating a separate chat return.
+    await home(page)
+    await page.evaluate(() => {
+      window.capiGreeting = (_, seconds) => {
+        window.nodding = seconds >= 0 && seconds < 3
+      }
+    })
+    await page.goto(base + '/viewer.html#greet')
+    await page.waitForFunction(() => location.hash === '' && window.nodding)
+    await nextPaint(page)
+    assert.ok(await page.evaluate(() => window.paintedText.every((t) => !t.text.includes('capi capi'))))
+    assert.deepEqual(await history(), messages, 'a nod accompanying a chat reply never repeats the greeting')
   }
   return page
 }

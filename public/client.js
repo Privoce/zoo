@@ -62,7 +62,7 @@ export async function readAnimals(file) {
 
 import { adoptions, galleryHandle, galleryIds, sameAppearance, starterAnimal, upgradeStarter } from './starter.js'
 import { isCreatorName, publicEmail, publicLink } from './author.js'
-import { personalTemplate, template } from './abilities.js'
+import { capiId as founder, personalTemplate, template } from './abilities.js'
 import { validateAbility } from './companion.js'
 import { createPortable, embeddedPortable, restorePortable } from './portable.js'
 import { edition, playerMarker } from './edition.js'
@@ -70,7 +70,6 @@ import { edition, playerMarker } from './edition.js'
 const key = 'zoo:local:v1'
 const sourceKey = 'zoo:file:v1'
 const sourceVersion = 'zoo:file-release:v1'
-const founder = 'creator_suhan1996'
 const galleryFiles = new Map(galleryIds.map((id) => ['creator_' + galleryHandle(id), id + '.js']))
 const fresh = () => ({ pet: { ...starterAnimal }, subscriptions: { [founder]: 'adopt' }, imports: [] })
 
@@ -173,7 +172,7 @@ export function readFeed(xml, id) {
     if (posts.size === 60) break
   }
   const meta = doc.getElementsByTagNameNS('urn:zoo:animal', 'ability')[0]
-  const ability = meta ? validateAbility(JSON.parse(meta.textContent)) : undefined
+  const ability = meta && id !== founder ? validateAbility(JSON.parse(meta.textContent)) : undefined
   return { animal: validShape(animal) ? animal : null, posts: [...posts.values()], ability }
 }
 

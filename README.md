@@ -88,6 +88,10 @@ After adopting an animal, review what it can do and when it would respond. Choos
 
 领养后，查看动物的能力和触发条件。可以「试用一次」、选好触发条件后「启用」，或选择「仅领养」。能力发生变化时，需要重新确认。
 
+**Return to Zoo** lets Capybara say `capi capi` once and bring back your Zoo if the last reply didn’t already show it. In **Capybara → ••• → Local ability**, choose **Run once** to try it locally. For future greetings, choose **Enable here** (or **Enable** when adopting), then **Copy for chat** and paste the prompt into your Zoo chat. If your app can’t detect a return, say “I’m back in Zoo”. If it can’t see local changes, tell the chat when you turn it off.
+
+「回到 Zoo」会在你回来时让 Capybara 说一次 `capi capi`，同时调出原来的动物园。如果上一条回复已展示可玩的 Zoo，就跳过。在「Capybara → ••• → 本地能力」点「试用一次」即可在本机体验。要持续问候，选「本机启用」（或领养时选「启用」），再点「复制到对话」，粘贴到你的 Zoo 对话。若应用无法检测返回，可以说「我回到 Zoo 了」。若 AI 看不到本机改动，停用时也请告诉它。
+
 Zoo tries the device model first. A [compatible host](docs/agents.md) can generate a short message with your permission. Otherwise, use **Copy for chat** to ask your AI directly. **Copy schedule request** prepares a request for an AI app that supports scheduling. Create or cancel the task in that app.
 
 Zoo 优先使用设备端模型。经你授权后，[支持此功能的应用](docs/agents.md)也能为动物生成简短回复。无法直接调用时，点「复制到对话」后粘贴给 AI。「复制定时任务请求」用于准备请求，请在支持定时任务的应用中创建或取消任务。

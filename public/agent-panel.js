@@ -1,5 +1,6 @@
 import { parsePortable, portableLimit } from './portable.js'
 import { L } from './i18n.js'
+import { capiId, returnPrompt } from './abilities.js'
 
 // This is a user-requested handoff. Keep local notes, history, private
 // identifiers, links, schedule references and all other animals out of chat.
@@ -56,12 +57,12 @@ export function abilityPanel({
     block(L('Ability changed. Reopen this animal.', '能力已更改，请重新打开。'))
     return title
   }
-  const founder = a.id === 'creator_suhan1996' && typeof globalThis.capiGreeting === 'function'
+  const returning = a.id === capiId && v.trigger === 'return'
   const owner = a.id === s.me.pet.id
   const enabled = local.enabled(a)
   const permissions = v.permissions ?? []
   const needsChat = permissions.some((p) => p !== 'schedule')
-  const hasHost = local.hasHost() && !needsChat
+  const hasHost = !returning && local.hasHost() && !needsChat
   const triggers = [
     ['manual', L('On tap', '手动')],
     ['arrival', L('On open', '打开时')],
@@ -69,7 +70,7 @@ export function abilityPanel({
     ['post', L('New post', '新动态')],
   ]
   const copy = async (schedule = false) => {
-    const text = chatAbility(a.name, v, schedule)
+    const text = returning ? returnPrompt(s.language) : chatAbility(a.name, v, schedule)
     try {
       await clipboard(text, L('Paste into your AI chat', '粘贴到 AI 对话中'))
     } catch {
@@ -107,13 +108,15 @@ export function abilityPanel({
       ),
     )
     input('memory', L('Memory', '记忆'), d.memory, (t) => (d.memory = t), { max: 320 })
-    block(
-      L(
-        'Set up recurring tasks in your AI chat. Check the plan before approving. Manage or cancel tasks in that app.',
-        '在 AI 对话中设置定时任务，确认计划后再授权。请在原应用中管理或取消任务。',
-      ),
-    )
-    button(L('Copy schedule request', '复制定时任务请求'), () => copy(true), { icon: 'copy' })
+    if (!returning) {
+      block(
+        L(
+          'Set up recurring tasks in your AI chat. Check the plan before approving. Manage or cancel tasks in that app.',
+          '在 AI 对话中设置定时任务，确认计划后再授权。请在原应用中管理或取消任务。',
+        ),
+      )
+      button(L('Copy schedule request', '复制定时任务请求'), () => copy(true), { icon: 'copy' })
+    }
     gap()
     input('schedule', L('Task reference · optional', '任务编号 · 可选'), d.schedule, (t) => (d.schedule = t), {
       max: 160,
@@ -145,16 +148,11 @@ export function abilityPanel({
       post: L('Feed updates', '动态提醒'),
       idle: L('Welcome back', '欢迎回来'),
       arrival: L('Hello on arrival', '见面问候'),
+      return: L('Return to Zoo', '回到 Zoo'),
     }[v.trigger]
   const y = getY()
   const headline = d.onboarding ? role : a.name
-  const sub = d.onboarding
-    ? tone
-    : enabled
-      ? L('Enabled', '已启用')
-      : founder
-        ? L('Greeting', '问候')
-        : L('Off', '未启用')
+  const sub = d.onboarding ? tone : enabled ? L('Enabled', '已启用') : L('Off', '未启用')
   drawPreview(a, x + 32, y + 31, 55)
   const compact = ui.width(headline, 20, 550) <= l - 80 && ui.width(sub, 14) <= l - 80
   ui.label(compact ? headline : a.name, x + 78, y + 19, 20, { weight: 550, color: ink, max: l - 80 })
@@ -172,14 +170,27 @@ export function abilityPanel({
     external_action: L('external actions', '外部操作'),
     schedule: L('scheduling', '定时任务'),
   }
-  block(
-    permissions.length
-      ? L('Needs separate approval in chat for ', '需在对话中单独授权') +
-          permissions.map((p) => permissionNames[p]).join(L(', ', '、')) +
-          L('.', '。')
-      : L('No tools or private data required.', '无需工具或私人数据。'),
-  )
-  if (!founder) {
+  if (returning) {
+    block(
+      enabled
+        ? L(
+            'Paste the prompt into your Zoo chat. If your app can’t detect a return, tell your AI you’re back.',
+            '把提示词粘贴到 Zoo 对话里。若应用无法识别返回，请告诉 AI 你回来了。',
+          )
+        : L(
+            'Try the greeting here, or enable it and copy the prompt to your Zoo chat.',
+            '在这里试用，或启用后将提示词复制到 Zoo 对话里。',
+          ),
+    )
+    if (enabled) button(L('Copy for chat', '复制到对话'), () => copy(), { primary: true, icon: 'copy' })
+  } else {
+    block(
+      permissions.length
+        ? L('Needs separate approval in chat for ', '需在对话中单独授权') +
+            permissions.map((p) => permissionNames[p]).join(L(', ', '、')) +
+            L('.', '。')
+        : L('No tools or private data required.', '无需工具或私人数据。'),
+    )
     caption(L('When to run', '触发时机'))
     group(
       triggers,
@@ -219,37 +230,39 @@ export function abilityPanel({
     )
     block(d.result.text, { color: ink, shade: true, size: 16 })
   }
-  if (!founder) {
-    const changed = enabled && ((options.trigger ?? v.trigger) !== d.trigger || options.allowHost !== d.allowHost)
-    button(
-      changed
-        ? L('Save changes', '保存修改')
-        : enabled
-          ? L('Disable here', '本机停用')
-          : d.onboarding
-            ? L('Enable', '启用')
-            : L('Enable here', '本机启用'),
-      () => {
-        if (d.busy) return
-        const on = changed || !enabled
-        local.set(a, v, on, { trigger: d.trigger, allowHost: d.allowHost })
-        if (!on) d.allowHost = false
-        if (d.onboarding) back()
-        else notify(on ? L('Ability enabled', '能力已启用') : L('Ability off', '能力已停用'))
-      },
-      { primary: !enabled || changed },
-    )
-  }
+  const changed = enabled && ((options.trigger ?? v.trigger) !== d.trigger || options.allowHost !== d.allowHost)
+  button(
+    changed
+      ? L('Save changes', '保存修改')
+      : enabled
+        ? L('Disable here', '本机停用')
+        : d.onboarding
+          ? L('Enable', '启用')
+          : L('Enable here', '本机启用'),
+    () => {
+      if (d.busy) return
+      const on = changed || !enabled
+      local.set(a, v, on, { trigger: d.trigger, allowHost: d.allowHost })
+      if (!on) d.allowHost = false
+      if (returning) {
+        d.onboarding = false
+        s.scroll = 0
+        if (!on) notify(L('Also turn it off in your Zoo chat.', '也请在 Zoo 对话里告诉 AI 停用问候。'))
+      } else if (d.onboarding) back()
+      else notify(on ? L('Ability enabled', '能力已启用') : L('Ability off', '能力已停用'))
+    },
+    { primary: !enabled || changed },
+  )
   button(d.busy ? L('Thinking…', '思考中…') : L('Run once', '试用一次'), () => runAbility(d), {
-    primary: enabled || founder,
+    primary: enabled && !returning,
   })
   if (d.onboarding) button(L('Just adopt', '仅领养'), back)
-  if (!d.result) {
+  if (!d.result && !returning) {
     gap(14)
     caption(L('Default line', '默认台词'))
     block(v.line, { color: ink })
   }
-  if (needsChat || d.result?.source === 'fallback' || !hasHost || !d.allowHost) {
+  if (!returning && (needsChat || d.result?.source === 'fallback' || !hasHost || !d.allowHost)) {
     block(
       L('For a reply from your AI, paste this request into chat.', '想让你的 AI 回复？复制请求并粘贴到对话。'),
     )
@@ -257,10 +270,12 @@ export function abilityPanel({
   }
   if (owner)
     button(L('Edit ability', '编辑能力'), () => open('agentEdit', { ...d, prompt: v.prompt, line: v.line }))
-  button(L('Memory & tasks', '记忆与任务'), () => {
-    const { memory, schedule } = local.options(a)
-    open('agentOptions', { ...d, memory, schedule })
-  })
+  // A fixed greeting needs neither a model nor a schedule. Keep old notes accessible.
+  if (!returning || options.memory || options.schedule)
+    button(L('Memory & tasks', '记忆与任务'), () => {
+      const { memory, schedule } = local.options(a)
+      open('agentOptions', { ...d, memory, schedule })
+    })
   return d.onboarding ? L('Meet ' + a.name, '认识 ' + a.name) : title
 }
 

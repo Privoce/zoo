@@ -3,6 +3,7 @@ import { L, language, setLanguage } from './i18n.js'
 import { localChoices } from './origins.js'
 import { settings, layout } from './settings.js'
 import { companions, callAnimal, stopCall } from './companion.js'
+import { capiId, capiLine } from './abilities.js'
 import { client } from './client.js'
 import { press, paper } from './press.js'
 import { typing } from './typing.js'
@@ -74,12 +75,18 @@ const sketch = (p) => {
     if (!state.sound && audio) stopCall(audio)
     garden.sync(null)
   }
+  function greetCapybara(say = false) {
+    const capi = garden.actors.get(capiId)
+    if (!capi || !state.library?.animals.some((a) => a.id === capiId && a.adopted)) return
+    if (state.speed) capi.greeting = performance.now()
+    if (say) notify(capiLine, 3000)
+  }
   function newConversation() {
     if (!state.me) return
-    if (location.hash === '#greet' && typeof window.capiGreeting === 'function') {
-      history.replaceState(null, '', location.pathname + location.search)
-      const capi = garden.actors.get('creator_suhan1996')
-      if (capi) capi.greeting = performance.now()
+    if (location.hash === '#greet') {
+      // The AI already said the line. Consume only the gesture, once.
+      history.replaceState(history.state, '', location.pathname + location.search)
+      greetCapybara()
       return
     }
     if (location.hash !== '#new-chat') return
@@ -187,7 +194,10 @@ const sketch = (p) => {
       const entry = drawerKeys.find((key) => query.has(key))
       if (entry) drawerPage(entry)
       // Resume before processing a new link, which may only change one field.
-      if ((!entry || entry === 'mine') && (!location.hash || location.hash.startsWith('#design='))) {
+      if (
+        (!entry || entry === 'mine') &&
+        (!location.hash || location.hash === '#greet' || location.hash.startsWith('#design='))
+      ) {
         const data = drafts.restore(state.me.pet, net.petRevision)
         if (data) open('design', data)
       }
@@ -526,6 +536,7 @@ const sketch = (p) => {
     menu = settings(p, ui, state, drawerPage, window.AudioContext ? sound : undefined, net.refresh)
     garden = field(p, storage)
     drawPanel = panels({
+      greetCapybara,
       startEditing,
       updateStarter,
       p,

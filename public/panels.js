@@ -6,6 +6,7 @@ import { clamp } from './field.js'
 import { readReply, starterPrompt } from './design.js'
 
 export function panels({
+  greetCapybara,
   startEditing,
   updateStarter,
   p,
@@ -47,8 +48,8 @@ export function panels({
       definition,
       revision: definition.revision,
       onboarding,
-      trigger: options.trigger ?? definition.trigger,
-      allowHost: !!options.allowHost,
+      trigger: definition.trigger === 'return' ? 'return' : (options.trigger ?? definition.trigger),
+      allowHost: definition.trigger !== 'return' && !!options.allowHost,
       memory: options.memory || '',
       schedule: options.schedule || '',
     }
@@ -61,6 +62,11 @@ export function panels({
     try {
       const result = await local.runOnce(data.pet, data.definition, { allowHost: data.allowHost })
       if (s.data !== data) return
+      if (result && data.definition.trigger === 'return') {
+        close()
+        greetCapybara(true)
+        return
+      }
       data.result = result
       s.scroll = 0
     } finally {

@@ -4,7 +4,7 @@
 
 Choose **Settings → Adopt an animal**, pick an animal and select **Adopt**. Its card shows what it does, when it can run, the prompt and any permissions it requests. **Just adopt** leaves it off. **Run once** tries the ability without enabling future runs. To enable it, choose a trigger and select **Enable**.
 
-Reopen the animal’s **••• → Local ability** to change the trigger, run it again or disable it. Your own animal also has **Edit ability**. Capybara keeps its original greeting.
+Reopen the animal’s **••• → Local ability** to review its trigger, run it again or disable it. Your own animal also has **Edit ability**.
 
 | Trigger | When Zoo responds |
 | --- | --- |
@@ -12,8 +12,19 @@ Reopen the animal’s **••• → Local ability** to change the trigger, run
 | On open | When you open Zoo, skipping immediate reloads |
 | After 1 h | When you return after at least an hour |
 | New post | When Zoo sees a newer post after you enabled the ability |
+| Return to Zoo | When you return to this Zoo conversation and the last assistant reply didn’t already show the playable Zoo |
 
 **Memory & tasks** holds an optional note for the device model and recent messages. **Copy schedule request** prepares a request for your AI chat. Check the plan, timing, time zone and scope before authorizing a task. If the AI app supports scheduling, keep a nonsecret reference here after it confirms creation. Manage or cancel the task in that app. Removing an animal cannot cancel an external task.
+
+## Capybara’s return prompt
+
+**Return to Zoo** (`return`) is reserved for Han Su’s Capybara (`creator_suhan1996`). Keep Capybara adopted and open **••• → Local ability**. **Run once** tries the greeting locally without enabling future runs.
+
+For ongoing greetings, choose **Enable here** (or **Enable** when adopting), then **Copy for chat**. Paste the prompt into your Zoo conversation. If your AI app can’t see local changes, also tell it when you turn off the greeting or remove Capybara.
+
+The AI app must signal a return to that conversation. If it can’t, say “I’m back in Zoo” or request a test. There’s no timer. A first visit, page reload, ordinary follow-up or unrelated conversation never triggers this ability. Zoo does not monitor your chats.
+
+The assistant checks only its preceding reply in the current context. It skips the greeting if that reply is missing, unclear or already displayed the playable Zoo. A link, text mention or screenshot alone still qualifies for a greeting. Capybara says exactly `capi capi` once and the same reply brings the existing private Zoo forward with your edits intact. For a nod, the assistant can append `#greet` once to an existing local viewer URL with no fragment.
 
 ## Host integration
 

@@ -1,4 +1,5 @@
 import { gazeFor, portrait } from './animals.js'
+import { capiGesture, capiId } from './abilities.js'
 
 const { sin, cos, min, max, abs, sqrt } = Math
 export const clamp = (v, a, b) => max(a, min(b, v))
@@ -242,11 +243,12 @@ export function field(p, storage) {
     for (const o of arr) {
       const { pet, x, y, size } = o
       const elapsed = (performance.now() - o.greeting) / 1000
-      if (pet.id === 'creator_suhan1996' && elapsed >= 0 && elapsed < 3) {
+      if (pet.id === capiId && elapsed >= 0 && elapsed < 3) {
         let gesture
         try {
-          gesture = window.capiGreeting(p, elapsed)
+          gesture = window.capiGreeting?.(p, elapsed)
         } catch {}
+        gesture ??= capiGesture(p, elapsed)
         const value = (k, min, max) => (Number.isFinite(gesture?.[k]) ? clamp(gesture[k], min, max) : 0)
         c.save()
         c.translate(x, y - size * value('lift', -0.04, 0.24))

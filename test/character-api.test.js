@@ -289,7 +289,9 @@ test('the homepage and setup link deliver the same local-only guide to chat read
       zh ? '复制定时任务请求' : 'Copy schedule request',
     ])
       assert.ok(guide.includes(requirement), requirement)
-    assert.doesNotMatch(guide, /greeting|session\.mjs|hook|submit|问好/i)
+    for (const cue of ['capi capi', '#greet', '`return`', zh ? '上一条助手回复' : 'preceding assistant reply'])
+      assert.ok(guide.includes(cue), cue)
+    assert.doesNotMatch(guide, /greeting\.js|session\.mjs|hook|submit/i)
   }
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
   const html = await page.text()

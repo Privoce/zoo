@@ -1,14 +1,11 @@
-import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync } from 'fflate'
 import { createZoo } from '../src/server.js'
 import { capiPack } from '../src/capi.js'
+import { returnPrompt, template } from '../public/abilities.js'
 
 test('the public start link, static manifest and offline download agree on the bundled files', async (t) => {
   const http = createServer().listen(0, '127.0.0.1')
@@ -57,11 +54,7 @@ test('the public start link, static manifest and offline download agree on the b
   assert.equal(manifest.personal.invite, base + '/')
   assert.equal(manifest.author.name, 'Han Su')
   assert.equal(manifest.animal.name, 'Capybara')
-  assert.equal(manifest.prompt.minimumGapSeconds, 3600)
-  assert.equal(manifest.prompt.event, 'new_conversation')
-  assert.match(manifest.prompt.prompt, /an hour/)
   const zh = capiPack(base, undefined, 'zh').manifest
-  assert.match(zh.prompt.prompt, /一小时没有新对话/)
   assert.equal(zh.animal.name, manifest.animal.name)
   const files = unzipSync(new Uint8Array(await (await fetch(manifest.download)).arrayBuffer()))
   assert.equal(Buffer.from(files[manifest.personal.local.start]).toString(), html)
@@ -105,62 +98,37 @@ test('the public start link, static manifest and offline download agree on the b
     'window.zooSubscriptions = {"creator_suhan1996":"adopt"}\n',
   )
   assert.deepEqual(JSON.parse(Buffer.from(files['prompt.json'])), manifest.prompt)
+  for (const obsolete of ['hooks.json', 'session.mjs', 'last-session.json']) {
+    assert.equal(Object.hasOwn(files, obsolete), false)
+    assert.equal(Object.hasOwn(manifest.files, obsolete), false)
+    assert.equal((await fetch(base + '/capi/' + obsolete)).status, 404)
+  }
   const rss = await (await fetch(manifest.rss)).text()
   assert.equal(Buffer.from(files['feed.xml']).toString(), rss)
   assert.doesNotMatch(rss, /LinkedIn|zoo_web|zoo_mcp|hansu@/)
 })
 
-test('a fresh Codex conversation can request a local p5 gesture only after one full hour', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'zoo test-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  for (const file of capiPack('https://example.com').files) writeFileSync(join(dir, file.name), file.text)
-  const state = join(dir, 'last-session.json')
-  const gesture = join(dir, 'greeting.js')
-  const hook = join(dir, 'session.mjs')
-  const start = {
-    hook_event_name: 'SessionStart',
-    source: 'startup',
-    session_id: 'private_id',
-    transcript_path: 'DO_NOT_READ',
+test('Capybara packages the same opt-in return rule as the local app in both languages', () => {
+  for (const language of ['en', 'zh']) {
+    const { files, manifest } = capiPack('https://example.com', undefined, language)
+    const { prompt } = manifest
+    const ability = template({ ...manifest.animal, id: manifest.id }, language)
+    assert.equal(prompt.event, 'return')
+    assert.equal(prompt.trigger, ability.trigger)
+    assert.equal(prompt.prompt, ability.prompt)
+    assert.equal(prompt.line, 'capi capi')
+    assert.equal(prompt.action, returnPrompt(language))
+    assert.match(prompt.action, /capi capi/)
+    assert.match(prompt.action, /#greet/)
+    const en = language === 'en'
+    assert.match(prompt.action, en ? /preceding assistant reply/ : /上一条助手回复/)
+    assert.match(prompt.action, en ? /already showed a playable Zoo/ : /已经展示可互动的 Zoo/)
+    assert.match(prompt.action, en ? /absent or disabled/ : /未领养.*已停用/)
+    assert.match(prompt.action, en ? /Ordinary follow-ups and page refreshes/ : /普通追问和刷新页面/)
+    assert.match(prompt.action, en ? /Never repeat on the same return/ : /同一次返回不要重复触发/)
+    assert.equal(Object.hasOwn(prompt, 'minimumGapSeconds'), false)
+    assert.doesNotMatch(JSON.stringify(prompt), /3600|new_conversation|SessionStart|an hour|一小时/)
+    assert.deepEqual(JSON.parse(files.find((f) => f.name === 'prompt.json').text), prompt)
+    assert.match(files.find((f) => f.name === 'greeting.js').text, /window\.capiGreeting = function/)
   }
-  const run = (event, init = false, now = 7200000) => {
-    const result = spawnSync(
-      process.execPath,
-      ['--import', 'data:text/javascript,Date.now=()=>' + now, hook, ...(init ? ['--init'] : [])],
-      { input: JSON.stringify(event), encoding: 'utf8' },
-    )
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(result.stderr, '')
-    return result.stdout
-  }
-  const last = () => JSON.parse(readFileSync(state, 'utf8'))
-  assert.equal(run({}, true), '')
-  assert.deepEqual(last(), { startedAt: 7200000 })
-  assert.equal(run({}, true, 7200001), '')
-  assert.deepEqual(last(), { startedAt: 7200000 })
-  assert.equal(run(start, false, 10799999), '')
-  for (const source of ['resume', 'fork', 'compact', 'clear'])
-    assert.equal(run({ ...start, source }, false, 14400000), '')
-  assert.equal(run({ ...start, hook_event_name: 'UserPromptSubmit' }, false, 14400000), '')
-  assert.deepEqual(last(), { startedAt: 10799999 })
-  writeFileSync(gesture, 'local edit')
-  const greet = JSON.parse(run(start, false, 14399999)).hookSpecificOutput
-  assert.equal(greet.hookEventName, 'SessionStart')
-  assert.match(greet.additionalContext, /greeting\.js/)
-  assert.match(greet.additionalContext, /index\.html#greet/)
-  assert.doesNotMatch(greet.additionalContext, /DO_NOT_READ|private_id|https?:\/\//)
-  assert.equal(readFileSync(gesture, 'utf8'), 'local edit')
-  assert.equal(run(start, false, 14399999), '')
-  assert.deepEqual(last(), { startedAt: 14399999 })
-  rmSync(state)
-  assert.equal(run(start), '')
-  assert.deepEqual(last(), { startedAt: 7200000 })
-  const adoptions = join(dir, 'subscriptions.js')
-  writeFileSync(adoptions, 'window.zooSubscriptions = {}\n')
-  assert.equal(run(start, false, 10800000), '')
-  assert.deepEqual(last(), { startedAt: 7200000 })
-  const legacy = 'window.zooSubscriptions = {"creator_suhan1996":"follow"}\n'
-  writeFileSync(adoptions, legacy)
-  assert.equal(JSON.parse(run(start, false, 10800000)).hookSpecificOutput.hookEventName, 'SessionStart')
-  assert.equal(readFileSync(adoptions, 'utf8'), legacy)
 })

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { companions, agentRecords, restoreAgents, validateAgents, validateAbility } from '../public/companion.js'
 import { chatAbility } from '../public/agent-panel.js'
+import { capiId, template } from '../public/abilities.js'
 
 const animal = { id: 'creator_zoo-yuzu', name: 'Yuzu', revision: 'original' }
 const definition = {
@@ -64,6 +65,44 @@ test('a copy for chat contains only the requested topic, personality and permiss
     prompt: skill.prompt,
     requestedPermissions: ['web_search'],
   })
+})
+
+test('only the original Capybara can have a return greeting with its exact line', () => {
+  const greeting = template({ id: capiId }, 'en')
+  assert.equal(greeting.trigger, 'return')
+  assert.deepEqual(validateAbility(greeting, capiId), greeting)
+  assert.equal(template({ id: animal.id, species: 'capybara' }).trigger, 'idle')
+  for (const id of [undefined, 'mine', animal.id]) assert.throws(() => validateAbility(greeting, id))
+  assert.throws(() => validateAbility({ ...greeting, line: 'Different line' }, capiId))
+  const entry = { revision: 'v1', definition: greeting }
+  for (const override of [{ trigger: 'idle' }, { allowHost: true }])
+    assert.throws(() => validateAgents({ [capiId]: { ...entry, ...override } }))
+})
+
+test('Capybara previews locally once and never infers a return from idle time, a reload or a new chat', async () => {
+  const { open, storage, advance, messages, hosts, devices } = setup()
+  const card = { id: capiId, name: 'Capybara', revision: 'return-v1' }
+  const greeting = { ...template(card, 'en'), revision: card.revision }
+  const local = open()
+  await local.update(snapshot(card))
+  const preview = { text: 'capi capi', generated: false, source: 'fallback' }
+  assert.deepEqual(await local.runOnce(card, greeting, { allowHost: true }), preview)
+  assert.equal(local.enabled(card), false)
+  local.set(card, greeting, true, { trigger: 'return', allowHost: true })
+  advance(7200000)
+  await local.conversation()
+  const saved = agentRecords(storage, [capiId])
+  assert.equal(saved[capiId].allowHost, false)
+  restoreAgents(storage, saved, [capiId])
+  const restored = open()
+  await restored.update(snapshot(card), () => greeting)
+  assert.equal(restored.enabled(card), true)
+  assert.equal(restored.options(card).trigger, 'return')
+  assert.deepEqual(messages, [{ id: capiId, ...preview }])
+  assert.deepEqual(hosts, [])
+  assert.deepEqual(devices, [])
+  await restored.update(snapshot(null))
+  assert.equal(agentRecords(storage, [capiId])[capiId].enabled, false)
 })
 
 test('the older folder greeting still runs independently of automatic abilities', async () => {

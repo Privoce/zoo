@@ -1,5 +1,6 @@
 import { animalVoice } from './calls.js'
 import { L } from './i18n.js'
+import { capiId, capiLine } from './abilities.js'
 
 const events = ['manual', 'arrival', 'idle', 'post']
 const hints = ['web_search', 'private_data', 'external_action', 'schedule']
@@ -11,9 +12,8 @@ const legacyKey = (id, reader = 'mine') => 'zoo:local:' + reader + ':' + id
 const agentID = (id) => /^(mine|creator_[a-zA-Z0-9-]{1,39})$/.test(id)
 const validTime = (time) => Number.isSafeInteger(time) && time >= 0 && time <= 8640000000000000
 const timeFields = ['lastVisit', 'lastArrival', 'latestPost', 'lastRun']
-// Preserve the original p5 greeting in older folder kits. In the current
-// app Capybara uses the same optional ability controls as every other animal.
-const hasGreetingHook = (a) => a?.id === 'creator_suhan1996' && typeof globalThis.capiGreeting === 'function'
+const legacyGreeting = (a, skill) =>
+  a.id === capiId && skill.trigger !== 'return' && typeof globalThis.capiGreeting === 'function'
 const empty = () => ({ enabled: false, allowHost: false, memory: '', schedule: '', history: [] })
 
 function check(ok) {
@@ -26,9 +26,11 @@ function fields(data, allowed) {
 
 // Community and portable definitions are inert data. Requested permissions
 // describe a capability. No definition can grant that capability to itself.
-export function validateAbility(skill) {
+export function validateAbility(skill, id) {
   fields(skill, ['trigger', 'prompt', 'line', 'personality', 'capability', 'permissions'])
-  check(events.includes(skill.trigger))
+  check(
+    events.includes(skill.trigger) || (id === capiId && skill.trigger === 'return' && skill.line === capiLine),
+  )
   const { trigger, prompt, line, permissions } = skill
   check(textLine(prompt, 320) && prompt.trim() && textLine(line, 80) && line.trim())
   const result = { trigger, prompt, line }
@@ -49,7 +51,7 @@ export function validateAbility(skill) {
   return result
 }
 
-function validateRecord(data) {
+function validateRecord(data, id) {
   fields(data, [
     'revision',
     'definition',
@@ -62,16 +64,17 @@ function validateRecord(data) {
     ...timeFields,
   ])
   check(textLine(data.revision, 4096) && data.revision.trim())
-  const result = { ...empty(), revision: data.revision, definition: validateAbility(data.definition) }
+  const result = { ...empty(), revision: data.revision, definition: validateAbility(data.definition, id) }
   for (const field of ['enabled', 'allowHost']) {
     if (data[field] === undefined) continue
     check(typeof data[field] === 'boolean')
     result[field] = data[field]
   }
   if (data.trigger !== undefined) {
-    check(events.includes(data.trigger))
+    check(result.definition.trigger === 'return' ? data.trigger === 'return' : events.includes(data.trigger))
     result.trigger = data.trigger
   }
+  if (result.definition.trigger === 'return') check(!result.allowHost)
   for (const [field, limit] of [
     ['memory', 320],
     ['schedule', 160],
@@ -90,7 +93,10 @@ function validateRecord(data) {
     result.history = data.history.map((entry) => {
       fields(entry, ['at', 'event', 'source', 'text'])
       const { at, event, source, text } = entry
-      check(validTime(at) && (events.includes(event) || event === 'schedule'))
+      check(
+        validTime(at) &&
+          (events.includes(event) || event === 'schedule' || (id === capiId && event === 'return')),
+      )
       check(['device', 'host', 'chat', 'fallback'].includes(source) && textLine(text, 100))
       return { at, event, source, text }
     })
@@ -103,7 +109,7 @@ export function validateAgents(records) {
   const checked = {}
   for (const [id, data] of Object.entries(records)) {
     check(agentID(id))
-    checked[id] = validateRecord(data)
+    checked[id] = validateRecord(data, id)
   }
   return checked
 }
@@ -113,7 +119,7 @@ export function agentRecords(storage, ids) {
   for (const id of ids) {
     check(agentID(id))
     const raw = storage.getItem(agentKey(id))
-    if (raw !== null) records[id] = validateRecord(JSON.parse(raw))
+    if (raw !== null) records[id] = validateRecord(JSON.parse(raw), id)
   }
   return records
 }
@@ -219,27 +225,28 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     const raw = storage.getItem(agentKey(id, me))
     if (raw === null) return
     try {
-      return validateRecord(JSON.parse(raw))
+      return validateRecord(JSON.parse(raw), id)
     } catch {
       // An unreadable record is never a grant.
       return
     }
   }
   function enabled(a) {
-    if (hasGreetingHook(a) || !current(a)) return false
+    if (!current(a)) return false
     const record = read(a.id)
+    if (record && legacyGreeting(a, record.definition)) return false
     return record
       ? record.revision === a.revision && record.enabled
       : storage.getItem(legacyKey(a.id, me)) === a.revision
   }
-  function definition(skill) {
+  function definition(skill, id) {
     const { revision, ...fields } = skill
-    return validateAbility(fields)
+    return validateAbility(fields, id)
   }
   function record(a, skill) {
     const saved = read(a.id)
     if (saved?.revision === a.revision) return saved
-    const result = { ...empty(), revision: a.revision, definition: definition(skill) }
+    const result = { ...empty(), revision: a.revision, definition: definition(skill, a.id) }
     // Migrate old local approval and last-seen markers only for the same
     // reader and revision. Nothing in an old save can enable host AI.
     if (!saved && enabled(a)) {
@@ -258,7 +265,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     return result
   }
   function write(id, data) {
-    storage.setItem(agentKey(id, me), JSON.stringify(validateRecord(data)))
+    storage.setItem(agentKey(id, me), JSON.stringify(validateRecord(data, id)))
     storage.removeItem(legacyKey(id, me))
     storage.removeItem(legacyKey('post:' + id, me))
   }
@@ -289,14 +296,13 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
       else if (storage.getItem(legacyKey(a.id, me)) === a.revision) storage.removeItem(legacyKey(a.id, me))
       return
     }
-    // Capybara's existing p5 greeting already handles its idle event.
-    if (!approved(a, skill) || hasGreetingHook(a)) return
+    if (!approved(a, skill) || legacyGreeting(a, skill)) return
     const data = record(a, skill)
-    data.definition = definition(skill)
+    data.definition = definition(skill, a.id)
     data.enabled = true
     data.lastVisit = clock()
     if (Object.hasOwn(settings, 'trigger')) data.trigger = settings.trigger
-    data.allowHost = settings.allowHost === true && hasHost()
+    data.allowHost = skill.trigger !== 'return' && settings.allowHost === true && hasHost()
     // Opting in never causes the existing feed to play back as new.
     data.latestPost = Math.max(posts.get(a.id) || 0, data.latestPost || 0)
     write(a.id, data)
@@ -306,6 +312,9 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
   }
   async function infer(a, skill, entry, event, canUseHost) {
     const fallback = { text: skill.line, generated: false, source: 'fallback' }
+    // The exact greeting belongs to the local prompt. Never ask a model
+    // to paraphrase it, inspect the conversation or contact a service.
+    if (skill.trigger === 'return') return fallback
     // Neither text provider can browse or call tools. The UI can offer
     // a separately reviewed request in chat for capabilities requiring them.
     if (skill.permissions?.some((scope) => scope !== 'schedule')) return fallback
@@ -333,7 +342,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     if (!approved(a, skill) || (!once && !enabled(a))) return
     if (pending.has(a.id)) return pending.get(a.id).promise
     const data = record(a, skill)
-    data.definition = definition(skill)
+    data.definition = definition(skill, a.id)
     if (data.enabled && !once) allowHost = data.allowHost
     const now = clock()
     if (event === 'arrival') {
@@ -374,7 +383,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
     return play(a, skill, 'manual', true, allowHost === true)
   }
   function visit({ a, skill }, opening = false) {
-    if (!enabled(a)) return
+    if (!enabled(a) || skill.trigger === 'return') return
     const now = clock()
     const data = record(a, skill)
     const idle = data.lastVisit !== undefined && now - data.lastVisit >= 3600000
@@ -444,7 +453,7 @@ export function companions({ storage, show, clock = Date.now, generate = speakLi
         // Persist only the actual current definition. An imported save can
         // never override community prompts, even when the revision matches.
         const data = record(card, skill)
-        data.definition = definition(skill)
+        data.definition = definition(skill, card.id)
         write(card.id, data)
         active.set(card.id, { a: card, skill })
       }
