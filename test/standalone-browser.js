@@ -114,9 +114,12 @@ try {
   assert.doesNotMatch(prompt, /creator_|Yuzu|subscriptions|node edit\.mjs|design_animal|file:\/\//)
 
   async function preview(reply) {
-    await click('Paste reply')
+    if (!(await page.getByLabel('Paste reply').count())) {
+      await click('Paste reply')
+      await painted('Paste the animal from your chat')
+      await click('Paste reply')
+    }
     await page.getByLabel('Paste reply').fill(JSON.stringify(reply))
-    await click('Preview')
   }
   await preview({ name: 'Pip', subscriptions: {} })
   await painted('Ask for a new animal preview.')

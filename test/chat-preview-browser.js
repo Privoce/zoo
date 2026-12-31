@@ -129,6 +129,56 @@ try {
       }, page.viewportSize())
       await page.setViewportSize(viewport)
     }
+    // An explicit private pick wins even when the bundled story is newer.
+    const [bundled] = JSON.parse(read('feed/creator_suhan1996.json')).posts
+    assert.match(bundled.image, /^data:image\/jpeg;base64,/)
+    const pick = {
+      title: 'A calm story',
+      url: 'https://example.org/calm',
+      summary: 'Quiet reading.',
+      publishedAt: new Date(bundled.at - 86400000).toISOString().slice(0, 10),
+    }
+    // Use a distinctive solid color to verify the image reaches the canvas in the sandbox.
+    const image = await page.evaluate(() => {
+      const tile = document.createElement('canvas')
+      const ctx = tile.getContext('2d')
+      ctx.fillStyle = '#12cb83'
+      ctx.fillRect(0, 0, tile.width, tile.height)
+      return tile.toDataURL()
+    })
+    async function readPick(source, post, expected = post) {
+      const tag = '<script type="application/json" id="zoo-repost">' + JSON.stringify(post) + '</script>'
+      await show(
+        source.replace('<main', () => tag + '<main'),
+        'Milo',
+      )
+      const canvas = frame.locator('canvas')
+      for (const name of ['Milo', 'Capybara', 'Read Capybara’s post']) {
+        await canvas.press('Tab')
+        await frame.getByRole('application', { name, exact: true }).waitFor()
+      }
+      await canvas.press('Enter')
+      const name = ['Capybara', expected.title, expected.summary, new URL(expected.url).host, expected.imageAlt]
+        .filter(Boolean)
+        .join(' · ')
+      await frame.getByRole('application', { name, exact: true }).waitFor()
+      if (expected.image === image) {
+        await frame.waitForFunction(() => {
+          const canvas = document.querySelector('canvas')
+          const pixels = canvas.getContext('2d').getImageData(canvas.width / 2, 0, 1, canvas.height).data
+          return pixels.some((r, i) => i % 4 === 0 && r === 18 && pixels[i + 1] === 203 && pixels[i + 2] === 131)
+        })
+      }
+      assert.equal(await frame.locator('img, video, iframe, a').count(), 0)
+      await canvas.press('Escape')
+      await frame.getByRole('application', { name: 'Read Capybara’s post', exact: true }).waitFor()
+    }
+    for (const source of [html, inline]) {
+      await readPick(source, pick)
+      await readPick(source, { ...pick, image, imageAlt: 'A green rectangle' })
+      await readPick(source, { ...pick, url: 'javascript:alert(1)' }, bundled)
+    }
+    assert.deepEqual(requests, [], 'Reading a private pick must not fetch its source')
     // Each new sandbox has an opaque origin. A private sidecar should restore
     // the latest pet over the official seed, even when localStorage is denied.
     const save = {
@@ -162,6 +212,48 @@ try {
       const pixel = (offset) => ctx.getImageData(canvas.width * 0.65 + offset, canvas.height / 2, 1, 1).data
       return pixel(0).join() === '8,201,193,255' && pixel(31).join() === '244,36,197,255'
     })
+    // An AI can preview a design without access to the save or clipboard.
+    // Even a safe design is only a proposal until the user presses Save.
+    const proposal = {
+      name: '云朵',
+      species: 'axolotl',
+      color: '#facafe',
+      sketch: 'function drawAnimal(p,z){if(z.t<99999){p.fill(z.color);p.ellipse(z.gazeX,2*p.sin(z.t),60,50)}}',
+    }
+    const propose = (value) =>
+      withSave(save).replace(
+        '<main ',
+        () =>
+          '<script type="application/json" id="zoo-design">' +
+          JSON.stringify(value).replaceAll('<', '\\u003c') +
+          '</script><main ',
+      )
+    const active = (name) => frame.getByRole('application', { name, exact: true }).waitFor()
+    const stage = frame.locator('canvas')
+    await load(propose(proposal))
+    await active('我的动物')
+    await stage.press('Escape')
+    await active(save.pet.name + '（你的动物）')
+    await load(propose({ ...proposal, subscriptions: {} }))
+    await active('编辑动物')
+    await stage.press('Escape')
+    await active(save.pet.name + '（你的动物）')
+    await load(propose(proposal))
+    await active('我的动物')
+    await frame.evaluate(() => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', '{"color":"#86d5af","species":"axolotl"}')
+      window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }))
+    })
+    await frame.waitForFunction(() => {
+      const canvas = document.querySelector('canvas')
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+      return pixels.some((v, i) => i % 4 === 0 && v === 134 && pixels[i + 1] === 213 && pixels[i + 2] === 175)
+    })
+    await stage.press('Tab')
+    await active('保存')
+    await stage.press('Enter')
+    await active('云朵（你的动物）')
     const unsafe = { ...save.pet, sketch: 'function drawAnimal(p,z){fetch("https://example.invalid/")}' }
     await show(withSave({ ...save, pet: unsafe }), 'Milo')
     assert.equal(await frame.locator('html').getAttribute('lang'), 'en')

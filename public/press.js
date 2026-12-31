@@ -23,6 +23,30 @@ export function press(p, state) {
     font(size, weight, mono)
     return c.measureText(str).width
   }
+  function wrap(message, max, size, weight = 450, mono = false) {
+    const lines = []
+    for (const part of String(message).split('\n')) {
+      let line = ''
+      for (const bit of part.split(/(\s+|[\u3000-\u9fff])/u)) {
+        if (!bit) continue
+        if (width(line + bit, size, weight, mono) > max) {
+          if (line.trim()) lines.push(line.trim())
+          line = ''
+        }
+        if (width(bit, size, weight, mono) > max) {
+          for (const ch of bit) {
+            if (line && width(line + ch, size, weight, mono) > max) {
+              lines.push(line)
+              line = ''
+            }
+            line += ch
+          }
+        } else if (line || bit.trim()) line += bit
+      }
+      if (line.trim()) lines.push(line.trim())
+    }
+    return lines
+  }
   function label(str, x, y, size = 15, options = {}) {
     const { align = 'left', color = state.theme.ink, weight = 500, mono = false, max = Infinity } = options
     font(size, weight, mono)
@@ -111,6 +135,7 @@ export function press(p, state) {
       down: 'M4 8L12 16L20 8',
       up: 'M4 16L12 8L20 16',
       share: 'M12 15V2M6 8L12 2L18 8M4 12V22H20V12',
+      repost: 'M2 9L6 5L10 9M6 5V18H12 M22 15L18 19L14 15M18 19V6H12',
       copy: 'M8 8H21V21H8ZM3 16V3H16',
       save: 'M12 2V16M6 10L12 16L18 10M2 18V22H22V18',
     }
@@ -192,6 +217,35 @@ export function press(p, state) {
       hit(pet.id, name, a, y - r, b - a, y1 - y + r + 14, choose, { actor: o })
     }
   }
+  // Attach the sheet to the same scaled position as its animal. Its own
+  // hit region takes priority over overlapping body and drag targets.
+  function postNotes(animals, scale, L, read) {
+    for (const { pet, x, y, size } of animals) {
+      const post = state.notes.get(pet.id)
+      if (!post) continue
+      const cx = x * scale
+      const cy = y * scale + (p.height * (1 - scale)) / 2
+      const offset = size * scale * 0.46 + 14
+      const right = cx + offset <= p.width - 23
+      const nx = clamp(cx + (right ? offset : -offset), 23, p.width - 23)
+      const ny = clamp(cy - size * scale * 0.4, nx < 150 || nx > p.width - 150 ? 90 : 23, p.height - 23)
+      const name = L('Read ' + pet.name + '’s post', '阅读 ' + pet.name + ' 的动态')
+      const hot = hit('note:' + pet.id, name, nx - 22, ny - 22, 44, 44, () => read(post.id))
+      c.save()
+      c.translate(nx, ny)
+      c.rotate(hot ? 0 : right ? 0.14 : -0.14)
+      c.fillStyle = state.theme.spot
+      const sheet = new Path2D('M-11 -14H4L11 -7V14H-11Z')
+      c.strokeStyle = state.theme.paper
+      c.lineWidth = 3
+      c.stroke(sheet)
+      c.fill(sheet)
+      c.fillStyle = '#a8cdff'
+      c.fill(new Path2D('M4 -14V-7H11Z'))
+      for (const y of [-3, 1, 5]) rule(-6.5, y, y === 5 ? 2 : 6.5, y, '#fff', 1.6)
+      c.restore()
+    }
+  }
   function finish(description) {
     const focused = regions.find((a) => a.key === state.focus)
     const name = focused?.name || description
@@ -212,6 +266,7 @@ export function press(p, state) {
   return {
     label,
     width,
+    wrap,
     rule,
     box,
     point,
@@ -222,6 +277,7 @@ export function press(p, state) {
     drawerRow,
     fieldLogo,
     animalTargets,
+    postNotes,
     logo,
     finish,
     font,

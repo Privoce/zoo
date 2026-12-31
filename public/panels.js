@@ -1,14 +1,14 @@
 import { abilityPanel, savePanel } from './agent-panel.js'
-import { socialPages } from './social.js'
+import { drawRepost, socialPages } from './social.js'
 import { gazeFor, portrait, species } from './animals.js'
 import { sameAppearance } from './starter.js'
 import { clamp } from './field.js'
-import { readReply, starterPrompt } from './design.js'
+import { starterPrompt } from './design.js'
 
 export function panels({
   greetCapybara,
   startEditing,
-  updateStarter,
+  pasteReply,
   p,
   state: s,
   local,
@@ -83,6 +83,10 @@ export function panels({
     const { ink, paper, muted, spot, wash, line } = theme
     const w = p.width,
       h = p.height
+    if (page === 'post') {
+      s.panelTitle = drawRepost({ p, s, ui, L, back, open })
+      return
+    }
     const space = slim ? 21 : 31
     const x = left + space,
       r = w - space,
@@ -115,27 +119,7 @@ export function panels({
     function block(message, options = {}) {
       const { size = 14, color = muted, mono = false, shade = false } = options
       const pad = shade ? 13 : 0
-      const lines = []
-      for (const part of String(message).split('\n')) {
-        let line = ''
-        for (const bit of part.split(/(\s+|[\u3000-\u9fff])/u)) {
-          if (!bit) continue
-          if (width(line + bit, size, 450, mono) > l - pad * 2) {
-            if (line) lines.push(line.trim())
-            line = ''
-          }
-          if (width(bit, size, 450, mono) > l - pad * 2) {
-            for (const ch of bit) {
-              if (width(line + ch, size, 450, mono) > l - pad * 2) {
-                lines.push(line)
-                line = ''
-              }
-              line += ch
-            }
-          } else line += bit
-        }
-        if (line) lines.push(line.trim())
-      }
+      const lines = ui.wrap(message, l - pad * 2, size, 450, mono)
       const lineH = size * 1.49
       if (shade) box(x, y, l, lineH * lines.length + 2 * pad, wash)
       y += pad
@@ -378,6 +362,45 @@ export function panels({
         }
       })
     }
+    // One gesture when clipboard access is available. In restricted chat
+    // frames a native field also accepts the system paste menu and keyboard.
+    function replyControl(primary = false) {
+      const title = L('Paste reply', '粘贴回复')
+      if (d.manual) {
+        input(
+          'reply',
+          title,
+          '',
+          (value) => {
+            try {
+              pasteReply(d, value)
+            } catch (e) {
+              s.error = e.message
+              textEntry.selectAll()
+            }
+          },
+          { max: 26001, placeholder: L('Paste the animal from your chat', '粘贴对话中的动物数据') },
+        )
+        return
+      }
+      button(
+        title,
+        async () => {
+          let text
+          try {
+            text = await navigator.clipboard.readText()
+          } catch {
+            if (s.data === d) {
+              d.manual = true
+              s.error = ''
+            }
+            return
+          }
+          pasteReply(d, text)
+        },
+        { primary },
+      )
+    }
     function starterActions(draft, save) {
       const copy = L('Copy to edit this look', '复制提示词，修改造型')
       async function begin() {
@@ -399,41 +422,13 @@ export function panels({
           d.busy = false
         }
       }
-      async function paste() {
-        let value
-        try {
-          value = await navigator.clipboard.readText()
-        } catch {
-          d.manual = true
-          return
-        }
-        if (s.data === d) updateStarter(d, readReply(value))
-      }
       if (!d.started) {
         button(copy, begin, {
           primary: true,
           icon: 'copy',
           subtitle: L('Paste into your current AI chat to continue.', '粘贴到当前 AI 对话中继续设计。'),
         })
-      } else {
-        if (d.manual) {
-          input(
-            'reply',
-            L('Paste reply', '粘贴回复'),
-            '',
-            (v) => {
-              try {
-                updateStarter(d, readReply(v))
-              } catch (e) {
-                s.error = e.message
-              }
-            },
-            { max: 26001 },
-          )
-        } else {
-          button(L('Paste reply', '粘贴回复'), paste, { primary: !d.updated && !net.localFiles })
-        }
-      }
+      } else replyControl(!d.updated && !net.localFiles)
       if (d.started || s.error) {
         gap(7)
         const hint = net.localFiles
@@ -482,7 +477,9 @@ export function panels({
           d.busy = false
         }
       }
-      const reserved = d.starter ? 265 + (original.sketch ? 40 : 0) + (s.sessionOnly ? 40 : 0) : 180
+      const reserved = d.starter
+        ? 265 + (original.sketch ? 40 : 0) + (s.sessionOnly ? 40 : 0)
+        : 248 + (d.manual ? 30 : 0)
       const room = clamp(h - top - reserved, 100, Math.min(410, l * 1.08))
       preview([draft], room)
       label(draft.name, x + l / 2, y + 7, 23, { weight: 600, align: 'center', max: l })
@@ -490,7 +487,8 @@ export function panels({
       if (d.starter) starterActions(draft, save)
       else {
         button(L('Save', '保存'), save, { primary: true })
-        gap(8)
+        replyControl()
+        gap(12)
         let hint = L(
           'This draft survives a refresh. Save to keep it or close to discard.',
           '刷新会保留草稿。点「保存」应用修改，关闭则放弃。',
@@ -560,6 +558,7 @@ export function panels({
         open,
         ask,
         clipboard,
+        replyControl,
         ability,
         local,
       })
@@ -653,7 +652,7 @@ export function panels({
         glyph(icon || 'right', r - 23, y + row / 2, 16, hot ? spot : paper)
       })
     }
-    if (s.error && page !== 'design') {
+    if (s.error && page !== 'design' && page !== 'edit') {
       box(x, h - 66, l, 46, ink)
       label(s.error, x + 13, h - 43, 14, { color: paper, max: l - 30 })
     }

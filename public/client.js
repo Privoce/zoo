@@ -2,6 +2,7 @@ import { inChatPreview, localDocument, site } from './origins.js'
 import { species } from './animals.js'
 import { compileCharacter } from './character.js'
 import { L as message, language } from './i18n.js'
+import { imageLimit, isPostImage } from './preview.js'
 
 // Read a legacy data header or a bounded drawing. Never run an imported JS file.
 export async function readAnimals(file) {
@@ -131,6 +132,57 @@ export function standaloneData(text) {
   }
 }
 
+const plainText = (value, limit) =>
+  typeof value === 'string' && value.length <= limit && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(value)
+
+function inlineImage(image, alt, altZh) {
+  if (!isPostImage(image)) return
+  return {
+    image,
+    ...(alt && plainText(alt, 180) && { imageAlt: alt.trim() }),
+    ...(altZh && plainText(altZh, 180) && { imageAltZh: altZh.trim() }),
+  }
+}
+
+// A private preview can carry one reading pick from the user's chat.
+// Never accept an author, drawing, ability or instructions from a story.
+export function readLocalRepost(text) {
+  if (typeof text !== 'string' || text.length > 4096 + (imageLimit * 4) / 3) return
+  try {
+    const data = JSON.parse(text)
+    const { title, summary, publishedAt } = data
+    const url = typeof data.url === 'string' && publicLink(data.url)
+    if (
+      Object.keys(data).some(
+        (key) => !['title', 'summary', 'publishedAt', 'url', 'image', 'imageAlt'].includes(key),
+      ) ||
+      url?.protocol !== 'https:' ||
+      !plainText(title, 68) ||
+      !title.trim() ||
+      !plainText(summary, 320) ||
+      !summary.trim() ||
+      typeof publishedAt !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(publishedAt)
+    )
+      return
+    const at = Date.parse(publishedAt)
+    if (!Number.isFinite(at) || new Date(at).toISOString().slice(0, 10) !== publishedAt) return
+    return {
+      id: 'local:capybara',
+      local: true,
+      title: title.trim(),
+      summary: summary.trim(),
+      ...inlineImage(data.image, data.imageAlt),
+      domain: url.host,
+      url: url.href,
+      at,
+      category: 'news',
+    }
+  } catch {
+    // Malformed AI output should leave the bundled story and saved Zoo intact.
+  }
+}
+
 // Only read the documented RSS fields. No HTML, enclosure or script in an item is executed.
 export function readFeed(xml, id) {
   if (xml.length > 512000 || /<!DOCTYPE/i.test(xml))
@@ -161,11 +213,21 @@ export function readFeed(xml, id) {
       url.password
     )
       continue
+    const localized = (key) => item.getElementsByTagNameNS('urn:zoo:animal', key)[0]?.textContent?.trim()
+    // Older feeds use the domain as a placeholder description.
+    const summary = text('description')
+    const titleZh = localized('titleZh')
+    const summaryZh = localized('summaryZh')
+    const picture = item.getElementsByTagNameNS('urn:zoo:animal', 'image')[0]
     posts.set(guid, {
       id: id + '/' + guid,
       at,
       url: url.href,
       title: text('title') || url.host,
+      ...(summary && summary !== url.host && plainText(summary, 320) && { summary }),
+      ...(titleZh && plainText(titleZh, 68) && { titleZh }),
+      ...(summaryZh && plainText(summaryZh, 320) && { summaryZh }),
+      ...inlineImage(picture?.textContent?.trim(), picture?.getAttribute('alt'), picture?.getAttribute('altZh')),
       domain: url.host,
       category: text('category'),
     })
@@ -184,8 +246,6 @@ const catalogLimit = 4 * 1024 * 1024
 function parseCatalog({ directory, feeds }) {
   if (!Array.isArray(directory) || !feeds || Object.keys(feeds).length !== directory.length)
     throw Error('Incomplete Zoo catalog')
-  const text = (value, limit) =>
-    typeof value === 'string' && value.length <= limit && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(value)
   const handles = new Set()
   const parsed = new Map()
   for (const { author, animal } of directory) {
@@ -197,16 +257,16 @@ function parseCatalog({ directory, feeds }) {
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(handle) ||
       handles.has(handle.toLowerCase()) ||
       !name ||
-      !text(name, 36) ||
-      !text(bio, 140) ||
-      (email !== undefined && (!text(email, 254) || !publicEmail.test(email))) ||
+      !plainText(name, 36) ||
+      !plainText(bio, 140) ||
+      (email !== undefined && (!plainText(email, 254) || !publicEmail.test(email))) ||
       !Array.isArray(links) ||
       links.length > 5 ||
       !links.every(
         (link) =>
           link.title &&
-          text(link.title, 36) &&
-          text(link.url, 2048) &&
+          plainText(link.title, 36) &&
+          plainText(link.url, 2048) &&
           publicLink(link.url)?.protocol === 'https:',
       ) ||
       !validShape(animal) ||
@@ -240,6 +300,9 @@ export function client({ change, notify, storage = localStorage, onRestore = () 
   const localFiles = location.hostname === '127.0.0.1' && Boolean(localScript('mine.js'))
   const chatPreview = inChatPreview()
   const standalone = localDocument() || chatPreview
+  const pick =
+    standalone &&
+    readLocalRepost(document.querySelector('script#zoo-repost[type="application/json"]')?.textContent)
   const snapshot = window.zooSnapshot
   // Every visitor receives the same reviewed artwork and posts. Adoptions
   // only select entries in memory, including when the device is offline.
@@ -357,13 +420,21 @@ export function client({ change, notify, storage = localStorage, onRestore = () 
     if (showingGallery) {
       for (const card of cards) if (card.galleryFile && !hiddenPreviews.has(card.id)) visitor(card, 'gallery')
     }
+    posts.sort((a, b) => b.at - a.at)
+    const capybara = pick && cards.find((a) => a.id === founder && a.adopted)
+    if (capybara) {
+      // The latest request wins, even if the article itself is older.
+      const duplicate = posts.findIndex((p) => p.author.id === founder && p.url === pick.url)
+      if (duplicate >= 0) posts.splice(duplicate, 1)
+      posts.unshift({ ...pick, author: capybara })
+    }
     change({
       code: 'me',
       me: { pet, hasAnimal: true, ability: state.ability, sketchAuthor: sketchAuthor(pet) },
       park: { mine: true, animals, nearby: [] },
       library: {
         animals: [{ ...pet, listed: false }, ...cards],
-        posts: posts.sort((a, b) => b.at - a.at),
+        posts,
         gallery: showingGallery,
       },
     })
@@ -473,10 +544,9 @@ export function client({ change, notify, storage = localStorage, onRestore = () 
     } else if (localFiles) {
       notify(message('Invalid mine.js. Kept your last animal.', 'mine.js 形象无效，已保留原形象'))
     }
-    // On the landing and start pages, leave a new Zoo in memory until the
-    // visitor makes a change. Returning visitors keep their existing Zoo.
+    // Opening a preview link may read a profile but must not write it.
     // Leave even an unreadable file save intact in case it can be recovered.
-    if (!(file && saved === 'invalid') && (!deferSave || saved === 'loaded')) {
+    if (!deferSave && !(file && saved === 'invalid')) {
       save()
       if (source) {
         try {

@@ -223,6 +223,36 @@ test('old browser links point to start and there are no other data endpoints or 
   assert.match(start.headers.get('content-security-policy'), /connect-src 'self';/)
 })
 
+test('historical design fragments open the same viewer without putting the drawing in a request', async (t) => {
+  const { base, get } = await serve(t, undefined, false)
+  const preview = await get('/preview.html')
+  assert.equal(preview.status, 200)
+  assert.match(preview.headers.get('content-type'), /text\/html/)
+  const viewer = await (await get('/viewer.html')).text()
+  const html = await preview.text()
+  assert.match(html, /<main data-zoo-preview>/)
+  assert.equal(html.replace('<main data-zoo-preview>', '<main>'), viewer)
+  const entry = new Script(await (await get('/design-entry.js')).text())
+  const hash = '#design=1&name=' + encodeURIComponent('栗子') + '&sketch=' + encodeURIComponent(sketch)
+  for (const path of ['/', '/start', '/start/']) {
+    const page = await (await get(path)).text()
+    const source = page.match(/<script src="([^"]*design-entry\.js)"><\/script>/)?.[1]
+    assert.equal(new URL(source, base + path).href, base + '/design-entry.js')
+    const destinations = []
+    const location = { protocol: 'https:', hash, replace: (url) => destinations.push(url) }
+    const callbacks = {}
+    const window = { addEventListener: (name, callback) => (callbacks[name] = callback) }
+    entry.runInNewContext({ location, window })
+    const expected = '/preview.html' + hash
+    assert.deepEqual(destinations, [expected])
+    for (location.hash of ['', '#zh', '#creator=suhan1996', '#other=1&design=1']) callbacks.hashchange()
+    assert.deepEqual(destinations, [expected])
+    location.hash = hash
+    callbacks.hashchange()
+    assert.deepEqual(destinations, [expected, expected])
+  }
+})
+
 test('the homepage and setup link deliver the same local-only guide to chat readers', async (t) => {
   const { get } = await serve(t, undefined, false)
   function checkLaunch(guide) {
@@ -296,7 +326,7 @@ test('the homepage and setup link deliver the same local-only guide to chat read
   const page = await get('/start', { headers: { accept: 'text/html,*/*' } })
   const html = await page.text()
   assert.match(html, /id="start-guide"/)
-  assert.doesNotMatch(html, /<script|<iframe/i)
+  assert.doesNotMatch(html.replace('<script src="/design-entry.js"></script>', ''), /<script|<iframe/i)
   assert.match(html, /&lt;script type="application\/json" id="zoo-data"/)
   assert.match(html, /ChatGPT on iPhone/)
   const homepage = await (await get('/')).text()

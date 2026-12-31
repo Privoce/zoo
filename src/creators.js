@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,7 @@ import { species } from '../public/animals.js'
 import { publicEmail, isCreatorName, publicLink } from '../public/author.js'
 import { compileCharacter } from '../public/character.js'
 import { galleryHandle } from '../public/starter.js'
+import { imageLimit, isPostImage } from '../public/preview.js'
 
 const directory = fileURLToPath(new URL('../animals/', import.meta.url))
 export const galleryDirectory = fileURLToPath(new URL('../examples/characters/', import.meta.url))
@@ -82,10 +83,32 @@ const postURL = z
     if (version) return !privateHosts.check(host, version === 6 ? 'ipv6' : 'ipv4')
     return host.includes('.') && !/\.(localhost|local|internal|lan|home|localdomain)$/.test(host)
   })
+const postTitle = singleLine.min(1).max(68)
+const postSummary = singleLine.min(1).max(320)
+// Reviewed thumbnails live alongside the catalog. Never follow a path
+// from a submitted post outside this directory or download an image.
+export function postThumbnail(name) {
+  if (typeof name !== 'string' || !/^[a-z0-9-]{1,80}\.(jpg|png|webp)$/.test(name)) return
+  const file = join(directory, 'media', name)
+  const stat = lstatSync(file, { throwIfNoEntry: false })
+  if (!stat?.isFile() || stat.size > imageLimit) return
+  const type = name.endsWith('.jpg') ? 'jpeg' : name.split('.')[1]
+  const image = 'data:image/' + type + ';base64,' + readFileSync(file).toString('base64')
+  if (isPostImage(image)) return image
+}
 const post = z.strictObject({
   id: z.int().positive(),
   publishedAt: z.iso.datetime({ offset: true }).refine((value) => Number.isFinite(Date.parse(value))),
-  title: singleLine.min(1).max(68),
+  title: postTitle,
+  summary: postSummary.optional(),
+  titleZh: postTitle.optional(),
+  summaryZh: postSummary.optional(),
+  image: z
+    .string()
+    .refine((value) => !!postThumbnail(value))
+    .optional(),
+  imageAlt: singleLine.min(1).max(180).optional(),
+  imageAltZh: singleLine.min(1).max(180).optional(),
   category: z.enum(['web', 'news', 'image', 'video']),
   url: postURL,
 })

@@ -15,6 +15,7 @@ import { designPreview, readDesign, readReply, validateDesign } from './design.j
 import { previewDrafts } from './draft.js'
 
 const startPage = Boolean(document.getElementById('start-guide'))
+const previewPage = Boolean(document.querySelector('main[data-zoo-preview]'))
 const drawerKeys = ['library', 'mine', 'feed', 'invite', 'chatgpt', 'portable']
 
 const sketch = (p) => {
@@ -100,6 +101,11 @@ const sketch = (p) => {
   let pendingCreator
   function change(data) {
     Object.assign(state, data)
+    // The feed is newest first. Keep just one note per adopted animal.
+    state.notes = new Map()
+    for (const post of state.library.posts) {
+      if (!state.notes.has(post.author.id)) state.notes.set(post.author.id, post)
+    }
     garden.update(data.park)
     if (pendingCreator) showCreator()
     local
@@ -137,17 +143,20 @@ const sketch = (p) => {
           const message = JSON.stringify(patch)
           if (message === d.lastLive || d.busy) return
           d.lastLive = message
-          updateStarter(d, patch)
+          updateDraft(d, validateDesign(patch))
         },
       )
     }
   }
-  function updateStarter(d, patch) {
-    if (d !== state.data || !d.starter || d.busy) return
-    const draft = designPreview(d.draft, validateDesign(patch))
+  function updateDraft(d, patch) {
+    if (d !== state.data || d.busy) return
+    if (state.page === 'edit') return previewDesign(patch)
+    if (state.page !== 'design') return
+    const draft = designPreview(d.draft, patch)
     // A live change must cancel a pointer press on the previous version.
     pressing = null
     d.draft = draft
+    if (d.starter && !d.started) d.started = true
     d.updated = true
     state.error = ''
     state.scroll = 0
@@ -156,12 +165,47 @@ const sketch = (p) => {
     toast = null
     keepPreview(d)
   }
+  function pasteReply(d, value) {
+    if (d === state.data && !d.busy) updateDraft(d, readReply(value))
+  }
+  function recoverPreview(e) {
+    if (state.page !== 'design') open('edit')
+    error(e)
+  }
+  // The chat host may have a private save already. Stage only a drawing on
+  // top of it, never replace a whole profile with a generated artifact.
+  function chatDesign() {
+    if (!net.chatPreview) return
+    const blocks = document.querySelectorAll('script#zoo-design[type="application/json"]')
+    if (!blocks.length) return
+    try {
+      const text = blocks[0].textContent
+      if (blocks.length !== 1 || text.length > 26000)
+        throw Error(L('Paste one animal reply.', '请粘贴一份动物回复。'))
+      const patch = readReply(text)
+      const key = JSON.stringify(patch)
+      // Reloading the same host document must not replay its proposal over
+      // newer pasted changes or revive a discarded draft.
+      if (history.state?.zooDesign === key && (!sessionOnly || state.page === 'design')) return
+      try {
+        history.replaceState({ ...history.state, zooDesign: key }, '')
+      } catch {} // Some sandboxed previews cannot update history.
+      if (!sameAppearance(state.me.pet, designPreview(state.me.pet, patch))) previewDesign(patch)
+    } catch (e) {
+      recoverPreview(e)
+    }
+  }
   function deepLink() {
     if (!state.me) return
     if (location.hash.startsWith('#design=')) {
       const hash = location.hash
-      history.replaceState(null, '', location.pathname + location.search)
-      return use(() => previewDesign(readDesign(hash, net.petRevision)))
+      history.replaceState(history.state, '', location.pathname + location.search)
+      try {
+        previewDesign(readDesign(hash, net.petRevision))
+      } catch (e) {
+        recoverPreview(e)
+      }
+      return
     }
     pendingCreator = new URLSearchParams(location.hash.slice(1)).get('creator')
     if (pendingCreator) showCreator()
@@ -187,7 +231,7 @@ const sketch = (p) => {
       state.loading = true
       // Show the saved Zoo or the default animals immediately. Choosing a
       // different starter is available later from My character.
-      await net.start({ deferSave: startPage })
+      await net.start({ deferSave: previewPage || startPage })
       if (sessionOnly)
         notify(L('Temporary preview. Use Save Zoo before closing.', '临时预览。关闭前请点「保存动物园」。'))
       const query = new URLSearchParams(location.search)
@@ -201,6 +245,7 @@ const sketch = (p) => {
         const data = drafts.restore(state.me.pet, net.petRevision)
         if (data) open('design', data)
       }
+      if (!entry && !location.hash) chatDesign()
       deepLink()
     } catch (e) {
       notify(e.message)
@@ -219,8 +264,10 @@ const sketch = (p) => {
     }
     const previous = state.trail.pop()
     if (!previous) {
+      const returnFocus = state.page === 'post' && state.data.returnFocus
       const restore = toDrawer && state.drawer
       open()
+      if (returnFocus) state.focus = returnFocus
       if (restore) menu.restore()
       return
     }
@@ -319,7 +366,7 @@ const sketch = (p) => {
     c.save()
     c.fillStyle = theme.paper
     c.fillRect(0, 0, w, h)
-    const drawerAmount = state.page ? 1 : menu.progress()
+    const drawerAmount = state.page === 'post' ? 0 : state.page ? 1 : menu.progress()
     if (!state.me) {
       ui.logo(w / 2 - 72, h / 2 - 50, 46, state.t)
       if (!state.loading) ui.word(L('Retry', '重试'), w / 2, h / 2 + 45, start, { align: 'center', arrow: true })
@@ -336,7 +383,10 @@ const sketch = (p) => {
       const { margin, logoY, logoSize } = ui.fieldLogo(h)
       if (state.page) drawPanel(panel)
       else {
-        if (!state.settings) ui.animalTargets(arr, scale, select)
+        if (!state.settings) {
+          ui.animalTargets(arr, scale, select)
+          ui.postNotes(arr, scale, L, (id) => open('post', { id, returnFocus: state.focus }))
+        }
         menu.draw(w - margin, logoY + logoSize / 2)
       }
     }
@@ -498,9 +548,9 @@ const sketch = (p) => {
     )
     window.addEventListener('paste', (e) => {
       const d = state.data
-      if (state.page !== 'design' || !d.starter || !d.started || !e.clipboardData) return
+      if (!['design', 'edit'].includes(state.page) || !e.clipboardData) return
       e.preventDefault()
-      use(() => updateStarter(d, readReply(e.clipboardData.getData('text/plain'))))
+      use(() => pasteReply(d, e.clipboardData.getData('text/plain')))
     })
     canvas.addEventListener('dragover', (e) => e.preventDefault())
     canvas.addEventListener('drop', (e) => {
@@ -518,7 +568,8 @@ const sketch = (p) => {
       } else if (e.key === 'Tab') {
         e.preventDefault()
         moveFocus(state.focus, e.shiftKey)
-      } else if (e.key === 'Enter' && list[selected]) {
+      } else if ((e.key === 'Enter' || e.key === ' ') && list[selected]) {
+        e.preventDefault()
         const r = list[selected]
         use(r.fn, r.x + r.w, r.y + r.h / 2)
       } else if (state.page) {
@@ -538,7 +589,7 @@ const sketch = (p) => {
     drawPanel = panels({
       greetCapybara,
       startEditing,
-      updateStarter,
+      pasteReply,
       p,
       state,
       local,

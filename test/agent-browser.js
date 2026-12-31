@@ -105,6 +105,10 @@ try {
   const page = await profile(390)
   await click(page, 'Settings')
   await click(page, 'Adopt an animal')
+  // New community animals can push Yuzu below the mobile viewport.
+  await label(page, 'Capybara')
+  await page.mouse.move(340, 400)
+  await page.mouse.wheel(0, 10000)
   await click(page, 'Yuzu')
   await click(page, 'Adopt')
   await label(page, 'Meet Yuzu')

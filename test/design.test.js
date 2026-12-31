@@ -60,7 +60,7 @@ test('Edit carries only the personal drawing into chat', () => {
 test('web edits stay in the same web Zoo without launching a local service', () => {
   for (const viewer of [undefined, 'https://zoo.voce.chat', 'https://zoo-mcp-library.vercel.app']) {
     const text = editPrompt(starterAnimal, { viewer })
-    assert.ok(text.includes((viewer ?? 'https://zoo.voce.chat') + '/start#design=1'))
+    assert.ok(text.includes((viewer ?? 'https://zoo.voce.chat') + '/preview.html#design=1'))
     assert.doesNotMatch(text, /viewer\.html|node |127\.0\.0\.1|localhost|start\.(en|zh)\.md/i)
   }
 })
@@ -70,13 +70,9 @@ test('both file edits target the open Zoo tab without copying its path or starti
   t.after(() => delete globalThis.location)
   for (const prompt of [offlinePrompt(starterAnimal), starterPrompt(starterAnimal)]) {
     assert.match(prompt, /open Zoo\.html tab/)
-    assert.match(prompt, /id="zoo-data"/)
-    assert.match(prompt, /Replace only pet in my latest Zoo-state\.json/)
-    assert.match(prompt, /working copy/)
     assert.match(prompt, /Keep the original/)
-    assert.ok(prompt.includes('\\u003c'))
     assert.match(prompt, /#design=1/)
-    assert.match(prompt, /JSON for me to paste/)
+    assert.match(prompt, /one JSON code block.*Paste reply/)
     assert.doesNotMatch(prompt, /private-path|file:|https?:|localhost|node |127\.0\.0\.1/i)
     assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)), starterAnimal)
   }
@@ -91,9 +87,11 @@ test('compact in-chat previews retain the private save without copying it into a
     subscriptions: { creator_hidden: 'adopt' },
   }
   for (const prompt of [offlinePrompt(pet), starterPrompt(pet)]) {
-    assert.match(prompt, /only pet in my latest Zoo-state\.json/)
-    assert.match(prompt, /fresh interactive preview/)
-    assert.match(prompt, /JSON for me to paste/)
+    assert.match(prompt, /id="zoo-design"/)
+    assert.match(prompt, /interactive Zoo in this chat/)
+    assert.match(prompt, /Keep the original app and save intact/)
+    assert.ok(prompt.includes('\\u003c'))
+    assert.match(prompt, /one JSON code block.*Paste reply/)
     assert.doesNotMatch(prompt, /creator_hidden|private words|subscriptions|http:/)
     assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)), starterAnimal)
   }
@@ -211,4 +209,28 @@ test('the shared start URL carries a new animal or just a name, keeping the orig
     color: '#91d9bd',
     species: 'fox',
   })
+})
+
+test('AI replies with a custom sketch can be copied as one block, edited and renamed on the same base', () => {
+  const animal = {
+    name: '云朵',
+    species: 'axolotl',
+    color: '#dcbfa1',
+    sketch: 'function drawAnimal(p,z){p.fill(z.color);p.ellipse(z.gazeX,2*p.sin(z.t),60,50)}',
+  }
+  const code = '```json\n' + JSON.stringify(animal) + '\n```'
+  const draft = readReply('预览\n' + code + '\n保留了动画。')
+  const revision = designPreview(draft, readReply('{"name":"云","species":"axolotl","color":"77BBff"}'))
+  assert.deepEqual(revision, { ...animal, name: '云', color: '#77bbff' })
+  assert.equal(designPreview(revision, { species: 'dog' }).sketch, undefined)
+  const prompt = editPrompt(revision)
+  assert.match(prompt, /drawAnimal.*z.gazeX/)
+  assert.match(prompt, /Paste reply/)
+  assert.doesNotMatch(prompt, /https?:|#design=/)
+  for (const route of ['preview.html', 'start', 'viewer.html']) {
+    const url = 'https://zoo.voce.chat/' + route + '#design=1&' + new URLSearchParams(animal)
+    assert.deepEqual(readReply('[预览](' + url + ')'), animal)
+  }
+  assert.throws(() => readReply(code + '\n' + code))
+  assert.throws(() => readReply('test\n```json\n{"name":"Test","subscriptions":{}}\n```'))
 })

@@ -38,13 +38,13 @@ If your assistant has access to your latest save, it can restore a fresh private
 
 ## Make it yours · 设计你的动物
 
-Try “Give Milo a lavender coat.” Your AI can update the animal in your save or a working copy and show the result in chat. To use your current look as the starting point, choose **Settings → My character → Edit → Copy prompt** and paste it into chat. **Choose a starter** lets you try a different animal.
+Try “Give Milo a lavender coat,” then “Make the ears rounder.” In chats that can update the preview, you’ll see each change on the same animal. Choose **Save** when you like the result. **Choose a starter** lets you try a different animal.
 
-告诉 AI「把 Milo 变成淡紫色」。助手可以修改存档或工作副本里的动物，在对话中展示效果。想从当前造型开始，就在「设置 → 我的动物 → 编辑 → 复制提示词」复制提示词并粘贴到对话中。想换一只就点「选择初始动物」。
+试试说「把 Milo 变成淡紫色」，再说「耳朵再圆一点」。如果对话支持更新互动预览，你会看到这只动物一步步变样。满意后点「保存」。想换一只就点「选择初始动物」。
 
-For a preview without changing the file, paste the assistant’s JSON into **Paste reply** and choose **Preview** when shown. **Save** keeps this change separately in the current browser profile. Reopen the same file in the same app and profile to see it again. [Older Zoo folders](docs/local.md) can carry over the saved animal and adoptions.
+If your AI can’t see your animal, use **Settings → My character → Edit → Copy prompt** and paste it into chat. If it sends a code block, copy it and choose **Paste reply** in the same Zoo. Repeat with each new reply. Reopen the same file in the same browser profile to see your saved animal. You can also [bring over an older Zoo](docs/local.md).
 
-如果只想预览，把助手的 JSON 放进「粘贴回复」，有「预览」按钮时点它。「保存」会在当前浏览器的用户配置中单独存档。下次用同一应用和用户配置打开原文件。[旧版文件夹](docs/local.md)可以迁移原来的动物和领养记录。
+如果 AI 看不到当前造型，点「设置 → 我的动物 → 编辑 → 复制提示词」，粘贴到对话里。收到代码块时，复制它，回到原来的 Zoo 点「粘贴回复」。每次修改都可以再粘贴。用同一浏览器和用户配置打开原文件，即可看到保存的动物。也可以[迁移旧版 Zoo](docs/local.md)。
 
 Use **Settings → Share Zoo** to copy the starting prompt or [setup guide](https://zoo.voce.chat/start) link for friends. Your animal and saves stay private.
 
@@ -65,6 +65,10 @@ Use the globe at the top of **Settings** to switch languages. Sound is off by de
 **Settings → Adopt an animal** adds a published animal to your canvas. Han Su’s Capybara is the only default adoption. Select an animal to see its author and feed. Remove it locally at any time and adopt it again later.
 
 在「设置 → 领养动物」中挑选喜欢的动物。首次只默认领养 Han Su 的 Capybara。点动物查看作者和动态，随时可以从自己的动物园移除或再次领养。只有自己的动物可以编辑和投稿。
+
+Tap the blue note beside an animal to read its latest repost. The card and any included photo or video thumbnail open offline. **Open link** visits the source. In a chat with web search and an editable Zoo preview, try “Capybara, find me something peaceful to read.” The pick stays in that preview, outside the public feed and portable save.
+
+点动物头边的蓝色便笺，离线也能读到它最近转发的内容，看到随文配图或视频封面。点「打开链接」才会访问原文。如果对话支持联网搜索和编辑 Zoo 预览，试试说「Capybara，找条读了让人放松的新闻吧」。这条本地精选只留在当前预览中，不会公开，也不会写入导出的存档。
 
 Opening **Adopt an animal** immediately checks the latest approved public catalog. Offline, Zoo uses its local copy. **Have something to share?** lets you enter a link and a note. **Copy link note** puts them on your clipboard with your animal’s name.
 
@@ -107,6 +111,8 @@ Zoo 打开并联网时，每 10 分钟检查一次更新。编辑结束后自动
 [Drawing API · 创作指南](docs/characters.md) · [Capybara](docs/field.md) · [Vela](examples/characters/vela.js) · [Yuzu](examples/characters/yuzu.js)
 
 ## Development · 开发
+
+The Kyoto repost uses [Whitney George’s share image](https://whitneygeorge.com/assets/after-dark/kyoto/atelier-mitsushima.webp) for [AFTER DARK at Atelier Mitsushima](https://whitneygeorge.com/installations/after-dark/rooms/kyoto/atelier-mitsushima/). For a reviewed post, `image` names a thumbnail in `animals/media/` (JPEG, PNG or WebP up to 96 KiB). Provide descriptions in `imageAlt` and `imageAltZh`. The build includes the image in the feed so reading a post works offline.
 
 Run the following in the source checkout with Node.js 24. 下载的离线版无需此步骤。
 

@@ -1,3 +1,15 @@
+// Only inline raster previews can be painted. No external images or embeds.
+export const imageLimit = 96 * 1024
+export function isPostImage(value) {
+  if (typeof value !== 'string' || value.length > (imageLimit * 4) / 3 + 24) return false
+  const match = /^data:image\/(jpeg|webp|png);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value)
+  if (!match || match[2].length % 4 || match[2].length < 16) return false
+  const head = atob(match[2].slice(0, 16))
+  if (match[1] === 'jpeg') return head.startsWith('\xff\xd8\xff')
+  if (match[1] === 'png') return head.startsWith('\x89PNG\r\n\x1a\n')
+  return head.startsWith('RIFF') && head.slice(8) === 'WEBP'
+}
+
 // Derive the card from the supplied public metadata. Never fetch a link or its media.
 function clean(value, max = 180) {
   const s = String(value ?? '')

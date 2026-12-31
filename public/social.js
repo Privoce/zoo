@@ -2,26 +2,171 @@ import { legacySite, site, startURL } from './origins.js'
 import { portrait } from './animals.js'
 import { starterChoices } from './starter.js'
 import { publicLink } from './author.js'
-import {
-  chatPrompt,
-  designPreview,
-  editPrompt,
-  offlinePrompt,
-  submissionDraft,
-  submitCharacter,
-  readReply,
-  setupPrompt,
-} from './design.js'
-import { preview as summarize, previewText } from './preview.js'
+import { chatPrompt, editPrompt, offlinePrompt, submissionDraft, submitCharacter, setupPrompt } from './design.js'
+import { isPostImage, preview as summarize, previewText } from './preview.js'
 
 const cache = new Map()
+const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
+
 function card(post, language) {
-  const key = JSON.stringify([post.id, post.url, post.title, post.category, language])
+  const key = JSON.stringify([
+    post.id,
+    post.url,
+    post.at,
+    post.title,
+    post.category,
+    post.summary,
+    post.titleZh,
+    post.summaryZh,
+    language,
+  ])
   if (!cache.has(key)) {
     if (cache.size >= 60) cache.delete(cache.keys().next().value)
-    cache.set(key, summarize(post, { language }))
+    const data = summarize(post, { language })
+    const zh = language === 'zh'
+    if (zh && post.titleZh) data.title = post.titleZh
+    data.summary = (zh && post.summaryZh) || post.summary || ''
+    data.date = new Date(post.at).toLocaleDateString(zh ? 'zh-CN' : 'en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    cache.set(key, data)
   }
   return cache.get(key)
+}
+
+function byline(p, s, ui, L, post, data, x, y, width) {
+  const { muted, spot } = s.theme
+  portrait(p, post.author, x + 20, y, 36, s.t)
+  ui.label(post.author.name, x + 51, y - 9, 16, { weight: 650, max: width - 51 })
+  ui.glyph('repost', x + 58, y + 11, 15, spot)
+  const credit = post.local ? L('Local pick', '本地精选') : L('Reposted', '转发')
+  ui.label(credit + ' · ' + data.date, x + 72, y + 11, 13, { color: muted, max: width - 72 })
+}
+
+// Decode once per story. The image never enters the DOM or loads a remote URL.
+const images = new WeakMap()
+function thumbnail(post) {
+  if (!post?.image) return
+  if (!images.has(post)) {
+    if (!isPostImage(post.image)) return
+    const image = new Image()
+    image.src = post.image
+    images.set(post, image)
+  }
+  const image = images.get(post)
+  if (image.complete && (!image.naturalWidth || image.naturalWidth * image.naturalHeight > 4000000)) return
+  return image
+}
+
+function paintImage(c, image, x, y, w, h) {
+  if (!image.complete) return
+  const { naturalWidth: iw, naturalHeight: ih } = image
+  // Keep tall posters intact. Fill the band with landscape photos.
+  const fit = iw / ih < 1.35 ? Math.min : Math.max
+  const scale = fit(w / iw, h / ih)
+  const width = iw * scale
+  const height = ih * scale
+  c.save()
+  c.beginPath()
+  c.rect(x, y, w, h)
+  c.clip()
+  c.drawImage(image, x + (w - width) / 2, y + (h - height) / 2, width, height)
+  c.restore()
+}
+
+// Both the animal's note and the feed open this same canvas surface.
+// Only the explicit source action leaves Zoo.
+export function drawRepost({ p, s, ui, L, back, open }) {
+  const { width: w, height: h, drawingContext: c } = p
+  const { ink, paper, spot, line, muted } = s.theme
+  const { box, glyph, hit, label, rule } = ui
+  const post = s.library.posts.find((item) => item.id === s.data.id)
+  const data = post && card(post, s.language)
+  const image = thumbnail(post)
+  const alt = image && ((s.language === 'zh' && post.imageAltZh) || post.imageAlt)
+  const title = data?.title || L('This link is no longer in the feed.', '这条链接已从动态中移除。')
+  const short = h < 410
+  const width = Math.min(466, w - 28)
+  const pad = width < 370 ? 19 : 26
+  const inner = width - pad * 2
+  const font = short || width < 350 ? 23 : width < 410 ? 26 : 30
+  const heading = ui.wrap(title, inner, font, 700)
+  const body = ui.wrap(data?.summary || '', inner, 16)
+  const lineH = Math.round(font * 1.12)
+  const header = short ? 62 : 80
+  const space = short ? 12 : 22
+  const canSummarize = post && !post.summary && !post.summaryZh
+  const footer = post ? (short ? 48 : 62) + (canSummarize ? 45 : 0) : 0
+  const textHeight = space * 2 + heading.length * lineH + (body.length ? 14 + body.length * 23 : 0)
+  const available = h - 24 - header - footer - textHeight
+  const imageHeight = image
+    ? Math.round(Math.min(width * 0.55, Math.max(short ? 105 : width * 0.37, available)))
+    : 0
+  const content = textHeight + imageHeight
+  const height = Math.min(h - 24, header + content + footer)
+  const left = Math.round((w - width) / 2)
+  const top = Math.round((h - height) / 2)
+  const x = left + pad,
+    right = x + inner,
+    bottom = top + height,
+    end = bottom - footer
+  const visible = Math.max(0, end - top - header)
+  s.limit = Math.max(0, content - visible)
+  s.scroll = Math.min(s.scroll, s.limit)
+  const close = L('Close', '关闭')
+  hit('outside', close, 0, 0, w, top, back)
+  hit('outside', close, 0, bottom, w, h - bottom, back)
+  hit('outside', close, 0, top, left, height, back)
+  hit('outside', close, left + width, top, w - left - width, height, back)
+  box(0, 0, w, h, 'rgba(25,26,25,.29)')
+  box(left, top, width, height, paper)
+  const center = top + header / 2
+  if (post) byline(p, s, ui, L, post, data, x, center, inner - 34)
+  const exit = hit('close', close, right - 32, center - 22, 44, 44, back)
+  glyph('cross', right - 10, center, 22, exit ? spot : ink)
+  if (!image || s.scroll > imageHeight) rule(x, top + header, right, top + header, line)
+  c.save()
+  c.beginPath()
+  c.rect(left, top + header, width, visible)
+  c.clip()
+  if (image) paintImage(c, image, left, top + header - s.scroll, width, imageHeight)
+  let y = top + header + imageHeight + space - s.scroll
+  for (const text of heading) {
+    label(text, x, y + lineH / 2, font, { weight: 700 })
+    y += lineH
+  }
+  y += 14
+  for (const text of body) {
+    label(text, x, y + 11, 16, { weight: 450, color: muted })
+    y += 23
+  }
+  c.restore()
+  if (s.limit) {
+    const thumb = (visible * visible) / content
+    box(left + width - 6, top + header + ((visible - thumb) * s.scroll) / s.limit, 2, thumb, muted)
+  }
+  if (post) {
+    rule(x, end, right, end, line)
+    const action = L('Open link', '打开链接')
+    const row = short ? 48 : 62
+    const link = hit('source', action, x, end, inner, row, () => safeOpen(post.url))
+    const color = link ? ink : spot
+    label(data.domain, x, end + row / 2, 14, { max: inner - ui.width(action, 15, 600) - 38 })
+    label(action, right - 23, end + row / 2, 15, { align: 'right', weight: 600, color })
+    glyph('out', right - 8, end + row / 2, 18, color)
+    if (canSummarize) {
+      const text = L('Summarize pasted text', '粘贴正文生成摘要')
+      const hover = hit('summary', text, x, bottom - 45, inner, 45, () =>
+        open('excerpt', { id: post.id, url: post.url }),
+      )
+      label(text, x, bottom - 27, 14, { color: hover ? spot : muted })
+      glyph('right', right - 8, bottom - 27, 17, hover ? spot : muted)
+    }
+  }
+  return post ? [post.author.name, title, data.summary, data.domain, alt].filter(Boolean).join(' · ') : title
 }
 
 export function socialPages({
@@ -53,6 +198,7 @@ export function socialPages({
   close,
   open,
   clipboard,
+  replyControl,
   ability,
   local,
   net,
@@ -61,7 +207,6 @@ export function socialPages({
   const { ink, muted, spot, line } = theme
   const { label, rule, glyph } = ui
   const find = (id) => library.animals.find((a) => a.id === id)
-  const safeOpen = (url) => window.open(url, '_blank', 'noopener,noreferrer')
   const profileLink = (author) => () => safeOpen((net.standalone ? site : location.origin) + '/@' + author.handle)
 
   const feedTitle = (animal) => (animal ? animal.name + L('’s Feed', ' 的动态') : L('Zoo Feed', '动物园动态'))
@@ -78,21 +223,24 @@ export function socialPages({
     label(message, x + l / 2, cy + size * 0.66 + 24, font, { align: 'center', color: muted })
   }
 
-  function story(post, detail = false) {
+  function story(post) {
     const y = getY()
     const data = card(post, s.language)
-    portrait(p, post.author, x + 17, y + 16, 29, s.t, {}, 0, 0, 0)
-    label(post.author.name, x + 45, y + 16, 15, { max: l - 80 })
-    gap(44)
-    block(data.title, { color: ink, size: detail ? 21 : 18 })
-    if (data.summary) block(data.summary)
-    if (!detail) {
-      const hot = hit('p' + post.id, data.title, x, y, l, getY() - y, () => open('post', { id: post.id }))
-      glyph('right', r - 10, y + 16, 17, hot ? spot : ink)
-      rule(x, getY(), r, getY(), line, 0.7)
-      gap(15)
+    byline(p, s, ui, L, post, data, x, y + 22, l - 32)
+    gap(58)
+    const image = thumbnail(post)
+    if (image) {
+      const height = Math.round(l * 0.55)
+      if (getY() < h && getY() + height > top) paintImage(c, image, x, getY(), l, height)
+      gap(height + 14)
     }
-    return data
+    block(data.title, { color: ink, size: 18 })
+    if (data.summary) block(data.summary)
+    caption(data.domain)
+    const hot = hit('p' + post.id, data.title, x, y, l, getY() - y, () => open('post', { id: post.id }))
+    glyph('right', r - 10, y + 22, 17, hot ? spot : ink)
+    rule(x, getY(), r, getY(), line, 0.7)
+    gap(15)
   }
   async function setAdopted(a, adopted) {
     if (d.busy) return
@@ -241,40 +389,33 @@ export function socialPages({
     if (posts.length > limit) button(L('More', '更多'), () => (d.limit = limit + 10))
     return feedTitle(source)
   }
-  if (page === 'post' || page === 'excerpt') {
+  if (page === 'excerpt') {
     const post = library.posts.find((p) => p.id === d.id)
     if (!post) {
       block(L('This link is no longer in the feed.', '这条链接已从动态中移除。'))
       return feedTitle(post?.author)
     }
-    if (page === 'excerpt') {
-      if (d.url !== post.url) {
-        block(L('The link changed. Go back to review it.', '链接已更新，请返回查看。'))
-        return feedTitle(post?.author)
-      }
-      input('text', L('Excerpt', '正文'), d.text || '', (v) => (d.text = v), { max: 6000 })
-      button(
-        L('Summarize locally', '本机摘要'),
-        async () => {
-          if (d.busy || !d.text?.trim()) return
-          d.busy = true
-          try {
-            const value = await previewText(post, d.text, { language: s.language })
-            Object.assign(card(post, s.language), value)
-            if (s.data === d) open('post', { id: d.id })
-          } finally {
-            d.busy = false
-          }
-        },
-        { primary: true },
-      )
-      return L('Summary', '摘要')
+    if (d.url !== post.url) {
+      block(L('The link changed. Go back to review it.', '链接已更新，请返回查看。'))
+      return feedTitle(post?.author)
     }
-    story(post, true)
-    block(post.url, { mono: true, size: 12 })
-    button(L('Open link', '打开链接'), () => safeOpen(post.url), { primary: true, icon: 'out' })
-    button(L('Summarize pasted text', '粘贴正文生成摘要'), () => open('excerpt', { id: d.id, url: post.url }))
-    return feedTitle(post?.author)
+    input('text', L('Excerpt', '正文'), d.text || '', (v) => (d.text = v), { max: 6000 })
+    button(
+      L('Summarize locally', '本机摘要'),
+      async () => {
+        if (d.busy || !d.text?.trim()) return
+        d.busy = true
+        try {
+          const value = await previewText(post, d.text, { language: s.language })
+          Object.assign(card(post, s.language), { summary: value.summary })
+          if (s.data === d) open('post', { id: d.id })
+        } finally {
+          d.busy = false
+        }
+      },
+      { primary: true },
+    )
+    return L('Summary', '摘要')
   }
   if (page === 'invite') {
     const title = L('Share Zoo', '分享 Zoo')
@@ -369,82 +510,64 @@ export function socialPages({
     button(L('Download Zoo.html', '下载 Zoo.html'), () => location.assign('/Zoo.html'), { icon: 'save' })
     return 'ChatGPT'
   }
-  function chatGuide(example, prompt, hint) {
-    block(example, { size: 17, color: ink, shade: true })
-    block(hint)
-    const desktop = page === 'edit' && net.localFiles
-    button(
-      desktop ? L('Copy desktop prompt', '复制电脑版提示词') : L('Copy prompt', '复制提示词'),
-      () =>
-        clipboard(
-          prompt(),
-          desktop
-            ? L('Paste into your desktop chat', '粘贴到电脑上的 AI 对话中')
-            : L('Paste into your AI chat', '粘贴到 AI 对话中'),
-        ),
-      { primary: true },
-    )
-  }
-  if (page === 'edit' && net.standalone) {
-    const pet = me.pet
-    block(
-      L(
-        `Paste the prompt into your AI chat and describe how you’d like to change ${pet.name}.`,
-        `把提示词粘贴到 AI 对话里，告诉它你想怎么改${pet.name}。`,
-      ),
-      { size: 17, color: ink },
-    )
-    if (pet.sketch) block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
-    copyChat(() => offlinePrompt(pet))
-    gap(16)
-    block(
-      L(
-        'Reopen the edited file to see changes. If your AI replies with JSON, paste it below to preview.',
-        '重新打开修改后的文件即可查看效果。如果 AI 返回 JSON，请粘贴到下方预览。',
-      ),
-    )
-    input('reply', L('Paste reply', '粘贴回复'), d.reply || '', (v) => (d.reply = v), { max: 26001 })
-    button(
-      L('Preview', '预览'),
-      () => {
-        const draft = designPreview(pet, readReply(d.reply))
-        open('design', { original: pet, draft })
-      },
-      { primary: Boolean(d.reply?.trim()) },
-    )
-    return L('Edit character', '编辑动物')
-  }
   if (page === 'edit') {
+    const pet = me.pet
+    const desktop = net.localFiles
     block(
-      net.localFiles
+      desktop
         ? L(
-            `To edit ${me.pet.name}, open this Zoo folder in Codex, Cursor or Claude Code. Paste the prompt into that chat.`,
-            `想改${me.pet.name}？用 Codex、Cursor 或 Claude Code 打开这个 Zoo 文件夹，把提示词粘贴到对话里。`,
+            `To edit ${pet.name}, open this Zoo folder in Codex, Cursor or Claude Code. Paste the prompt into that chat.`,
+            `想改${pet.name}？用 Codex、Cursor 或 Claude Code 打开这个 Zoo 文件夹，把提示词粘贴到对话里。`,
           )
         : L(
-            `Tell your AI what you’d like to change about ${me.pet.name}. Choose Save when the preview feels right.`,
-            `告诉 AI 你想怎么改${me.pet.name}。预览满意后，点「保存」。`,
+            `Paste the prompt into your chat and tell your AI how to change ${pet.name}.`,
+            `把提示词粘贴到 AI 对话里，告诉它你想怎么改${pet.name}。`,
           ),
       { size: 17, color: ink },
     )
-    if (me.pet.sketch && !net.localFiles)
+    block(L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'), {
+      size: 17,
+      color: ink,
+      shade: true,
+    })
+    if (pet.sketch && !desktop)
       block(L('The prompt includes your p5 drawing code.', '提示词会带上你的 p5 绘图代码。'))
-    chatGuide(
-      L('“Give my animal a lavender coat.”', '「把我家动物的毛色改成淡紫色。」'),
-      () =>
-        editPrompt(me.pet, {
-          viewer: net.localFiles || location.origin === legacySite ? location.origin : site,
-        }),
-      net.localFiles
+    if (desktop) {
+      button(
+        L('Copy desktop prompt', '复制电脑版提示词'),
+        () =>
+          clipboard(
+            editPrompt(pet, { viewer: location.origin }),
+            L('Paste into your desktop chat', '粘贴到电脑上的 AI 对话中'),
+          ),
+        { primary: true, icon: 'copy' },
+      )
+    } else {
+      copyChat(() =>
+        net.standalone
+          ? offlinePrompt(pet)
+          : editPrompt(pet, {
+              viewer: location.origin === legacySite ? legacySite : site,
+            }),
+      )
+    }
+    gap(14)
+    block(
+      desktop
         ? L(
-            'Keep this tab open in your AI app. If it gives you a local link, open it in the same tab. Save here to update your Zoo folder.',
-            '在 AI 应用里保留这个标签页。收到本机链接时，用同一个标签页打开。点「保存」即可更新本地文件夹。',
+            'Open the preview in this tab. Save here to update your Zoo folder.',
+            '用同一个标签页打开预览。点「保存」即可更新本地文件夹。',
           )
         : L(
-            'Paste the prompt into your AI chat. Open each preview in the same tab to keep your draft.',
-            '把提示词粘贴到 AI 对话里。每次都用同一个标签页打开预览，就能接着修改草稿。',
+            'Keep this same tab open. If your AI sends code, copy it and paste it here to preview.',
+            '保留同一个标签页。若 AI 发来代码，复制后粘贴到这里预览。',
           ),
     )
+    replyControl()
+    if (s.error) {
+      gap(10)
+      block(s.error, { color: spot })
+    }
     return L('Edit character', '编辑动物')
   }
   if (page === 'publish') {

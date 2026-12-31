@@ -1,4 +1,5 @@
 import express from 'express'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadCatalog } from './catalog.js'
 import { creatorFeed, directoryRss, rss } from './library.js'
@@ -34,10 +35,12 @@ function libraryAt(base, creators) {
 
 export function staticFiles({ base, directory, feeds, pack }) {
   const { guide, home } = launchPages()
+  const viewer = readFileSync(file('../public/viewer.html'), 'utf8')
   const files = new Map([
     ['index.html', home],
     ['landing.js', classicScript('home.js')],
     ['start.html', guide],
+    ['preview.html', viewer.replace('<main>', '<main data-zoo-preview>')],
     ['creators.json', JSON.stringify(directory)],
     ['feed/library.xml', directoryRss(directory, base)],
     ['health.json', JSON.stringify({ service: 'zoo', ok: true })],

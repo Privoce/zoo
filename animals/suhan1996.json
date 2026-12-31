@@ -11,5 +11,19 @@
     ]
   },
   "animal": { "name": "Capybara", "species": "capybara", "color": "#d9975e" },
-  "posts": []
+  "posts": [
+    {
+      "id": 1,
+      "publishedAt": "2026-12-30T03:50:38Z",
+      "category": "news",
+      "url": "https://whitneygeorge.com/installations/after-dark/rooms/kyoto/atelier-mitsushima/",
+      "image": "after-dark-kyoto.jpg",
+      "imageAlt": "Speaker columns beneath the high windows of Whitney George’s Kyoto listening room.",
+      "imageAltZh": "京都的听音室里，高窗下错落排列着一根根音柱。",
+      "title": "A night in Kyoto that never happened",
+      "summary": "Composer Whitney George recorded Kyoto on different nights and wove the sounds into a single evening. Put on headphones and wander through her online listening room.",
+      "titleZh": "京都，一个从未有过的夜晚",
+      "summaryZh": "作曲家 Whitney George 把京都几个夜晚的声音，拼成了一个从未有过的夜晚。戴上耳机，去她的线上听音室里慢慢逛吧。"
+    }
+  ]
 }

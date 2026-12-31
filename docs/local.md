@@ -12,7 +12,9 @@
 
 使用完整的 `Zoo.html` 时，直接告诉助手想改哪里，例如「把 Milo 变成淡紫色」。也可以在「我的动物 → 编辑 → 复制提示词」复制当前动物的提示词。想换动物时，选择初始动物后点「复制提示词，修改造型」。只粘贴愿意让 AI 服务看到的内容。使用云端 AI 需要联网。
 
-助手可以修改最新私人存档中的动物，在新预览中载入存档，或返回修改后的存档供你导入。只想预览时，或对话不能修改文件时，把 JSON 回复放进「粘贴回复」，如有「预览」按钮就点它。存储可用时，刷新原标签页会恢复草稿。
+如果对话支持修改互动预览，助手可以直接展示新造型。继续说「耳朵再圆一点」，就能在上一版的基础上修改。满意后点「保存」。
+
+如果收到 JSON 代码块，复制整段，回到原来的 Zoo 点「我的动物 → 编辑 → 粘贴回复」。下一次修改再点「粘贴回复」即可。如果之前的链接打开了启动说明，直接复制对话里的造型代码块，或请助手重新给出完整的动物 JSON。存储可用时，刷新原标签页会恢复草稿。
 
 存储可用时，「保存」会在当前应用的浏览器用户配置中单独存档。下次请用同一应用和用户配置打开原文件。移动文件、切换应用或清理浏览器数据可能导致存档无法读取。切换对话或安装新版前请导出存档。
 
@@ -28,7 +30,9 @@ Paste the [starting prompt](../README.md#start-in-chat--从对话开始) into yo
 
 With the full `Zoo.html`, describe your change, for example “Give Milo a lavender coat.” You can also choose **My character → Edit → Copy prompt**. To try a different animal, select a starter and choose **Copy to edit this look**. Share only what you want that AI service to see. Cloud AI services need an internet connection.
 
-Your assistant can update your animal in the latest private save and display it in a fresh preview or return the save for import. For a preview-only request or a chat without file tools, use **Paste reply** to enter the JSON and choose **Preview** when shown. Refreshing that tab restores the draft when storage is available.
+If your chat can update the interactive preview, you’ll see the revised animal there. Try “Make the ears rounder” to refine the draft. Choose **Save** when you like the result.
+
+If you get a JSON code block, copy it and go back to **My character → Edit → Paste reply** in your open Zoo. Use **Paste reply** again for each revision. If an older link opened setup instructions, copy the animal code block from that chat or ask for the complete animal JSON again. Refreshing the same tab restores the draft when storage is available.
 
 When storage is available, **Save** stores a separate copy in the app’s browser profile. Reopen the same file in the same app and profile. Moving it, switching apps or clearing browser data can make those saves unavailable. Export your save before switching chats or upgrading Zoo.
 
@@ -46,9 +50,9 @@ After adoption choose **Run once**, **Just adopt**, or pick a trigger and choose
 
 ## 文件格式 · File format
 
-优先仅修改 `Zoo-state.json` 中的 `pet`，保留其他数据和标识。如果只有 `Zoo.html`，先制作工作副本，再修改其中 `<script type="application/json" id="zoo-data">` 的 `pet`。将嵌入 HTML 的 JSON 中所有的 `<` 转义为 `\u003c`。保留原文件、`subscriptions`、其他字段、标签和程序代码。编辑不会自动投稿。
+若要直接修改文件，在 `Zoo-state.json` 的副本中只修改 `pet`，保留其他数据和标识。如果只有 `Zoo.html`，先制作工作副本，再修改其中 `<script type="application/json" id="zoo-data">` 的 `pet`。将嵌入 HTML 的 JSON 中所有的 `<` 转义为 `\u003c`。保留原文件、`subscriptions`、其他字段、标签和程序代码。编辑不会自动投稿。
 
-Edit only the requested fields of `pet` in `Zoo-state.json`. If only `Zoo.html` is available, edit a working copy’s `<script type="application/json" id="zoo-data">` block. Escape every `<` in embedded JSON as `\u003c`. Preserve the original, `subscriptions`, other fields, markup and code. Editing does not publish your animal.
+For direct file edits, change only the requested fields of `pet` in a copy of `Zoo-state.json`. If only `Zoo.html` is available, edit `pet` in a working copy’s `<script type="application/json" id="zoo-data">` block. Escape every `<` in embedded JSON as `\u003c`. Preserve the original, `subscriptions`, other fields, markup and code. Editing does not publish your animal.
 
 ## 导出网页存档 · Export a browser save
 
